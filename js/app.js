@@ -225,7 +225,7 @@
         document.getElementById('successTicketNum').textContent = displayLabel;
         const wa = String(state.config.whatsapp_numero || '').replace(/\D/g, '');
         const msg = encodeURIComponent(`Hola! Acabo de reservar la boleta ${displayLabel} para la Misión Académica a Panamá. Mi nombre es ${nombre}.`);
-        document.getElementById('waReserveLink').href = `https://wa.me/${wa}?text=${msg}`;
+        document.getElementById('waReserveLink').href = 'https://wa.me/' + wa + '?text=' + msg;
 
         document.getElementById('reserveFormView').style.display = 'none';
         document.getElementById('reserveSuccessView').style.display = 'block';
@@ -290,7 +290,7 @@
 
         const wa = String(state.config.whatsapp_numero || '').replace(/\D/g, '');
         const msg = encodeURIComponent(`Hola! Acabo de registrar un aporte voluntario de ${formatCOP(payload.monto)} (${payload.categoria}) por Nequi para su viaje a Panamá. Soy ${payload.nombre}.`);
-        document.getElementById('waDonationLink').href = `https://wa.me/${wa}?text=${msg}`;
+        document.getElementById('waDonationLink').href = 'https://wa.me/' + wa + '?text=' + msg;
 
         document.getElementById('donationFormView').style.display = 'none';
         document.getElementById('donationSuccessView').style.display = 'block';
