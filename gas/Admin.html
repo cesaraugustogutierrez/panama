@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel de Administración · Rumbo a Panamá 2027</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <?!= include('Styles'); ?>
+</head>
+<body class="admin-body">
+
+  <!-- Pantalla de Login -->
+  <div id="loginScreen" class="login-wrap">
+    <div class="login-card">
+      <div style="font-size:2.4rem;">🔐</div>
+      <h1>Panel de Administración</h1>
+      <p style="color:var(--text-muted);font-size:0.9rem;margin:0 0 20px;">
+        Gestiona tus boletas, cobros, aportes Nequi e imagen del avión.
+      </p>
+      <form id="loginForm">
+        <div class="form-group" style="text-align:left;">
+          <label for="pinInput">PIN / Contraseña de administrador</label>
+          <input id="pinInput" class="form-control" type="password" required placeholder="Ingresa tu PIN" />
+        </div>
+        <button id="btnLogin" type="submit" class="btn btn-primary" style="width:100%;">Ingresar al panel</button>
+      </form>
+      <p id="loginError" style="color:#DC2626;font-size:0.86rem;margin-top:12px;display:none;"></p>
+      <div style="margin-top:18px;">
+        <a href="<?= appUrl ?>" target="_top" style="font-size:0.86rem;color:var(--uniajc-blue);font-weight:600;">← Volver a la página pública</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Aplicación Admin -->
+  <div id="adminApp" style="display:none;">
+    <div id="demoBanner" class="demo-banner" style="display:none;">
+      ⚠️ Modo vista previa local (sin URL de Google Apps Script configurada en <code>js/config.js</code>). Los cambios se guardan solo en este navegador hasta conectar tu Web App.
+    </div>
+
+    <header class="navbar">
+      <div class="container navbar-inner">
+        <div class="brand">
+          <span>⚙️ Admin · Rumbo a Panamá</span>
+          <span class="brand-badge">UNIAJC</span>
+        </div>
+        <div class="nav-links" style="display:flex;">
+          <a href="<?= appUrl ?>" target="_top" target="_blank" class="btn-nav-admin" style="display:inline-flex;">🌎 Ver página pública</a>
+          <button id="btnRefreshAdmin" class="btn-nav-admin" style="background:transparent;color:#fff;cursor:pointer;">🔄 Actualizar</button>
+          <button id="btnLogout" class="btn-nav-admin" style="background:transparent;color:#fff;cursor:pointer;">Salir</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container admin-main">
+      <!-- Dashboard Financiero -->
+      <div class="finance-grid">
+        <div class="fin-card fin-highlight">
+          <div class="fin-label">Total Recaudado</div>
+          <div id="finTotal" class="fin-value">$0</div>
+          <div id="finTotalSub" class="fin-sub">Boletas + Aportes confirmados</div>
+        </div>
+        <div class="fin-card">
+          <div class="fin-label">💵 En Efectivo</div>
+          <div id="finEfectivo" class="fin-value">$0</div>
+          <div class="fin-sub">Dinero físico recibido</div>
+        </div>
+        <div class="fin-card">
+          <div class="fin-label">🏦 En Cuenta / Nequi</div>
+          <div id="finCuenta" class="fin-value">$0</div>
+          <div class="fin-sub">Transferencias y Nequi</div>
+        </div>
+        <div class="fin-card">
+          <div class="fin-label">⏳ Por Cobrar</div>
+          <div id="finPendiente" class="fin-value">$0</div>
+          <div class="fin-sub">Reservadas o cuotas pendientes</div>
+        </div>
+        <div class="fin-card">
+          <div class="fin-label">🎯 Falta para Meta</div>
+          <div id="finFalta" class="fin-value">$0</div>
+          <div id="finBoletasSub" class="fin-sub">0 / 0 boletas vendidas</div>
+        </div>
+      </div>
+
+      <!-- Pestañas -->
+      <div class="admin-tabs">
+        <button class="tab-btn active" data-tab="tabBoletas">🎟️ Boletas y Cobros</button>
+        <button class="tab-btn" data-tab="tabAportes">💜 Aportes Voluntarios Nequi</button>
+        <button class="tab-btn" data-tab="tabConfig">✈️ Imagen Avión y Configuración</button>
+      </div>
+
+      <!-- TAB 1: BOLETAS -->
+      <div id="tabBoletas" class="tab-panel active">
+        <!-- Cargar boletas -->
+        <div class="card-panel">
+          <h3>➕ Ingresar números de boletas</h3>
+          <div class="form-grid-2">
+            <form id="addListForm">
+              <div class="form-group">
+                <label for="bulkNumbers">Pegar números específicos (separados por coma, espacio o enter)</label>
+                <textarea id="bulkNumbers" class="form-control" rows="3" placeholder="Ej: 001, 002, 015, 048, 120"></textarea>
+              </div>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="bulkPrice">Precio por boleta (COP)</label>
+                  <input id="bulkPrice" class="form-control" type="number" value="50000" min="0" step="1000" />
+                </div>
+                <div class="form-group" style="display:flex;align-items:flex-end;">
+                  <button type="submit" class="btn btn-primary" style="width:100%;">Agregar lista</button>
+                </div>
+              </div>
+            </form>
+
+            <form id="addRangeForm">
+              <div class="form-group">
+                <label>O generar un rango consecutivo de números</label>
+                <div class="form-grid-3">
+                  <input id="rangeStart" class="form-control" type="number" placeholder="Desde (ej. 1)" min="0" />
+                  <input id="rangeEnd" class="form-control" type="number" placeholder="Hasta (ej. 50)" min="0" />
+                  <input id="rangePad" class="form-control" type="number" value="3" min="1" max="6" title="Dígitos (ej. 3 -> 001)" placeholder="Dígitos" />
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="rangePrice">Precio por boleta (COP)</label>
+                  <input id="rangePrice" class="form-control" type="number" value="50000" min="0" step="1000" />
+                </div>
+                <div class="form-group" style="display:flex;align-items:flex-end;">
+                  <button type="submit" class="btn btn-gold" style="width:100%;">Generar rango</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Listado y filtros -->
+        <div class="card-panel">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+            <h3 style="margin:0;">📋 Administración de boletas</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <select id="adminTicketFilter" class="form-control" style="width:auto;padding:8px 12px;">
+                <option value="all">Todas</option>
+                <option value="disponible">Gris — Disponibles</option>
+                <option value="reservada">Amarillo — Reservadas</option>
+                <option value="vendida">Verde — Vendidas</option>
+                <option value="saldo">Con saldo pendiente</option>
+              </select>
+              <input id="adminTicketSearch" class="form-control" style="width:200px;padding:8px 12px;" type="text" placeholder="Buscar # o nombre..." />
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Boleta</th>
+                  <th>Estado</th>
+                  <th>Comprador</th>
+                  <th>Método</th>
+                  <th>Modalidad / Cuotas</th>
+                  <th>Pagado / Saldo</th>
+                  <th>Fecha compromiso</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="adminTicketsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: APORTES NEQUI -->
+      <div id="tabAportes" class="tab-panel">
+        <div class="card-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+            <h3 style="margin:0;">💜 Aportes Voluntarios Nequi</h3>
+            <button id="btnNewDonation" class="btn btn-primary btn-sm">+ Registrar aporte manual</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Persona</th>
+                  <th>Categoría</th>
+                  <th>Monto</th>
+                  <th>Método</th>
+                  <th>Estado</th>
+                  <th>Notas</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="adminDonationsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: IMAGEN AVIÓN 1000x1000 Y CONFIG -->
+      <div id="tabConfig" class="tab-panel">
+        <div class="card-panel">
+          <h3>✈️ Imagen del Avión / Caricatura (1000 × 1000 px)</h3>
+          <p style="color:var(--text-muted);font-size:0.9rem;margin-top:0;">
+            Sube tu diseño de ti y tu esposa sobre el avión (recomendado PNG con fondo transparente de <strong>1000×1000 px</strong>). El sistema la ajusta automáticamente a 1000×1000 px y la escala en el mapa sin afectar el diseño.
+          </p>
+          <div class="plane-upload-grid">
+            <div class="plane-preview-box">
+              <img id="planePreviewImg" src="" alt="Vista previa avión" />
+            </div>
+            <div>
+              <div class="form-group">
+                <label for="planeFileInput">Subir nueva imagen (PNG / JPG — se normaliza a 1000×1000 px)</label>
+                <input id="planeFileInput" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+              </div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+                <button id="btnUploadPlane" type="button" class="btn btn-gold">⬆️ Subir y aplicar imagen</button>
+                <button id="btnResetPlane" type="button" class="btn btn-ghost">Restaurar imagen por defecto</button>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="cfgPlaneUrl">O pegar URL directa de imagen (1000×1000 px)</label>
+                <input id="cfgPlaneUrl" class="form-control" type="url" placeholder="https://..." />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-panel">
+          <h3>⚙️ Configuración de la campaña y textos</h3>
+          <form id="configForm">
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="cfgPrecio">Precio boleta (COP)</label>
+                <input id="cfgPrecio" class="form-control" type="number" min="0" step="1000" />
+              </div>
+              <div class="form-group">
+                <label for="cfgMeta">Meta económica total (COP)</label>
+                <input id="cfgMeta" class="form-control" type="number" min="0" step="10000" />
+              </div>
+              <div class="form-group">
+                <label for="cfgNewPin">Cambiar PIN Admin (dejar vacío para no cambiar)</label>
+                <input id="cfgNewPin" class="form-control" type="password" placeholder="Nuevo PIN opcional" />
+              </div>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="cfgNequi">Número Nequi</label>
+                <input id="cfgNequi" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgNequiTitular">Titular Nequi</label>
+                <input id="cfgNequiTitular" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgWhatsapp">WhatsApp (con indicativo, ej. 573001234567)</label>
+                <input id="cfgWhatsapp" class="form-control" type="text" />
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cfgHeroTitle">Título principal</label>
+                <input id="cfgHeroTitle" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgHeroSub">Subtítulo principal</label>
+                <input id="cfgHeroSub" class="form-control" type="text" />
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cfgCoupleNames">Nombres (Quiénes somos)</label>
+                <input id="cfgCoupleNames" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgCoupleCareer">Carrera / Semestre</label>
+                <input id="cfgCoupleCareer" class="form-control" type="text" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="cfgCoupleStory">Historia de ustedes (Quiénes somos y qué estudiamos)</label>
+              <textarea id="cfgCoupleStory" class="form-control" rows="3"></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="cfgTripMeaning">Qué significa para nosotros la movilidad académica a Panamá</label>
+              <textarea id="cfgTripMeaning" class="form-control" rows="3"></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="cfgSorteo">Nota informativa de las boletas (premio / beneficio)</label>
+              <input id="cfgSorteo" class="form-control" type="text" />
+            </div>
+
+            <button id="btnSaveConfig" type="submit" class="btn btn-primary">💾 Guardar toda la configuración</button>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Editar Boleta -->
+  <div id="editTicketModal" class="modal-backdrop">
+    <div class="modal-box" style="width:min(560px,100%);">
+      <button class="modal-close" data-close="editTicketModal">&times;</button>
+      <span class="section-tag">Administrar Boleta</span>
+      <h3 style="margin:6px 0 14px;color:var(--uniajc-navy);">Boleta #<span id="editTicketTitle"></span></h3>
+      <form id="editTicketForm">
+        <input type="hidden" id="etNumero" />
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="etEstado">Estado (Semáforo)</label>
+            <select id="etEstado" class="form-control">
+              <option value="disponible">⚪ Gris — Disponible</option>
+              <option value="reservada">🟡 Amarillo — Reservada</option>
+              <option value="vendida">🟢 Verde — Vendida</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="etPrecio">Valor boleta (COP)</label>
+            <input id="etPrecio" class="form-control" type="number" min="0" step="1000" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="etNombre">Nombre completo del comprador</label>
+            <input id="etNombre" class="form-control" type="text" placeholder="Nombre completo" />
+          </div>
+          <div class="form-group">
+            <label for="etCelular">Celular</label>
+            <input id="etCelular" class="form-control" type="tel" placeholder="300..." />
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="etMetodo">Método de pago</label>
+            <select id="etMetodo" class="form-control">
+              <option value="">Sin definir</option>
+              <option value="Efectivo">Efectivo</option>
+              <option value="Transferencia">Transferencia</option>
+              <option value="Nequi">Nequi</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="etModalidad">Modalidad</label>
+            <select id="etModalidad" class="form-control">
+              <option value="">Sin definir</option>
+              <option value="Contado">De contado (1 pago)</option>
+              <option value="Cuotas">En cuotas (1, 2 o 3 contados)</option>
+              <option value="Fecha específica">Fecha específica</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="etCuotas">N° de contados</label>
+            <select id="etCuotas" class="form-control">
+              <option value="">—</option>
+              <option value="1">1 contado</option>
+              <option value="2">2 contados</option>
+              <option value="3">3 contados</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="etPagado">Monto pagado (COP)</label>
+            <input id="etPagado" class="form-control" type="number" min="0" step="1000" />
+          </div>
+          <div class="form-group">
+            <label for="etFechaCompromiso">Fecha compromiso pago</label>
+            <input id="etFechaCompromiso" class="form-control" type="date" />
+          </div>
+          <div class="form-group">
+            <label for="etFechaPago">Fecha pago realizado</label>
+            <input id="etFechaPago" class="form-control" type="date" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="etNotas">Notas / Detalle de cuotas</label>
+          <input id="etNotas" class="form-control" type="text" placeholder="Ej. Abonó $25.000 en efectivo, resta $25.000 el 15" />
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;">
+          <button id="btnMarkFullPaid" type="button" class="btn btn-success btn-sm">✅ Marcar pagada 100%</button>
+          <div style="display:flex;gap:8px;">
+            <button id="btnClearBuyer" type="button" class="btn btn-ghost btn-sm">Liberar boleta</button>
+            <button type="submit" class="btn btn-primary">Guardar cambios</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Editar / Crear Aporte -->
+  <div id="editDonationModal" class="modal-backdrop">
+    <div class="modal-box">
+      <button class="modal-close" data-close="editDonationModal">&times;</button>
+      <h3 style="margin:0 0 14px;color:var(--uniajc-navy);">💜 Gestionar Aporte</h3>
+      <form id="editDonationForm">
+        <input type="hidden" id="edId" />
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="edNombre">Nombre</label>
+            <input id="edNombre" class="form-control" type="text" required />
+          </div>
+          <div class="form-group">
+            <label for="edCelular">Celular</label>
+            <input id="edCelular" class="form-control" type="tel" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="edCategoria">Categoría</label>
+            <select id="edCategoria" class="form-control">
+              <option value="Grupo Día a Día ($50k)">Grupo Día a Día ($50k)</option>
+              <option value="Souvenir Panamá ($100k)">Souvenir Panamá ($100k)</option>
+              <option value="Café Geisha ($300k)">Café Geisha ($300k)</option>
+              <option value="Aporte Libre">Aporte Libre</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edMonto">Monto (COP)</label>
+            <input id="edMonto" class="form-control" type="number" min="0" step="1000" required />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="edMetodo">Método</label>
+            <select id="edMetodo" class="form-control">
+              <option value="Nequi">Nequi</option>
+              <option value="Transferencia">Transferencia</option>
+              <option value="Efectivo">Efectivo</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edEstado">Estado</label>
+            <select id="edEstado" class="form-control">
+              <option value="pendiente">Pendiente</option>
+              <option value="confirmado">Confirmado</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="edNotas">Notas</label>
+          <input id="edNotas" class="form-control" type="text" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Guardar aporte</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <?!= include('Assets'); ?>
+  <?!= include('AdminScript'); ?>
+</body>
+</html>

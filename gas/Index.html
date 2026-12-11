@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rumbo a Panamá 2027 · Misión Académica UNIAJC</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <?!= include('Styles'); ?>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="#vuelo" class="brand">
+        <span>✈️ Rumbo a Panamá</span>
+        <span class="brand-badge">UNIAJC 2027-1</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#vuelo">El Vuelo</a>
+        <a href="#boletas">Boletas</a>
+        <a href="#aportes">Aportes Nequi</a>
+        <a href="#nosotros">Quiénes Somos</a>
+        <a href="#universidad">UNIAJC</a>
+        <a href="<?= appUrl ?>?page=admin" target="_top" class="btn-nav-admin">🔐 Admin</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero + Mapa Interactivo -->
+  <section id="vuelo" class="hero">
+    <div class="container">
+      <div class="hero-header">
+        <div class="hero-pill">🎓 Movilidad Académica y Empresarial Internacional · Mayo 2027</div>
+        <h1 id="heroTitle">¡Ayúdanos a volar a Panamá!</h1>
+        <p id="heroSubtitle" class="hero-sub">Misión Académica y Empresarial Internacional UNIAJC 2027-1</p>
+        <div class="hero-actions">
+          <a href="#boletas" class="btn btn-gold">🎟️ Elegir mi boleta</a>
+          <a href="#aportes" class="btn btn-outline-white">💜 Aportar por Nequi</a>
+        </div>
+      </div>
+
+      <div class="map-card">
+        <div class="map-toolbar">
+          <div class="map-title-group">
+            <span>🌎 Ruta Cali (Colombia) → Ciudad de Panamá</span>
+            <span id="timeModeLabel" style="font-size:0.8rem;opacity:0.82;"></span>
+          </div>
+          <div class="theme-switcher" role="group" aria-label="Modo del mapa">
+            <button class="theme-btn active" data-theme="auto">🕒 Auto</button>
+            <button class="theme-btn" data-theme="day">☀️ Día</button>
+            <button class="theme-btn" data-theme="night">🌙 Noche</button>
+          </div>
+        </div>
+
+        <div class="map-canvas-wrap">
+          <canvas id="flightMapCanvas"></canvas>
+        </div>
+
+        <div class="progress-strip">
+          <div class="progress-header">
+            <span><strong>Progreso del vuelo</strong> (el avión avanza con cada boleta vendida)</span>
+            <span id="progressPct" class="progress-pct">0%</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div id="progressBarFill" class="progress-bar-fill"></div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-mini">
+              <span id="statVendidas" class="kpi-val">0</span>
+              <span class="kpi-lbl">🟢 Vendidas</span>
+            </div>
+            <div class="kpi-mini">
+              <span id="statReservadas" class="kpi-val">0</span>
+              <span class="kpi-lbl">🟡 Reservadas</span>
+            </div>
+            <div class="kpi-mini">
+              <span id="statDisponibles" class="kpi-val">0</span>
+              <span class="kpi-lbl">⚪ Disponibles</span>
+            </div>
+            <div class="kpi-mini">
+              <span id="statTotal" class="kpi-val">0</span>
+              <span class="kpi-lbl">🎟️ Total Boletas</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tablero de Boletas -->
+  <section id="boletas" class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Apóyanos con tu boleta</span>
+        <h2>Elige tu número de la suerte</h2>
+        <p>Haz clic en cualquier número <strong>gris (disponible)</strong>, ingresa tu nombre y celular, y quedará reservado para ti.</p>
+      </div>
+
+      <div class="ticket-price-banner">
+        <div>
+          <span>Valor de cada boleta: </span>
+          <span id="ticketPriceDisplay" class="ticket-price-value">$50.000 COP</span>
+        </div>
+        <div id="ticketBonusNote" style="color:#334155;">
+          Cada boleta incluye acceso al grupo exclusivo del día a día en Panamá.
+        </div>
+      </div>
+
+      <div class="ticket-controls">
+        <div class="legend">
+          <span class="legend-item"><span class="dot dot-disponible"></span> Disponible</span>
+          <span class="legend-item"><span class="dot dot-reservada"></span> Reservada</span>
+          <span class="legend-item"><span class="dot dot-vendida"></span> Vendida</span>
+        </div>
+        <div class="ticket-filters">
+          <button class="filter-pill active" data-filter="all">Todas</button>
+          <button class="filter-pill" data-filter="disponible">Disponibles</button>
+          <button class="filter-pill" data-filter="reservada">Reservadas</button>
+          <button class="filter-pill" data-filter="vendida">Vendidas</button>
+          <input id="ticketSearch" class="search-input" type="text" placeholder="Buscar número..." />
+        </div>
+      </div>
+
+      <div id="ticketGrid" class="ticket-grid"></div>
+      <div id="ticketEmpty" class="empty-state" style="display:none;">
+        <h3>🎟️ Muy pronto publicaremos los números de boletas</h3>
+        <p>Aún no se han cargado boletas o ninguna coincide con tu filtro. ¡Mientras tanto puedes apoyarnos con un aporte voluntario por Nequi!</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Aportes Voluntarios Nequi -->
+  <section id="aportes" class="section section-alt">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Aportes Voluntarios</span>
+        <h2>¿Quieres apoyarnos sin comprar boleta?</h2>
+        <p>Puedes realizar un aporte voluntario a nuestro <strong>Nequi</strong> y recibir recompensas especiales de nuestro viaje a Panamá.</p>
+      </div>
+
+      <div class="nequi-box">
+        <div>
+          <div style="font-size:0.85rem;opacity:0.85;margin-bottom:4px;">💜 Transferencia por Nequi</div>
+          <div id="nequiNumberDisplay" class="nequi-number">300 000 0000</div>
+          <div id="nequiHolderDisplay" style="font-size:0.9rem;opacity:0.9;">Titular: César Augusto Gutiérrez</div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="btnCopyNequi" class="btn btn-gold">📋 Copiar Nequi</button>
+          <button id="btnCustomDonation" class="btn btn-outline-white">✨ Registrar aporte libre</button>
+        </div>
+      </div>
+
+      <div class="tiers-grid">
+        <div class="tier-card">
+          <div class="tier-icon">📲</div>
+          <h3>Grupo Día a Día</h3>
+          <div class="tier-amount">$50.000</div>
+          <p>Te agregamos al grupo exclusivo donde compartiremos fotos, videos y el día a día de toda nuestra experiencia académica en Panamá. <em>(También aplica para quienes compren boleta).</em></p>
+          <button class="btn btn-primary btn-tier" data-amount="50000" data-cat="Grupo Día a Día ($50k)">Aportar $50.000</button>
+        </div>
+
+        <div class="tier-card">
+          <div class="tier-icon">🎁</div>
+          <h3>Recuerdo de Panamá</h3>
+          <div class="tier-amount">$100.000</div>
+          <p>Te traemos un <strong>souvenir / recuerdo auténtico de Panamá</strong> de nuestro viaje, además de tu acceso al grupo exclusivo Día a Día.</p>
+          <button class="btn btn-primary btn-tier" data-amount="100000" data-cat="Souvenir Panamá ($100k)">Aportar $100.000</button>
+        </div>
+
+        <div class="tier-card featured">
+          <span class="tier-badge">⭐ Edición Especial</span>
+          <div class="tier-icon">☕</div>
+          <h3>Café Geisha de Panamá</h3>
+          <div class="tier-amount">$300.000</div>
+          <p>Te traemos el exclusivo <strong>café Geisha de Panamá</strong>, reconocido mundialmente como uno de los mejores cafés de especialidad, más acceso al grupo Día a Día.</p>
+          <button class="btn btn-gold btn-tier" data-amount="300000" data-cat="Café Geisha ($300k)">Aportar $300.000</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Quiénes Somos -->
+  <section id="nosotros" class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Nuestra Historia</span>
+        <h2 id="coupleNames">César y su esposa</h2>
+        <p id="coupleCareer">Estudiantes de 10mo semestre — Facultad de Ingenierías, UNIAJC</p>
+      </div>
+
+      <div class="story-grid">
+        <div class="story-card">
+          <span class="story-meta">👫 Quiénes somos y qué estudiamos</span>
+          <h3>Un sueño compartido</h3>
+          <p id="coupleStory"></p>
+        </div>
+        <div class="story-card">
+          <span class="story-meta">✈️ Qué significa para nosotros</span>
+          <h3>Por qué ir a Panamá</h3>
+          <p id="tripMeaning"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sección Universidad Antonio José Camacho -->
+  <section id="universidad" class="section section-alt">
+    <div class="container">
+      <div class="uniajc-grid">
+        <div class="poster-frame">
+          <img id="uniajcPosterImg" src="" alt="Misión Académica y Empresarial Internacional Panamá 2027-1 UNIAJC" />
+        </div>
+        <div>
+          <span class="section-tag">Institución Universitaria Antonio José Camacho</span>
+          <h2 style="color:var(--uniajc-navy);margin:0 0 8px;font-size:clamp(1.5rem,2.8vw,2.1rem);">
+            Misión Académica y Empresarial Internacional: Panamá 2027 - 1
+          </h2>
+          <p style="color:var(--text-muted);margin-top:0;">
+            <em>"Tu punto de encuentro con la innovación global."</em> Una experiencia internacional organizada por la <strong>UNIAJC</strong> para conectar a futuros ingenieros y egresados con la infraestructura logística y empresarial más importante de la región.
+          </p>
+
+          <div class="uniajc-facts">
+            <div class="fact-item">
+              <div class="fact-icon">📅</div>
+              <div>
+                <strong>Fecha oficial</strong>
+                <span>Martes 25 al domingo 30 de mayo de 2027</span>
+              </div>
+            </div>
+            <div class="fact-item">
+              <div class="fact-icon">🎓</div>
+              <div>
+                <strong>Dirigido a</strong>
+                <span>Estudiantes de 10mo semestre de la Facultad de Ingenierías y Egresados de la UNIAJC</span>
+              </div>
+            </div>
+            <div class="fact-item">
+              <div class="fact-icon">🏨</div>
+              <div>
+                <strong>Duración</strong>
+                <span>6 días — 5 noches en Ciudad de Panamá</span>
+              </div>
+            </div>
+            <div class="fact-item">
+              <div class="fact-icon">🚢</div>
+              <div>
+                <strong>Enfoque académico</strong>
+                <span>Innovación global, logística internacional, Canal de Panamá y visitas empresariales</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <p style="margin:0 0 6px;">✈️ <strong>Rumbo a Panamá 2027</strong> · Misión Académica y Empresarial UNIAJC</p>
+      <p style="margin:0;opacity:0.7;font-size:0.82rem;">¡Gracias por ser parte de este sueño!</p>
+    </div>
+  </footer>
+
+  <!-- Modal Reservar Boleta -->
+  <div id="reserveModal" class="modal-backdrop">
+    <div class="modal-box">
+      <button class="modal-close" data-close="reserveModal">&times;</button>
+      <div id="reserveFormView">
+        <span class="section-tag">Reservar Boleta</span>
+        <h3 style="margin:6px 0 4px;color:var(--uniajc-navy);">Boleta #<span id="modalTicketNum"></span></h3>
+        <p style="margin:0 0 18px;color:var(--text-muted);font-size:0.9rem;">
+          Ingresa tus datos para apartar este número. Cambiará a <strong>amarillo (reservada)</strong> de inmediato.
+        </p>
+        <form id="reserveForm">
+          <input type="hidden" id="reserveTicketInput" />
+          <div class="form-group">
+            <label for="reserveName">Nombre completo</label>
+            <input id="reserveName" class="form-control" type="text" required placeholder="Ej. María Gómez" />
+          </div>
+          <div class="form-group">
+            <label for="reservePhone">Celular / WhatsApp</label>
+            <input id="reservePhone" class="form-control" type="tel" required placeholder="Ej. 310 555 1234" />
+          </div>
+          <button id="btnSubmitReserve" type="submit" class="btn btn-gold" style="width:100%;">
+            ✅ Confirmar Reserva
+          </button>
+        </form>
+      </div>
+
+      <div id="reserveSuccessView" style="display:none;text-align:center;">
+        <div style="font-size:2.8rem;margin-bottom:8px;">🎉</div>
+        <h3 style="margin:0 0 8px;color:var(--uniajc-navy);">¡Boleta #<span id="successTicketNum"></span> reservada!</h3>
+        <p style="color:var(--text-muted);font-size:0.92rem;">
+          Muchas gracias por apoyarnos. Puedes coordinar el pago en efectivo o por Nequi enviándonos un mensaje por WhatsApp.
+        </p>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
+          <a id="waReserveLink" href="#" target="_blank" class="btn btn-success">💬 Enviar confirmación por WhatsApp</a>
+          <button type="button" class="btn btn-ghost" data-close="reserveModal">Volver al tablero</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Registrar Aporte Voluntario -->
+  <div id="donationModal" class="modal-backdrop">
+    <div class="modal-box">
+      <button class="modal-close" data-close="donationModal">&times;</button>
+      <div id="donationFormView">
+        <span class="section-tag">Aporte Voluntario Nequi</span>
+        <h3 id="donationModalTitle" style="margin:6px 0 4px;color:var(--uniajc-navy);">Registrar tu aporte</h3>
+        <p style="margin:0 0 16px;color:var(--text-muted);font-size:0.9rem;">
+          Realiza tu transferencia al Nequi <strong id="modalNequiNum"></strong> y regístrala aquí para agregarte a tu recompensa.
+        </p>
+        <form id="donationForm">
+          <div class="form-group">
+            <label for="donCategory">Categoría</label>
+            <select id="donCategory" class="form-control">
+              <option value="Grupo Día a Día ($50k)">Grupo Día a Día ($50.000)</option>
+              <option value="Souvenir Panamá ($100k)">Souvenir de Panamá ($100.000)</option>
+              <option value="Café Geisha ($300k)">Café Geisha de Panamá ($300.000)</option>
+              <option value="Aporte Libre">Aporte Libre</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="donAmount">Monto (COP)</label>
+            <input id="donAmount" class="form-control" type="number" min="1000" step="1000" required />
+          </div>
+          <div class="form-group">
+            <label for="donName">Tu nombre completo</label>
+            <input id="donName" class="form-control" type="text" required placeholder="Ej. Carlos Pérez" />
+          </div>
+          <div class="form-group">
+            <label for="donPhone">Celular / WhatsApp</label>
+            <input id="donPhone" class="form-control" type="tel" required placeholder="Ej. 300 123 4567" />
+          </div>
+          <div class="form-group">
+            <label for="donNotes">Mensaje de apoyo (opcional)</label>
+            <input id="donNotes" class="form-control" type="text" placeholder="¡Mucho éxito en Panamá!" />
+          </div>
+          <button id="btnSubmitDonation" type="submit" class="btn btn-primary" style="width:100%;">
+            💜 Registrar mi aporte
+          </button>
+        </form>
+      </div>
+
+      <div id="donationSuccessView" style="display:none;text-align:center;">
+        <div style="font-size:2.8rem;margin-bottom:8px;">🙏✨</div>
+        <h3 style="margin:0 0 8px;color:var(--uniajc-navy);">¡Gracias por tu aporte!</h3>
+        <p style="color:var(--text-muted);font-size:0.92rem;">
+          Tu registro quedó guardado. Envíanos el comprobante de Nequi por WhatsApp para confirmarlo y agregarte al grupo.
+        </p>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
+          <a id="waDonationLink" href="#" target="_blank" class="btn btn-success">💬 Enviar comprobante por WhatsApp</a>
+          <button type="button" class="btn btn-ghost" data-close="donationModal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <?!= include('Assets'); ?>
+  <?!= include('MapScript'); ?>
+  <?!= include('AppScript'); ?>
+</body>
+</html>

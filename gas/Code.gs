@@ -305,46 +305,75 @@ function validatePin(cfg, pin) {
 }
 
 /**
+ * Helper para incluir archivos HTML (CSS / JS) dentro de las plantillas de Apps Script.
+ */
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
+/**
  * GET endpoint
- * ?action=public -> datos públicos del crowdfunding
+ * - Sin parámetros -> Página pública de Crowdfunding (Index.html)
+ * - ?page=admin    -> Panel de Administración (Admin.html)
+ * - ?action=public -> API JSON (para GitHub Pages si se usa después)
  */
 function doGet(e) {
   try {
-    const sheets = inicializarHojas();
-    const action = (e && e.parameter && e.parameter.action) ? e.parameter.action : 'public';
+    const params = (e && e.parameter) ? e.parameter : {};
 
-    if (action === 'public') {
-      const cfg = getConfigMap(sheets.shConfig);
-      const tickets = getAllTickets(sheets.shBoletas);
-      const donations = getAllDonations(sheets.shAportes);
-      const stats = computeStats(tickets, donations, cfg);
-
-      const publicTickets = tickets.map(function (t) {
-        return {
-          numero: t.numero,
-          estado: t.estado
-        };
-      });
-
-      return jsonResponse({
-        ok: true,
-        config: buildPublicConfig(cfg),
-        tickets: publicTickets,
-        stats: {
-          totalBoletas: stats.totalBoletas,
-          disponibles: stats.disponibles,
-          reservadas: stats.reservadas,
-          vendidas: stats.vendidas,
-          porcentajeAvance: stats.porcentajeAvance,
-          aportesConfirmados: stats.aportesConfirmados
-        }
-      });
+    if (params.action === 'public') {
+      return jsonResponse(apiGetPublicData());
     }
 
-    return jsonResponse({ ok: false, error: 'Acción GET no reconocida' });
+    if (params.page === 'admin') {
+      const tplAdmin = HtmlService.createTemplateFromFile('Admin');
+      tplAdmin.appUrl = ScriptApp.getService().getUrl();
+      return tplAdmin.evaluate()
+        .setTitle('Panel de Administración · Rumbo a Panamá 2027')
+        .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+        .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+    }
+
+    const tplIndex = HtmlService.createTemplateFromFile('Index');
+    tplIndex.appUrl = ScriptApp.getService().getUrl();
+    return tplIndex.evaluate()
+      .setTitle('Rumbo a Panamá 2027 · Misión Académica UNIAJC')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
   } catch (err) {
-    return jsonResponse({ ok: false, error: err.message });
+    return HtmlService.createHtmlOutput('<h3>Error cargando la aplicación</h3><p>' + err.message + '</p>');
   }
+}
+
+/* ==========================================================================
+   Funciones directas para google.script.run (Web App de Apps Script)
+   ========================================================================== */
+function apiGetPublicData() {
+  const sheets = inicializarHojas();
+  const cfg = getConfigMap(sheets.shConfig);
+  const tickets = getAllTickets(sheets.shBoletas);
+  const donations = getAllDonations(sheets.shAportes);
+  const stats = computeStats(tickets, donations, cfg);
+
+  return {
+    ok: true,
+    config: buildPublicConfig(cfg),
+    tickets: tickets.map(function (t) { return { numero: t.numero, estado: t.estado }; }),
+    stats: {
+      totalBoletas: stats.totalBoletas,
+      disponibles: stats.disponibles,
+      reservadas: stats.reservadas,
+      vendidas: stats.vendidas,
+      porcentajeAvance: stats.porcentajeAvance,
+      aportesConfirmados: stats.aportesConfirmados
+    }
+  };
+}
+
+function apiDispatch(payload) {
+  const fakeEvent = { postData: { contents: JSON.stringify(payload || {}) } };
+  const output = doPost(fakeEvent);
+  return JSON.parse(output.getContent());
 }
 
 /**
