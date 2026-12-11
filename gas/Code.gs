@@ -1,0 +1,743 @@
+/**
+ * Backend API - Crowdfunding Movilidad Académica Panamá (UNIAJC)
+ * Vinculado a Google Sheets vía Google Apps Script.
+ */
+
+const SHEET_BOLETAS = 'Boletas';
+const SHEET_APORTES = 'Aportes';
+const SHEET_CONFIG = 'Config';
+
+const BOLETAS_HEADERS = [
+  'numero',
+  'estado',           // disponible | reservada | vendida
+  'nombre',
+  'celular',
+  'precio',
+  'metodo_pago',      // Efectivo | Transferencia | Nequi | Otro | ''
+  'modalidad_pago',   // Contado | Cuotas | Fecha específica | ''
+  'num_cuotas',       // 1 | 2 | 3 | ''
+  'monto_pagado',
+  'fecha_compromiso', // YYYY-MM-DD
+  'fecha_reserva',
+  'fecha_pago',
+  'notas',
+  'updated_at'
+];
+
+const APORTES_HEADERS = [
+  'id',
+  'nombre',
+  'celular',
+  'monto',
+  'categoria',        // Grupo Día a Día ($50k) | Souvenir Panamá ($100k) | Café Geisha ($300k) | Aporte Libre
+  'metodo_pago',      // Nequi | Efectivo | Transferencia
+  'estado',           // pendiente | confirmado
+  'notas',
+  'created_at'
+];
+
+const DEFAULT_CONFIG = {
+  admin_pin: 'panama2027',
+  precio_boleta: '50000',
+  meta_dinero: '5000000',
+  nequi_numero: '3000000000',
+  nequi_titular: 'César Augusto Gutiérrez',
+  whatsapp_numero: '573000000000',
+  titulo_hero: '¡Ayúdanos a volar a Panamá!',
+  subtitulo_hero: 'Misión Académica y Empresarial Internacional UNIAJC 2027-1',
+  nombres_pareja: 'César y su esposa',
+  carrera_pareja: 'Estudiantes de 10mo semestre — Facultad de Ingenierías, UNIAJC',
+  historia_pareja: 'Somos una pareja apasionada por la ingeniería, el aprendizaje continuo y los sueños en equipo. Esta movilidad académica a Ciudad de Panamá representa el cierre con broche de oro de nuestra formación profesional en la Institución Universitaria Antonio José Camacho.',
+  significado_viaje: 'Participar en la Misión Académica y Empresarial Internacional nos permitirá conocer de cerca el ecosistema logístico, tecnológico y empresarial del Canal de Panamá, fortalecer nuestra visión global y traer nuevos conocimientos para aplicar en nuestra región.',
+  info_sorteo: 'Cada boleta adquirida te incluye además acceso al grupo exclusivo donde compartiremos el día a día de nuestra experiencia en Panamá.',
+  avion_imagen_url: ''
+};
+
+/**
+ * Inicializa las hojas del libro si no existen.
+ * También puedes ejecutarla manualmente desde el editor de Apps Script.
+ */
+function inicializarHojas() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  let shBoletas = ss.getSheetByName(SHEET_BOLETAS);
+  if (!shBoletas) {
+    shBoletas = ss.insertSheet(SHEET_BOLETAS);
+    shBoletas.appendRow(BOLETAS_HEADERS);
+    shBoletas.setFrozenRows(1);
+    shBoletas.getRange(1, 1, 1, BOLETAS_HEADERS.length)
+      .setFontWeight('bold')
+      .setBackground('#0A2E7A')
+      .setFontColor('#FFFFFF');
+    shBoletas.getRange('A:A').setNumberFormat('@');
+  }
+
+  let shAportes = ss.getSheetByName(SHEET_APORTES);
+  if (!shAportes) {
+    shAportes = ss.insertSheet(SHEET_APORTES);
+    shAportes.appendRow(APORTES_HEADERS);
+    shAportes.setFrozenRows(1);
+    shAportes.getRange(1, 1, 1, APORTES_HEADERS.length)
+      .setFontWeight('bold')
+      .setBackground('#0A2E7A')
+      .setFontColor('#FFFFFF');
+  }
+
+  let shConfig = ss.getSheetByName(SHEET_CONFIG);
+  if (!shConfig) {
+    shConfig = ss.insertSheet(SHEET_CONFIG);
+    shConfig.appendRow(['clave', 'valor']);
+    shConfig.setFrozenRows(1);
+    shConfig.getRange(1, 1, 1, 2)
+      .setFontWeight('bold')
+      .setBackground('#0A2E7A')
+      .setFontColor('#FFFFFF');
+    const rows = Object.keys(DEFAULT_CONFIG).map(function (k) {
+      return [k, DEFAULT_CONFIG[k]];
+    });
+    shConfig.getRange(2, 1, rows.length, 2).setValues(rows);
+  }
+
+  return { shBoletas: shBoletas, shAportes: shAportes, shConfig: shConfig };
+}
+
+function jsonResponse(payload) {
+  return ContentService
+    .createTextOutput(JSON.stringify(payload))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function getConfigMap(shConfig) {
+  const map = Object.assign({}, DEFAULT_CONFIG);
+  const lastRow = shConfig.getLastRow();
+  if (lastRow < 2) return map;
+  const values = shConfig.getRange(2, 1, lastRow - 1, 2).getValues();
+  values.forEach(function (row) {
+    const key = String(row[0] || '').trim();
+    if (key) {
+      map[key] = row[1] !== undefined && row[1] !== null ? String(row[1]) : '';
+    }
+  });
+  return map;
+}
+
+function saveConfigMap(shConfig, updates) {
+  const lastRow = shConfig.getLastRow();
+  const existing = {};
+  if (lastRow >= 2) {
+    const values = shConfig.getRange(2, 1, lastRow - 1, 2).getValues();
+    values.forEach(function (row, idx) {
+      const k = String(row[0] || '').trim();
+      if (k) existing[k] = idx + 2;
+    });
+  }
+
+  Object.keys(updates).forEach(function (key) {
+    const val = updates[key] !== undefined && updates[key] !== null ? String(updates[key]) : '';
+    if (existing[key]) {
+      shConfig.getRange(existing[key], 2).setValue(val);
+    } else {
+      shConfig.appendRow([key, val]);
+    }
+  });
+}
+
+function getAllTickets(shBoletas) {
+  const lastRow = shBoletas.getLastRow();
+  if (lastRow < 2) return [];
+  const values = shBoletas.getRange(2, 1, lastRow - 1, BOLETAS_HEADERS.length).getValues();
+  const tickets = [];
+  for (var i = 0; i < values.length; i++) {
+    var row = values[i];
+    var numero = String(row[0] !== undefined && row[0] !== null ? row[0] : '').trim();
+    if (!numero) continue;
+    tickets.push({
+      rowIndex: i + 2,
+      numero: numero,
+      estado: String(row[1] || 'disponible').toLowerCase(),
+      nombre: String(row[2] || ''),
+      celular: String(row[3] || ''),
+      precio: Number(row[4] || 0),
+      metodo_pago: String(row[5] || ''),
+      modalidad_pago: String(row[6] || ''),
+      num_cuotas: String(row[7] || ''),
+      monto_pagado: Number(row[8] || 0),
+      fecha_compromiso: formatDateCell(row[9]),
+      fecha_reserva: formatDateCell(row[10]),
+      fecha_pago: formatDateCell(row[11]),
+      notas: String(row[12] || ''),
+      updated_at: formatDateCell(row[13])
+    });
+  }
+  return tickets;
+}
+
+function getAllDonations(shAportes) {
+  const lastRow = shAportes.getLastRow();
+  if (lastRow < 2) return [];
+  const values = shAportes.getRange(2, 1, lastRow - 1, APORTES_HEADERS.length).getValues();
+  const list = [];
+  for (var i = 0; i < values.length; i++) {
+    var row = values[i];
+    var id = String(row[0] || '').trim();
+    if (!id) continue;
+    list.push({
+      rowIndex: i + 2,
+      id: id,
+      nombre: String(row[1] || ''),
+      celular: String(row[2] || ''),
+      monto: Number(row[3] || 0),
+      categoria: String(row[4] || ''),
+      metodo_pago: String(row[5] || 'Nequi'),
+      estado: String(row[6] || 'pendiente').toLowerCase(),
+      notas: String(row[7] || ''),
+      created_at: formatDateCell(row[8])
+    });
+  }
+  return list;
+}
+
+function formatDateCell(val) {
+  if (!val) return '';
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, 'America/Bogota', 'yyyy-MM-dd');
+  }
+  return String(val);
+}
+
+function buildPublicConfig(cfg) {
+  const pub = Object.assign({}, cfg);
+  delete pub.admin_pin;
+  return pub;
+}
+
+function computeStats(tickets, donations, cfg) {
+  var totalBoletas = tickets.length;
+  var disponibles = 0;
+  var reservadas = 0;
+  var vendidas = 0;
+  var recaudadoEfectivo = 0;
+  var recaudadoCuenta = 0;
+  var recaudadoBoletas = 0;
+  var pendientePorCobrar = 0;
+  var valorTotalBoletas = 0;
+  var precioBase = Number(cfg.precio_boleta || 50000);
+
+  tickets.forEach(function (t) {
+    var precio = t.precio > 0 ? t.precio : precioBase;
+    valorTotalBoletas += precio;
+
+    if (t.estado === 'vendida') {
+      vendidas++;
+    } else if (t.estado === 'reservada') {
+      reservadas++;
+    } else {
+      disponibles++;
+    }
+
+    var pagado = Number(t.monto_pagado || 0);
+    if (t.estado === 'vendida' && pagado === 0) {
+      pagado = precio;
+    }
+
+    if (pagado > 0) {
+      recaudadoBoletas += pagado;
+      var metodo = (t.metodo_pago || '').toLowerCase();
+      if (metodo === 'efectivo') {
+        recaudadoEfectivo += pagado;
+      } else {
+        recaudadoCuenta += pagado;
+      }
+    }
+
+    if (t.estado === 'reservada' || (t.estado === 'vendida' && pagado < precio)) {
+      var saldo = Math.max(0, precio - pagado);
+      pendientePorCobrar += saldo;
+    }
+  });
+
+  var recaudadoAportes = 0;
+  var aportesConfirmados = 0;
+  var aportesPendientes = 0;
+
+  donations.forEach(function (d) {
+    if (d.estado === 'confirmado') {
+      aportesConfirmados++;
+      recaudadoAportes += Number(d.monto || 0);
+      var metodo = (d.metodo_pago || 'nequi').toLowerCase();
+      if (metodo === 'efectivo') {
+        recaudadoEfectivo += Number(d.monto || 0);
+      } else {
+        recaudadoCuenta += Number(d.monto || 0);
+      }
+    } else {
+      aportesPendientes++;
+    }
+  });
+
+  var totalRecaudado = recaudadoBoletas + recaudadoAportes;
+  var metaDinero = Number(cfg.meta_dinero || valorTotalBoletas || 0);
+  var faltaMeta = Math.max(0, metaDinero - totalRecaudado);
+  var porcentajeAvance = totalBoletas > 0 ? Math.round((vendidas / totalBoletas) * 1000) / 10 : 0;
+
+  return {
+    totalBoletas: totalBoletas,
+    disponibles: disponibles,
+    reservadas: reservadas,
+    vendidas: vendidas,
+    porcentajeAvance: porcentajeAvance,
+    recaudadoEfectivo: recaudadoEfectivo,
+    recaudadoCuenta: recaudadoCuenta,
+    recaudadoBoletas: recaudadoBoletas,
+    recaudadoAportes: recaudadoAportes,
+    totalRecaudado: totalRecaudado,
+    pendientePorCobrar: pendientePorCobrar,
+    valorTotalBoletas: valorTotalBoletas,
+    metaDinero: metaDinero,
+    faltaMeta: faltaMeta,
+    aportesConfirmados: aportesConfirmados,
+    aportesPendientes: aportesPendientes
+  };
+}
+
+function validatePin(cfg, pin) {
+  return String(pin || '').trim() === String(cfg.admin_pin || DEFAULT_CONFIG.admin_pin).trim();
+}
+
+/**
+ * GET endpoint
+ * ?action=public -> datos públicos del crowdfunding
+ */
+function doGet(e) {
+  try {
+    const sheets = inicializarHojas();
+    const action = (e && e.parameter && e.parameter.action) ? e.parameter.action : 'public';
+
+    if (action === 'public') {
+      const cfg = getConfigMap(sheets.shConfig);
+      const tickets = getAllTickets(sheets.shBoletas);
+      const donations = getAllDonations(sheets.shAportes);
+      const stats = computeStats(tickets, donations, cfg);
+
+      const publicTickets = tickets.map(function (t) {
+        return {
+          numero: t.numero,
+          estado: t.estado
+        };
+      });
+
+      return jsonResponse({
+        ok: true,
+        config: buildPublicConfig(cfg),
+        tickets: publicTickets,
+        stats: {
+          totalBoletas: stats.totalBoletas,
+          disponibles: stats.disponibles,
+          reservadas: stats.reservadas,
+          vendidas: stats.vendidas,
+          porcentajeAvance: stats.porcentajeAvance,
+          aportesConfirmados: stats.aportesConfirmados
+        }
+      });
+    }
+
+    return jsonResponse({ ok: false, error: 'Acción GET no reconocida' });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: err.message });
+  }
+}
+
+/**
+ * POST endpoint (acepta JSON en e.postData.contents)
+ */
+function doPost(e) {
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const body = JSON.parse(raw);
+    const action = body.action || '';
+    const sheets = inicializarHojas();
+    const cfg = getConfigMap(sheets.shConfig);
+
+    // ---- ACCIONES PÚBLICAS ----
+    if (action === 'reserveTicket') {
+      return handleReserveTicket(sheets, cfg, body);
+    }
+    if (action === 'createDonation') {
+      return handleCreateDonation(sheets, body);
+    }
+
+    // ---- AUTENTICACIÓN ADMIN ----
+    if (action === 'adminLogin') {
+      if (validatePin(cfg, body.pin)) {
+        return jsonResponse({ ok: true });
+      }
+      return jsonResponse({ ok: false, error: 'PIN de administrador incorrecto' });
+    }
+
+    // Todas las siguientes requieren PIN válido
+    if (!validatePin(cfg, body.pin)) {
+      return jsonResponse({ ok: false, error: 'No autorizado. Verifica tu PIN.' });
+    }
+
+    if (action === 'getAdminData') {
+      const tickets = getAllTickets(sheets.shBoletas);
+      const donations = getAllDonations(sheets.shAportes);
+      const stats = computeStats(tickets, donations, cfg);
+      return jsonResponse({
+        ok: true,
+        tickets: tickets,
+        donations: donations,
+        config: buildPublicConfig(cfg),
+        stats: stats
+      });
+    }
+
+    if (action === 'addTickets') {
+      return handleAddTickets(sheets, cfg, body);
+    }
+
+    if (action === 'updateTicket') {
+      return handleUpdateTicket(sheets, cfg, body);
+    }
+
+    if (action === 'deleteTicket') {
+      return handleDeleteTicket(sheets, body);
+    }
+
+    if (action === 'saveDonation') {
+      return handleSaveDonation(sheets, body);
+    }
+
+    if (action === 'deleteDonation') {
+      return handleDeleteDonation(sheets, body);
+    }
+
+    if (action === 'updateConfig') {
+      return handleUpdateConfig(sheets, body);
+    }
+
+    if (action === 'uploadPlaneImage') {
+      return handleUploadPlaneImage(sheets, body);
+    }
+
+    return jsonResponse({ ok: false, error: 'Acción POST no reconocida: ' + action });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: err.message });
+  }
+}
+
+function handleReserveTicket(sheets, cfg, body) {
+  const numero = String(body.numero || '').trim();
+  const nombre = String(body.nombre || '').trim();
+  const celular = String(body.celular || '').trim();
+
+  if (!numero || !nombre || !celular) {
+    return jsonResponse({ ok: false, error: 'Debes ingresar número de boleta, nombre y celular.' });
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const tickets = getAllTickets(sheets.shBoletas);
+    var target = null;
+    for (var i = 0; i < tickets.length; i++) {
+      if (tickets[i].numero === numero) {
+        target = tickets[i];
+        break;
+      }
+    }
+    if (!target) {
+      return jsonResponse({ ok: false, error: 'La boleta #' + numero + ' no existe.' });
+    }
+    if (target.estado !== 'disponible') {
+      return jsonResponse({ ok: false, error: 'La boleta #' + numero + ' ya fue reservada o vendida.' });
+    }
+
+    const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
+    const precio = target.precio > 0 ? target.precio : Number(cfg.precio_boleta || 50000);
+    const rowValues = [
+      target.numero,
+      'reservada',
+      nombre,
+      celular,
+      precio,
+      target.metodo_pago || '',
+      target.modalidad_pago || '',
+      target.num_cuotas || '',
+      target.monto_pagado || 0,
+      target.fecha_compromiso || '',
+      now,
+      target.fecha_pago || '',
+      target.notas || 'Reservada desde la web',
+      now
+    ];
+    sheets.shBoletas.getRange(target.rowIndex, 1, 1, BOLETAS_HEADERS.length).setValues([rowValues]);
+
+    return jsonResponse({
+      ok: true,
+      message: '¡Boleta #' + numero + ' reservada con éxito!',
+      ticket: { numero: numero, estado: 'reservada' }
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleCreateDonation(sheets, body) {
+  const nombre = String(body.nombre || '').trim();
+  const celular = String(body.celular || '').trim();
+  const monto = Number(body.monto || 0);
+  const categoria = String(body.categoria || 'Aporte Libre').trim();
+  const notas = String(body.notas || '').trim();
+
+  if (!nombre || !celular || monto <= 0) {
+    return jsonResponse({ ok: false, error: 'Ingresa tu nombre, celular y un monto válido.' });
+  }
+
+  const id = 'AP-' + new Date().getTime().toString().slice(-6);
+  const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
+  sheets.shAportes.appendRow([
+    id,
+    nombre,
+    celular,
+    monto,
+    categoria,
+    'Nequi',
+    'pendiente',
+    notas,
+    now
+  ]);
+
+  return jsonResponse({ ok: true, id: id, message: '¡Gracias por registrar tu aporte!' });
+}
+
+function handleAddTickets(sheets, cfg, body) {
+  const rawList = Array.isArray(body.numeros) ? body.numeros : [];
+  const precio = Number(body.precio || cfg.precio_boleta || 50000);
+
+  if (rawList.length === 0) {
+    return jsonResponse({ ok: false, error: 'No se recibieron números de boletas.' });
+  }
+
+  const existingTickets = getAllTickets(sheets.shBoletas);
+  const existingSet = {};
+  existingTickets.forEach(function (t) { existingSet[t.numero] = true; });
+
+  const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
+  const toInsert = [];
+  var skipped = 0;
+
+  rawList.forEach(function (item) {
+    var num = String(item || '').trim();
+    if (!num) return;
+    if (existingSet[num]) {
+      skipped++;
+      return;
+    }
+    existingSet[num] = true;
+    toInsert.push([
+      num,
+      'disponible',
+      '',
+      '',
+      precio,
+      '',
+      '',
+      '',
+      0,
+      '',
+      '',
+      '',
+      '',
+      now
+    ]);
+  });
+
+  if (toInsert.length > 0) {
+    const startRow = sheets.shBoletas.getLastRow() + 1;
+    const range = sheets.shBoletas.getRange(startRow, 1, toInsert.length, BOLETAS_HEADERS.length);
+    sheets.shBoletas.getRange(startRow, 1, toInsert.length, 1).setNumberFormat('@');
+    range.setValues(toInsert);
+  }
+
+  return jsonResponse({
+    ok: true,
+    added: toInsert.length,
+    skipped: skipped
+  });
+}
+
+function handleUpdateTicket(sheets, cfg, body) {
+  const numero = String(body.numero || '').trim();
+  if (!numero) return jsonResponse({ ok: false, error: 'Número de boleta requerido.' });
+
+  const tickets = getAllTickets(sheets.shBoletas);
+  var target = null;
+  for (var i = 0; i < tickets.length; i++) {
+    if (tickets[i].numero === numero) {
+      target = tickets[i];
+      break;
+    }
+  }
+  if (!target) return jsonResponse({ ok: false, error: 'Boleta no encontrada.' });
+
+  const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
+  const estado = String(body.estado || target.estado).toLowerCase();
+  const precio = body.precio !== undefined && body.precio !== '' ? Number(body.precio) : (target.precio || Number(cfg.precio_boleta || 50000));
+
+  var nombre = body.nombre !== undefined ? String(body.nombre) : target.nombre;
+  var celular = body.celular !== undefined ? String(body.celular) : target.celular;
+  var metodo = body.metodo_pago !== undefined ? String(body.metodo_pago) : target.metodo_pago;
+  var modalidad = body.modalidad_pago !== undefined ? String(body.modalidad_pago) : target.modalidad_pago;
+  var numCuotas = body.num_cuotas !== undefined ? String(body.num_cuotas) : target.num_cuotas;
+  var montoPagado = body.monto_pagado !== undefined && body.monto_pagado !== '' ? Number(body.monto_pagado) : target.monto_pagado;
+  var fechaCompromiso = body.fecha_compromiso !== undefined ? String(body.fecha_compromiso) : target.fecha_compromiso;
+  var fechaReserva = target.fecha_reserva || (estado === 'reservada' ? now : '');
+  var fechaPago = body.fecha_pago !== undefined ? String(body.fecha_pago) : target.fecha_pago;
+  var notas = body.notas !== undefined ? String(body.notas) : target.notas;
+
+  if (estado === 'disponible' && body.clearBuyer) {
+    nombre = '';
+    celular = '';
+    metodo = '';
+    modalidad = '';
+    numCuotas = '';
+    montoPagado = 0;
+    fechaCompromiso = '';
+    fechaReserva = '';
+    fechaPago = '';
+    notas = '';
+  } else if (estado === 'vendida' && (!fechaPago)) {
+    fechaPago = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd');
+  }
+
+  const rowValues = [
+    target.numero,
+    estado,
+    nombre,
+    celular,
+    precio,
+    metodo,
+    modalidad,
+    numCuotas,
+    montoPagado,
+    fechaCompromiso,
+    fechaReserva,
+    fechaPago,
+    notas,
+    now
+  ];
+
+  sheets.shBoletas.getRange(target.rowIndex, 1, 1, BOLETAS_HEADERS.length).setValues([rowValues]);
+  return jsonResponse({ ok: true, message: 'Boleta #' + numero + ' actualizada.' });
+}
+
+function handleDeleteTicket(sheets, body) {
+  const numero = String(body.numero || '').trim();
+  const tickets = getAllTickets(sheets.shBoletas);
+  for (var i = 0; i < tickets.length; i++) {
+    if (tickets[i].numero === numero) {
+      sheets.shBoletas.deleteRow(tickets[i].rowIndex);
+      return jsonResponse({ ok: true, message: 'Boleta #' + numero + ' eliminada.' });
+    }
+  }
+  return jsonResponse({ ok: false, error: 'Boleta no encontrada.' });
+}
+
+function handleSaveDonation(sheets, body) {
+  const donations = getAllDonations(sheets.shAportes);
+  const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
+  const id = String(body.id || '').trim();
+
+  if (id) {
+    for (var i = 0; i < donations.length; i++) {
+      if (donations[i].id === id) {
+        const d = donations[i];
+        const rowValues = [
+          d.id,
+          body.nombre !== undefined ? String(body.nombre) : d.nombre,
+          body.celular !== undefined ? String(body.celular) : d.celular,
+          body.monto !== undefined ? Number(body.monto) : d.monto,
+          body.categoria !== undefined ? String(body.categoria) : d.categoria,
+          body.metodo_pago !== undefined ? String(body.metodo_pago) : d.metodo_pago,
+          body.estado !== undefined ? String(body.estado).toLowerCase() : d.estado,
+          body.notas !== undefined ? String(body.notas) : d.notas,
+          d.created_at || now
+        ];
+        sheets.shAportes.getRange(d.rowIndex, 1, 1, APORTES_HEADERS.length).setValues([rowValues]);
+        return jsonResponse({ ok: true, message: 'Aporte actualizado.' });
+      }
+    }
+  }
+
+  const newId = 'AP-' + new Date().getTime().toString().slice(-6);
+  sheets.shAportes.appendRow([
+    newId,
+    String(body.nombre || '').trim(),
+    String(body.celular || '').trim(),
+    Number(body.monto || 0),
+    String(body.categoria || 'Aporte Libre').trim(),
+    String(body.metodo_pago || 'Nequi').trim(),
+    String(body.estado || 'confirmado').toLowerCase(),
+    String(body.notas || '').trim(),
+    now
+  ]);
+  return jsonResponse({ ok: true, id: newId, message: 'Aporte registrado.' });
+}
+
+function handleDeleteDonation(sheets, body) {
+  const id = String(body.id || '').trim();
+  const donations = getAllDonations(sheets.shAportes);
+  for (var i = 0; i < donations.length; i++) {
+    if (donations[i].id === id) {
+      sheets.shAportes.deleteRow(donations[i].rowIndex);
+      return jsonResponse({ ok: true, message: 'Aporte eliminado.' });
+    }
+  }
+  return jsonResponse({ ok: false, error: 'Aporte no encontrado.' });
+}
+
+function handleUpdateConfig(sheets, body) {
+  const updates = body.config || {};
+  const allowedKeys = Object.keys(DEFAULT_CONFIG);
+  const filtered = {};
+
+  allowedKeys.forEach(function (k) {
+    if (updates[k] !== undefined) {
+      if (k === 'admin_pin' && String(updates[k]).trim() === '') return;
+      filtered[k] = String(updates[k]);
+    }
+  });
+
+  saveConfigMap(sheets.shConfig, filtered);
+  return jsonResponse({ ok: true, message: 'Configuración guardada.' });
+}
+
+/**
+ * Sube la imagen 1000x1000 px del avión a Google Drive (pública por enlace)
+ * y guarda su URL directa en la hoja Config.
+ */
+function handleUploadPlaneImage(sheets, body) {
+  const base64Data = String(body.base64Data || '');
+  const mimeType = String(body.mimeType || 'image/png');
+  const fileName = String(body.fileName || 'avion-panama-1000x1000.png');
+
+  if (!base64Data) {
+    return jsonResponse({ ok: false, error: 'No se recibió imagen.' });
+  }
+
+  const cleanBase64 = base64Data.indexOf(',') > -1 ? base64Data.split(',')[1] : base64Data;
+  const decoded = Utilities.base64Decode(cleanBase64);
+  const blob = Utilities.newBlob(decoded, mimeType, fileName);
+
+  const folderName = 'Panama_Crowdfunding_Assets';
+  const folders = DriveApp.getFoldersByName(folderName);
+  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+
+  const file = folder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  const url = 'https://lh3.googleusercontent.com/d/' + file.getId();
+
+  saveConfigMap(sheets.shConfig, { avion_imagen_url: url });
+  return jsonResponse({ ok: true, url: url, message: 'Imagen del avión actualizada.' });
+}

@@ -1,0 +1,515 @@
+/**
+ * Lógica del Panel de Administración (admin.html)
+ */
+(function () {
+  let adminPin = sessionStorage.getItem('panama_admin_pin') || '';
+  let adminData = { tickets: [], donations: [], config: {}, stats: {} };
+
+  function formatCOP(val) {
+    return '$' + Number(val || 0).toLocaleString('es-CO');
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 3200);
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  function renderFinance() {
+    const s = adminData.stats || {};
+    document.getElementById('finTotal').textContent = formatCOP(s.totalRecaudado);
+    document.getElementById('finTotalSub').textContent =
+      `Boletas: ${formatCOP(s.recaudadoBoletas)} · Aportes: ${formatCOP(s.recaudadoAportes)}`;
+    document.getElementById('finEfectivo').textContent = formatCOP(s.recaudadoEfectivo);
+    document.getElementById('finCuenta').textContent = formatCOP(s.recaudadoCuenta);
+    document.getElementById('finPendiente').textContent = formatCOP(s.pendientePorCobrar);
+    document.getElementById('finFalta').textContent = formatCOP(s.faltaMeta);
+    document.getElementById('finBoletasSub').textContent =
+      `${s.vendidas || 0} / ${s.totalBoletas || 0} vendidas (${s.porcentajeAvance || 0}%)`;
+  }
+
+  function renderTicketsTable() {
+    const tbody = document.getElementById('adminTicketsBody');
+    const filter = document.getElementById('adminTicketFilter').value;
+    const q = document.getElementById('adminTicketSearch').value.trim().toLowerCase();
+    const precioBase = Number(adminData.config.precio_boleta || 50000);
+
+    const rows = (adminData.tickets || []).filter((t) => {
+      const precio = Number(t.precio || precioBase);
+      const pagado = Number(t.monto_pagado || 0);
+      const saldo = Math.max(0, precio - pagado);
+
+      if (filter === 'saldo') {
+        if (!(t.estado === 'reservada' || (t.estado === 'vendida' && saldo > 0))) return false;
+      } else if (filter !== 'all' && t.estado !== filter) {
+        return false;
+      }
+
+      if (q) {
+        const hay = `${t.numero} ${t.nombre} ${t.celular}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:26px;">No hay boletas para mostrar. Usa el formulario superior para cargar tus números.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows.map((t) => {
+      const precio = Number(t.precio || precioBase);
+      const pagado = Number(t.monto_pagado || 0);
+      const saldo = Math.max(0, precio - pagado);
+      const modText = t.modalidad_pago
+        ? `${t.modalidad_pago}${t.num_cuotas ? ' (' + t.num_cuotas + 'c)' : ''}`
+        : '—';
+
+      return `
+        <tr>
+          <td><strong>#${t.numero}</strong></td>
+          <td><span class="badge badge-${t.estado}">${t.estado}</span></td>
+          <td>
+            <div><strong>${t.nombre || '—'}</strong></div>
+            <div style="font-size:0.78rem;color:var(--text-muted);">${t.celular || ''}</div>
+          </td>
+          <td>${t.metodo_pago || '—'}</td>
+          <td>${modText}</td>
+          <td>
+            <div style="font-weight:700;color:#15803D;">${formatCOP(pagado)}</div>
+            ${saldo > 0 && t.estado !== 'disponible' ? `<div style="font-size:0.76rem;color:#B45309;">Falta: ${formatCOP(saldo)}</div>` : ''}
+          </td>
+          <td>${t.fecha_compromiso || '—'}</td>
+          <td>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-ghost btn-sm btn-edit-ticket" data-num="${t.numero}">✏️ Editar</button>
+              <button class="btn btn-danger btn-sm btn-del-ticket" data-num="${t.numero}">🗑️</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderDonationsTable() {
+    const tbody = document.getElementById('adminDonationsBody');
+    const list = adminData.donations || [];
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:26px;">Aún no hay aportes voluntarios registrados.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = list.map((d) => `
+      <tr>
+        <td><code>${d.id}</code></td>
+        <td>
+          <div><strong>${d.nombre}</strong></div>
+          <div style="font-size:0.78rem;color:var(--text-muted);">${d.celular || ''}</div>
+        </td>
+        <td>${d.categoria || 'Aporte Libre'}</td>
+        <td><strong>${formatCOP(d.monto)}</strong></td>
+        <td>${d.metodo_pago || 'Nequi'}</td>
+        <td><span class="badge badge-${d.estado}">${d.estado}</span></td>
+        <td style="max-width:180px;">${d.notas || '—'}</td>
+        <td>
+          <div style="display:flex;gap:6px;">
+            ${d.estado !== 'confirmado' ? `<button class="btn btn-success btn-sm btn-confirm-don" data-id="${d.id}">✓</button>` : ''}
+            <button class="btn btn-ghost btn-sm btn-edit-don" data-id="${d.id}">✏️</button>
+            <button class="btn btn-danger btn-sm btn-del-don" data-id="${d.id}">🗑️</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function fillConfigForm() {
+    const c = adminData.config || {};
+    document.getElementById('cfgPrecio').value = c.precio_boleta || '50000';
+    document.getElementById('bulkPrice').value = c.precio_boleta || '50000';
+    document.getElementById('rangePrice').value = c.precio_boleta || '50000';
+    document.getElementById('cfgMeta').value = c.meta_dinero || '5000000';
+    document.getElementById('cfgNequi').value = c.nequi_numero || '';
+    document.getElementById('cfgNequiTitular').value = c.nequi_titular || '';
+    document.getElementById('cfgWhatsapp').value = c.whatsapp_numero || '';
+    document.getElementById('cfgHeroTitle').value = c.titulo_hero || '';
+    document.getElementById('cfgHeroSub').value = c.subtitulo_hero || '';
+    document.getElementById('cfgCoupleNames').value = c.nombres_pareja || '';
+    document.getElementById('cfgCoupleCareer').value = c.carrera_pareja || '';
+    document.getElementById('cfgCoupleStory').value = c.historia_pareja || '';
+    document.getElementById('cfgTripMeaning').value = c.significado_viaje || '';
+    document.getElementById('cfgSorteo').value = c.info_sorteo || '';
+    document.getElementById('cfgPlaneUrl').value = c.avion_imagen_url || '';
+    document.getElementById('planePreviewImg').src = c.avion_imagen_url || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
+  }
+
+  async function refreshAdmin() {
+    try {
+      const res = await window.PanamaAPI.getAdminData(adminPin);
+      if (!res.ok) throw new Error(res.error || 'No autorizado');
+      adminData = res;
+      document.getElementById('demoBanner').style.display = window.PanamaAPI.isDemoMode() ? 'block' : 'none';
+      renderFinance();
+      renderTicketsTable();
+      renderDonationsTable();
+      fillConfigForm();
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  async function enterPanel() {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('adminApp').style.display = 'block';
+    await refreshAdmin();
+  }
+
+  /**
+   * Normaliza cualquier imagen subida a un PNG cuadrado de 1000x1000 px
+   * manteniendo la relación de aspecto centrada y transparencia.
+   */
+  function normalizeImageTo1000(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Error leyendo archivo'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Imagen no válida'));
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 1000;
+          canvas.height = 1000;
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, 1000, 1000);
+          const scale = Math.min(1000 / img.width, 1000 / img.height);
+          const dw = img.width * scale;
+          const dh = img.height * scale;
+          ctx.drawImage(img, (1000 - dw) / 2, (1000 - dh) / 2, dw, dh);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function initEvents() {
+    // Login
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pin = document.getElementById('pinInput').value.trim();
+      const errEl = document.getElementById('loginError');
+      errEl.style.display = 'none';
+      const btn = document.getElementById('btnLogin');
+      btn.disabled = true;
+      btn.textContent = 'Verificando...';
+
+      try {
+        const res = await window.PanamaAPI.adminLogin(pin);
+        if (!res.ok) throw new Error(res.error || 'PIN incorrecto');
+        adminPin = pin;
+        sessionStorage.setItem('panama_admin_pin', pin);
+        await enterPanel();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Ingresar al panel';
+      }
+    });
+
+    document.getElementById('btnLogout').addEventListener('click', () => {
+      sessionStorage.removeItem('panama_admin_pin');
+      location.reload();
+    });
+
+    document.getElementById('btnRefreshAdmin').addEventListener('click', refreshAdmin);
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Cerrar modales
+    document.querySelectorAll('[data-close]').forEach((b) => {
+      b.addEventListener('click', () => closeModal(b.dataset.close));
+    });
+
+    // Agregar lista de boletas
+    document.getElementById('addListForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const raw = document.getElementById('bulkNumbers').value;
+      const numeros = raw.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
+      if (numeros.length === 0) return showToast('Ingresa al menos un número de boleta.');
+      const precio = Number(document.getElementById('bulkPrice').value || 50000);
+
+      const res = await window.PanamaAPI.addTickets(adminPin, numeros, precio);
+      if (!res.ok) return showToast(res.error || 'Error agregando boletas');
+      document.getElementById('bulkNumbers').value = '';
+      showToast(`Se agregaron ${res.added} boletas (${res.skipped} ya existían).`);
+      await refreshAdmin();
+    });
+
+    // Generar rango de boletas
+    document.getElementById('addRangeForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const start = parseInt(document.getElementById('rangeStart').value, 10);
+      const end = parseInt(document.getElementById('rangeEnd').value, 10);
+      const pad = parseInt(document.getElementById('rangePad').value, 10) || 1;
+      const precio = Number(document.getElementById('rangePrice').value || 50000);
+
+      if (isNaN(start) || isNaN(end) || end < start) return showToast('Revisa el rango (Desde / Hasta).');
+      if (end - start > 500) return showToast('Máximo 500 boletas por lote.');
+
+      const numeros = [];
+      for (let i = start; i <= end; i++) {
+        numeros.push(String(i).padStart(pad, '0'));
+      }
+      const res = await window.PanamaAPI.addTickets(adminPin, numeros, precio);
+      if (!res.ok) return showToast(res.error || 'Error generando rango');
+      showToast(`Rango creado: ${res.added} boletas nuevas (${res.skipped} omitidas).`);
+      await refreshAdmin();
+    });
+
+    // Filtros tabla boletas
+    document.getElementById('adminTicketFilter').addEventListener('change', renderTicketsTable);
+    document.getElementById('adminTicketSearch').addEventListener('input', renderTicketsTable);
+
+    // Acciones tabla boletas
+    document.getElementById('adminTicketsBody').addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('.btn-edit-ticket');
+      if (editBtn) {
+        const t = adminData.tickets.find((x) => x.numero === editBtn.dataset.num);
+        if (!t) return;
+        document.getElementById('editTicketTitle').textContent = t.numero;
+        document.getElementById('etNumero').value = t.numero;
+        document.getElementById('etEstado').value = t.estado || 'disponible';
+        document.getElementById('etPrecio').value = t.precio || adminData.config.precio_boleta || 50000;
+        document.getElementById('etNombre').value = t.nombre || '';
+        document.getElementById('etCelular').value = t.celular || '';
+        document.getElementById('etMetodo').value = t.metodo_pago || '';
+        document.getElementById('etModalidad').value = t.modalidad_pago || '';
+        document.getElementById('etCuotas').value = t.num_cuotas || '';
+        document.getElementById('etPagado').value = t.monto_pagado || 0;
+        document.getElementById('etFechaCompromiso').value = t.fecha_compromiso || '';
+        document.getElementById('etFechaPago').value = t.fecha_pago || '';
+        document.getElementById('etNotas').value = t.notas || '';
+        openModal('editTicketModal');
+        return;
+      }
+
+      const delBtn = e.target.closest('.btn-del-ticket');
+      if (delBtn) {
+        if (!confirm(`¿Eliminar la boleta #${delBtn.dataset.num}?`)) return;
+        const res = await window.PanamaAPI.deleteTicket(adminPin, delBtn.dataset.num);
+        if (res.ok) { showToast('Boleta eliminada.'); await refreshAdmin(); }
+      }
+    });
+
+    // Botón rápido pagada 100%
+    document.getElementById('btnMarkFullPaid').addEventListener('click', () => {
+      document.getElementById('etEstado').value = 'vendida';
+      document.getElementById('etPagado').value = document.getElementById('etPrecio').value;
+      if (!document.getElementById('etFechaPago').value) {
+        document.getElementById('etFechaPago').value = new Date().toISOString().slice(0, 10);
+      }
+    });
+
+    // Liberar boleta a disponible
+    document.getElementById('btnClearBuyer').addEventListener('click', async () => {
+      const numero = document.getElementById('etNumero').value;
+      if (!confirm(`¿Liberar la boleta #${numero} y borrar los datos del comprador?`)) return;
+      const res = await window.PanamaAPI.updateTicket(adminPin, { numero, estado: 'disponible', clearBuyer: true });
+      if (res.ok) {
+        closeModal('editTicketModal');
+        showToast(`Boleta #${numero} liberada.`);
+        await refreshAdmin();
+      }
+    });
+
+    // Guardar edición de boleta
+    document.getElementById('editTicketForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        numero: document.getElementById('etNumero').value,
+        estado: document.getElementById('etEstado').value,
+        precio: Number(document.getElementById('etPrecio').value || 0),
+        nombre: document.getElementById('etNombre').value.trim(),
+        celular: document.getElementById('etCelular').value.trim(),
+        metodo_pago: document.getElementById('etMetodo').value,
+        modalidad_pago: document.getElementById('etModalidad').value,
+        num_cuotas: document.getElementById('etCuotas').value,
+        monto_pagado: Number(document.getElementById('etPagado').value || 0),
+        fecha_compromiso: document.getElementById('etFechaCompromiso').value,
+        fecha_pago: document.getElementById('etFechaPago').value,
+        notas: document.getElementById('etNotas').value.trim()
+      };
+      const res = await window.PanamaAPI.updateTicket(adminPin, payload);
+      if (!res.ok) return showToast(res.error || 'Error guardando boleta');
+      closeModal('editTicketModal');
+      showToast(`Boleta #${payload.numero} actualizada.`);
+      await refreshAdmin();
+    });
+
+    // Aportes: nuevo / editar / confirmar / eliminar
+    document.getElementById('btnNewDonation').addEventListener('click', () => {
+      document.getElementById('editDonationForm').reset();
+      document.getElementById('edId').value = '';
+      document.getElementById('edEstado').value = 'confirmado';
+      openModal('editDonationModal');
+    });
+
+    document.getElementById('adminDonationsBody').addEventListener('click', async (e) => {
+      const confBtn = e.target.closest('.btn-confirm-don');
+      if (confBtn) {
+        const res = await window.PanamaAPI.saveDonation(adminPin, { id: confBtn.dataset.id, estado: 'confirmado' });
+        if (res.ok) { showToast('Aporte confirmado.'); await refreshAdmin(); }
+        return;
+      }
+
+      const editBtn = e.target.closest('.btn-edit-don');
+      if (editBtn) {
+        const d = adminData.donations.find((x) => x.id === editBtn.dataset.id);
+        if (!d) return;
+        document.getElementById('edId').value = d.id;
+        document.getElementById('edNombre').value = d.nombre || '';
+        document.getElementById('edCelular').value = d.celular || '';
+        document.getElementById('edCategoria').value = d.categoria || 'Aporte Libre';
+        document.getElementById('edMonto').value = d.monto || 0;
+        document.getElementById('edMetodo').value = d.metodo_pago || 'Nequi';
+        document.getElementById('edEstado').value = d.estado || 'pendiente';
+        document.getElementById('edNotas').value = d.notas || '';
+        openModal('editDonationModal');
+        return;
+      }
+
+      const delBtn = e.target.closest('.btn-del-don');
+      if (delBtn) {
+        if (!confirm('¿Eliminar este aporte?')) return;
+        const res = await window.PanamaAPI.deleteDonation(adminPin, delBtn.dataset.id);
+        if (res.ok) { showToast('Aporte eliminado.'); await refreshAdmin(); }
+      }
+    });
+
+    document.getElementById('editDonationForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        id: document.getElementById('edId').value,
+        nombre: document.getElementById('edNombre').value.trim(),
+        celular: document.getElementById('edCelular').value.trim(),
+        categoria: document.getElementById('edCategoria').value,
+        monto: Number(document.getElementById('edMonto').value || 0),
+        metodo_pago: document.getElementById('edMetodo').value,
+        estado: document.getElementById('edEstado').value,
+        notas: document.getElementById('edNotas').value.trim()
+      };
+      const res = await window.PanamaAPI.saveDonation(adminPin, payload);
+      if (!res.ok) return showToast(res.error || 'Error guardando aporte');
+      closeModal('editDonationModal');
+      showToast('Aporte guardado.');
+      await refreshAdmin();
+    });
+
+    // Subir imagen del avión 1000x1000 px
+    document.getElementById('planeFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const previewData = await normalizeImageTo1000(file);
+        document.getElementById('planePreviewImg').src = previewData;
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById('btnUploadPlane').addEventListener('click', async () => {
+      const file = document.getElementById('planeFileInput').files[0];
+      const btn = document.getElementById('btnUploadPlane');
+      if (!file) return showToast('Primero selecciona un archivo de imagen.');
+
+      btn.disabled = true;
+      btn.textContent = 'Subiendo 1000×1000...';
+      try {
+        const base64Data = await normalizeImageTo1000(file);
+        const res = await window.PanamaAPI.uploadPlaneImage(adminPin, {
+          base64Data,
+          mimeType: 'image/png',
+          fileName: 'avion-panama-1000x1000.png'
+        });
+        if (!res.ok) throw new Error(res.error || 'Error subiendo imagen');
+        document.getElementById('cfgPlaneUrl').value = res.url || '';
+        document.getElementById('planePreviewImg').src = res.url || base64Data;
+        showToast('¡Imagen 1000×1000 px actualizada en el mapa!');
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⬆️ Subir y aplicar imagen';
+      }
+    });
+
+    document.getElementById('btnResetPlane').addEventListener('click', async () => {
+      const res = await window.PanamaAPI.updateConfig(adminPin, { avion_imagen_url: '' });
+      if (res.ok) {
+        document.getElementById('cfgPlaneUrl').value = '';
+        document.getElementById('planePreviewImg').src = window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
+        showToast('Imagen restaurada al avión por defecto.');
+      }
+    });
+
+    // Guardar configuración general
+    document.getElementById('configForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const newPin = document.getElementById('cfgNewPin').value.trim();
+      const config = {
+        precio_boleta: document.getElementById('cfgPrecio').value,
+        meta_dinero: document.getElementById('cfgMeta').value,
+        nequi_numero: document.getElementById('cfgNequi').value.trim(),
+        nequi_titular: document.getElementById('cfgNequiTitular').value.trim(),
+        whatsapp_numero: document.getElementById('cfgWhatsapp').value.trim(),
+        titulo_hero: document.getElementById('cfgHeroTitle').value.trim(),
+        subtitulo_hero: document.getElementById('cfgHeroSub').value.trim(),
+        nombres_pareja: document.getElementById('cfgCoupleNames').value.trim(),
+        carrera_pareja: document.getElementById('cfgCoupleCareer').value.trim(),
+        historia_pareja: document.getElementById('cfgCoupleStory').value.trim(),
+        significado_viaje: document.getElementById('cfgTripMeaning').value.trim(),
+        info_sorteo: document.getElementById('cfgSorteo').value.trim(),
+        avion_imagen_url: document.getElementById('cfgPlaneUrl').value.trim()
+      };
+      if (newPin) config.admin_pin = newPin;
+
+      const res = await window.PanamaAPI.updateConfig(adminPin, config);
+      if (!res.ok) return showToast(res.error || 'Error guardando configuración');
+      if (newPin) {
+        adminPin = newPin;
+        sessionStorage.setItem('panama_admin_pin', newPin);
+        document.getElementById('cfgNewPin').value = '';
+      }
+      showToast('Configuración guardada correctamente.');
+      await refreshAdmin();
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    initEvents();
+    if (adminPin) {
+      const check = await window.PanamaAPI.adminLogin(adminPin);
+      if (check.ok) {
+        await enterPanel();
+      } else {
+        sessionStorage.removeItem('panama_admin_pin');
+        adminPin = '';
+      }
+    }
+  });
+})();

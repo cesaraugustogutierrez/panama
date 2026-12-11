@@ -1,0 +1,243 @@
+/* ==========================================================================
+   Estilos del Panel de Administración (admin.html)
+   ========================================================================== */
+.admin-body {
+  background: #F1F5F9;
+  min-height: 100vh;
+}
+
+.login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: linear-gradient(155deg, var(--uniajc-navy), var(--uniajc-blue));
+}
+
+.login-card {
+  background: #FFFFFF;
+  width: min(410px, 100%);
+  border-radius: var(--radius-lg);
+  padding: 32px 28px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  text-align: center;
+}
+
+.login-card h1 {
+  margin: 8px 0 6px;
+  font-size: 1.5rem;
+  color: var(--uniajc-navy);
+}
+
+.demo-banner {
+  background: #FEF3C7;
+  border-bottom: 1px solid #F59E0B;
+  color: #78350F;
+  padding: 10px 16px;
+  font-size: 0.86rem;
+  text-align: center;
+  font-weight: 600;
+}
+
+.admin-main {
+  padding: 26px 0 60px;
+}
+
+/* ---- Dashboard Financiero ---- */
+.finance-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.fin-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.fin-card .fin-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.fin-card .fin-value {
+  font-size: 1.38rem;
+  font-weight: 800;
+  color: var(--uniajc-navy);
+  margin: 6px 0 2px;
+}
+
+.fin-card .fin-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.fin-card.fin-highlight {
+  background: linear-gradient(135deg, var(--uniajc-navy), var(--uniajc-blue));
+  color: #FFFFFF;
+  border: none;
+}
+
+.fin-card.fin-highlight .fin-label,
+.fin-card.fin-highlight .fin-sub { color: rgba(255, 255, 255, 0.8); }
+.fin-card.fin-highlight .fin-value { color: var(--uniajc-gold); }
+
+/* ---- Tabs ---- */
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.tab-btn {
+  padding: 11px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #FFFFFF;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: var(--uniajc-navy);
+  color: #FFFFFF;
+  border-color: var(--uniajc-navy);
+}
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+.card-panel {
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 22px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 20px;
+}
+
+.card-panel h3 {
+  margin: 0 0 14px;
+  color: var(--uniajc-navy);
+  font-size: 1.12rem;
+}
+
+/* ---- Formularios en grid ---- */
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+/* ---- Tablas ---- */
+.table-wrap {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.data-table th {
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background: #F8FAFC;
+}
+
+.data-table tr:hover td {
+  background: #F8FAFC;
+}
+
+.badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.badge-disponible { background: var(--ticket-avail-bg); color: var(--ticket-avail-text); }
+.badge-reservada  { background: var(--ticket-res-bg); color: var(--ticket-res-text); }
+.badge-vendida    { background: var(--ticket-sold-bg); color: var(--ticket-sold-text); }
+.badge-pendiente  { background: #FEF3C7; color: #92400E; }
+.badge-confirmado { background: #DCFCE7; color: #166534; }
+
+.btn-sm {
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  border-radius: 8px;
+}
+
+.btn-danger {
+  background: #FEE2E2;
+  color: #B91C1C;
+}
+.btn-danger:hover { background: #FECACA; }
+
+/* ---- Preview Imagen Avión 1000x1000 ---- */
+.plane-upload-grid {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 24px;
+  align-items: center;
+}
+
+.plane-preview-box {
+  width: 220px;
+  height: 220px;
+  border-radius: 16px;
+  border: 2px dashed #94A3B8;
+  background: repeating-conic-gradient(#E2E8F0 0% 25%, #FFFFFF 0% 50%) 50% / 20px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.plane-preview-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 1020px) {
+  .finance-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 720px) {
+  .finance-grid, .form-grid-2, .form-grid-3, .plane-upload-grid {
+    grid-template-columns: 1fr;
+  }
+  .plane-preview-box { margin: 0 auto; }
+}
