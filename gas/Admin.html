@@ -98,8 +98,8 @@
           <div class="form-grid-2">
             <form id="addListForm">
               <div class="form-group">
-                <label for="bulkNumbers">Pegar números específicos (separados por coma, espacio o enter)</label>
-                <textarea id="bulkNumbers" class="form-control" rows="3" placeholder="Ej: 001, 002, 015, 048, 120"></textarea>
+                <label for="bulkNumbers">Pegar boletas (una por línea, con sus 2 oportunidades de 4 cifras separadas por / o -)</label>
+                <textarea id="bulkNumbers" class="form-control" rows="4" placeholder="Ejemplo:&#10;1428 / 6791&#10;0539 / 8214&#10;2940 / 7365"></textarea>
               </div>
               <div class="form-grid-2">
                 <div class="form-group">
@@ -147,6 +147,7 @@
                 <option value="saldo">Con saldo pendiente</option>
               </select>
               <input id="adminTicketSearch" class="form-control" style="width:200px;padding:8px 12px;" type="text" placeholder="Buscar # o nombre..." />
+              <button id="btnClearAllTickets" type="button" class="btn btn-danger btn-sm">🧹 Borrar todas</button>
             </div>
           </div>
 
@@ -295,6 +296,27 @@
               <input id="cfgSorteo" class="form-control" type="text" />
             </div>
 
+            <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
+            <h4 style="margin:0 0 12px;color:var(--uniajc-navy);">📋 Términos y Condiciones del Sorteo</h4>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cfgTermsPremios">🏆 Premios que pueden ganar</label>
+                <textarea id="cfgTermsPremios" class="form-control" rows="3"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="cfgTermsSorteos">🗓️ Días y modalidad de los sorteos</label>
+                <textarea id="cfgTermsSorteos" class="form-control" rows="3"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="cfgTermsReclamo">🎁 Cómo se reclaman los premios</label>
+                <textarea id="cfgTermsReclamo" class="form-control" rows="3"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="cfgTermsGenerales">📋 Condiciones de reserva y pago</label>
+                <textarea id="cfgTermsGenerales" class="form-control" rows="3"></textarea>
+              </div>
+            </div>
+
             <button id="btnSaveConfig" type="submit" class="btn btn-primary">💾 Guardar toda la configuración</button>
           </form>
         </div>
@@ -310,7 +332,11 @@
       <h3 style="margin:6px 0 14px;color:var(--uniajc-navy);">Boleta #<span id="editTicketTitle"></span></h3>
       <form id="editTicketForm">
         <input type="hidden" id="etNumero" />
-        <div class="form-grid-2">
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="etNumero2">2da oportunidad (4 cifras)</label>
+            <input id="etNumero2" class="form-control" type="text" placeholder="Ej. 6791" />
+          </div>
           <div class="form-group">
             <label for="etEstado">Estado (Semáforo)</label>
             <select id="etEstado" class="form-control">

@@ -52,7 +52,7 @@
       }
 
       if (q) {
-        const hay = `${t.numero} ${t.nombre} ${t.celular}`.toLowerCase();
+        const hay = `${t.numero} ${t.numero2 || ''} ${t.nombre} ${t.celular}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -73,7 +73,10 @@
 
       return `
         <tr>
-          <td><strong>#${t.numero}</strong></td>
+          <td>
+            <strong>${t.numero}</strong>
+            ${t.numero2 ? `<div style="font-size:0.78rem;color:var(--text-muted);">${t.numero2}</div>` : ''}
+          </td>
           <td><span class="badge badge-${t.estado}">${t.estado}</span></td>
           <td>
             <div><strong>${t.nombre || '—'}</strong></div>
@@ -144,6 +147,10 @@
     document.getElementById('cfgCoupleStory').value = c.historia_pareja || '';
     document.getElementById('cfgTripMeaning').value = c.significado_viaje || '';
     document.getElementById('cfgSorteo').value = c.info_sorteo || '';
+    document.getElementById('cfgTermsPremios').value = c.terminos_premios || window.PANAMA_CONFIG.DEFAULTS.terminos_premios;
+    document.getElementById('cfgTermsSorteos').value = c.terminos_sorteos || window.PANAMA_CONFIG.DEFAULTS.terminos_sorteos;
+    document.getElementById('cfgTermsReclamo').value = c.terminos_reclamo || window.PANAMA_CONFIG.DEFAULTS.terminos_reclamo;
+    document.getElementById('cfgTermsGenerales').value = c.terminos_generales || window.PANAMA_CONFIG.DEFAULTS.terminos_generales;
     document.getElementById('cfgPlaneUrl').value = c.avion_imagen_url || '';
     document.getElementById('planePreviewImg').src = c.avion_imagen_url || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
   }
@@ -246,18 +253,27 @@
       b.addEventListener('click', () => closeModal(b.dataset.close));
     });
 
-    // Agregar lista de boletas
+    // Agregar lista de boletas (acepta pares "1428 / 6791" uno por línea o separados por coma)
     document.getElementById('addListForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const raw = document.getElementById('bulkNumbers').value;
-      const numeros = raw.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
-      if (numeros.length === 0) return showToast('Ingresa al menos un número de boleta.');
+      const numeros = raw.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
+      if (numeros.length === 0) return showToast('Ingresa al menos una boleta.');
       const precio = Number(document.getElementById('bulkPrice').value || 50000);
 
       const res = await window.PanamaAPI.addTickets(adminPin, numeros, precio);
       if (!res.ok) return showToast(res.error || 'Error agregando boletas');
       document.getElementById('bulkNumbers').value = '';
       showToast(`Se agregaron ${res.added} boletas (${res.skipped} ya existían).`);
+      await refreshAdmin();
+    });
+
+    // Borrar todas las boletas (para limpiar muestras antes de cargar las reales)
+    document.getElementById('btnClearAllTickets').addEventListener('click', async () => {
+      if (!confirm('¿Seguro que deseas borrar TODAS las boletas actuales (por ejemplo, las de muestra) para cargar los números reales?')) return;
+      const res = await window.PanamaAPI.clearAllTickets(adminPin);
+      if (!res.ok) return showToast(res.error || 'No se pudieron borrar');
+      showToast(res.message || 'Boletas eliminadas.');
       await refreshAdmin();
     });
 
@@ -292,8 +308,9 @@
       if (editBtn) {
         const t = adminData.tickets.find((x) => x.numero === editBtn.dataset.num);
         if (!t) return;
-        document.getElementById('editTicketTitle').textContent = t.numero;
+        document.getElementById('editTicketTitle').textContent = t.numero2 ? `${t.numero} / ${t.numero2}` : t.numero;
         document.getElementById('etNumero').value = t.numero;
+        document.getElementById('etNumero2').value = t.numero2 || '';
         document.getElementById('etEstado').value = t.estado || 'disponible';
         document.getElementById('etPrecio').value = t.precio || adminData.config.precio_boleta || 50000;
         document.getElementById('etNombre').value = t.nombre || '';
@@ -343,6 +360,7 @@
       e.preventDefault();
       const payload = {
         numero: document.getElementById('etNumero').value,
+        numero2: document.getElementById('etNumero2').value.trim(),
         estado: document.getElementById('etEstado').value,
         precio: Number(document.getElementById('etPrecio').value || 0),
         nombre: document.getElementById('etNombre').value.trim(),
@@ -485,6 +503,10 @@
         historia_pareja: document.getElementById('cfgCoupleStory').value.trim(),
         significado_viaje: document.getElementById('cfgTripMeaning').value.trim(),
         info_sorteo: document.getElementById('cfgSorteo').value.trim(),
+        terminos_premios: document.getElementById('cfgTermsPremios').value.trim(),
+        terminos_sorteos: document.getElementById('cfgTermsSorteos').value.trim(),
+        terminos_reclamo: document.getElementById('cfgTermsReclamo').value.trim(),
+        terminos_generales: document.getElementById('cfgTermsGenerales').value.trim(),
         avion_imagen_url: document.getElementById('cfgPlaneUrl').value.trim()
       };
       if (newPin) config.admin_pin = newPin;

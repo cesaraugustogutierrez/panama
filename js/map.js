@@ -364,21 +364,23 @@ window.PanamaFlightMap = (function () {
       this.drawPin(cali.x, cali.y, 'Cali (UNIAJC)', '#F5B800', night, 'right');
       this.drawPin(panama.x, panama.y, 'Ciudad de Panamá', '#22C55E', night, 'left');
 
-      // 5. Avión personalizable (1000x1000 px escalado)
+      // 5. Avión personalizable (1000x1000 px escalado) con vuelo y rotación muy suave
       const planePos = this.pointOnCurve(this.displayProgress, cali, ctrl, panama);
-      const bobY = Math.sin(this.animTime * 2.8) * 4;
-      const planeSize = w < 520 ? 74 : 96;
+      const bobY = Math.sin(this.animTime * 2.1) * 4.5;
+      const tiltRad = Math.sin(this.animTime * 1.35) * 0.06; // Rotación sutil de vuelo (~±3.4°)
+      const planeSize = w < 520 ? 112 : 148;
 
       ctx.save();
       ctx.translate(planePos.x, planePos.y + bobY);
+      ctx.rotate(tiltRad);
 
       // Halo suave debajo del avión
-      const halo = ctx.createRadialGradient(0, 0, 8, 0, 0, planeSize * 0.56);
-      halo.addColorStop(0, night ? 'rgba(255, 213, 79, 0.35)' : 'rgba(255, 255, 255, 0.45)');
+      const halo = ctx.createRadialGradient(0, 0, 10, 0, 0, planeSize * 0.52);
+      halo.addColorStop(0, night ? 'rgba(255, 213, 79, 0.30)' : 'rgba(255, 255, 255, 0.38)');
       halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(0, 0, planeSize * 0.56, 0, Math.PI * 2);
+      ctx.arc(0, 0, planeSize * 0.52, 0, Math.PI * 2);
       ctx.fill();
 
       if (this.planeLoaded) {

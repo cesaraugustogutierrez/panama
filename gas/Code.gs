@@ -8,7 +8,7 @@ const SHEET_APORTES = 'Aportes';
 const SHEET_CONFIG = 'Config';
 
 const BOLETAS_HEADERS = [
-  'numero',
+  'numero',           // 1ra oportunidad (4 cifras)
   'estado',           // disponible | reservada | vendida
   'nombre',
   'celular',
@@ -21,7 +21,8 @@ const BOLETAS_HEADERS = [
   'fecha_reserva',
   'fecha_pago',
   'notas',
-  'updated_at'
+  'updated_at',
+  'numero2'           // 2da oportunidad (4 cifras)
 ];
 
 const APORTES_HEADERS = [
@@ -49,9 +50,24 @@ const DEFAULT_CONFIG = {
   carrera_pareja: 'Estudiantes de 10mo semestre — Facultad de Ingenierías, UNIAJC',
   historia_pareja: 'Somos una pareja apasionada por la ingeniería, el aprendizaje continuo y los sueños en equipo. Esta movilidad académica a Ciudad de Panamá representa el cierre con broche de oro de nuestra formación profesional en la Institución Universitaria Antonio José Camacho.',
   significado_viaje: 'Participar en la Misión Académica y Empresarial Internacional nos permitirá conocer de cerca el ecosistema logístico, tecnológico y empresarial del Canal de Panamá, fortalecer nuestra visión global y traer nuevos conocimientos para aplicar en nuestra región.',
-  info_sorteo: 'Cada boleta adquirida te incluye además acceso al grupo exclusivo donde compartiremos el día a día de nuestra experiencia en Panamá.',
-  avion_imagen_url: ''
+  info_sorteo: 'Cada boleta incluye 2 oportunidades de números de 4 cifras + acceso al grupo exclusivo del día a día en Panamá.',
+  avion_imagen_url: '',
+  terminos_premios: 'Premio mayor y premios secos por confirmar según el plan oficial de premios de la rifa de movilidad académica (se actualizarán los montos y detalles exactos al recibir la boletería oficial).',
+  terminos_sorteos: 'Cada boleta participa con dos (2) oportunidades de números de 4 cifras. Las fechas exactas, lotería de referencia y horarios de los sorteos se publicarán aquí mismo apenas se confirme la programación oficial.',
+  terminos_reclamo: 'Para reclamar cualquier premio, la boleta debe estar pagada al 100% antes del sorteo. El ganador se contactará al celular registrado y deberá presentar su documento de identidad y comprobante de pago.',
+  terminos_generales: 'Al reservar una boleta en la página, esta queda apartada en estado Amarillo (Reservada). Una vez confirmado el pago total (efectivo, transferencia o Nequi), pasa a estado Verde (Vendida) y queda habilitada para participar en los sorteos.'
 };
+
+const SAMPLE_40_PAIRS = [
+  ['1428', '6791'], ['0539', '8214'], ['2940', '7365'], ['4182', '9057'], ['3615', '8492'],
+  ['0874', '5231'], ['6193', '1748'], ['7520', '3906'], ['8341', '2689'], ['9104', '4572'],
+  ['1267', '6830'], ['2495', '7153'], ['3801', '8624'], ['4952', '9318'], ['5076', '0429'],
+  ['6318', '1945'], ['7482', '2817'], ['8609', '3594'], ['9723', '4160'], ['0185', '5742'],
+  ['1590', '6283'], ['2734', '7901'], ['3146', '8537'], ['4629', '9804'], ['5812', '0365'],
+  ['6947', '1208'], ['7053', '2479'], ['8196', '3612'], ['9248', '4753'], ['0671', '5986'],
+  ['1835', '6419'], ['2064', '7582'], ['3498', '8120'], ['4710', '9643'], ['5326', '0891'],
+  ['6581', '1374'], ['7904', '2658'], ['8427', '3915'], ['9560', '4287'], ['0943', '5176']
+];
 
 /**
  * Inicializa las hojas del libro si no existen.
@@ -70,6 +86,13 @@ function inicializarHojas() {
       .setBackground('#0A2E7A')
       .setFontColor('#FFFFFF');
     shBoletas.getRange('A:A').setNumberFormat('@');
+    shBoletas.getRange('O:O').setNumberFormat('@');
+  } else if (shBoletas.getLastColumn() < BOLETAS_HEADERS.length) {
+    shBoletas.getRange(1, 15).setValue('numero2')
+      .setFontWeight('bold')
+      .setBackground('#0A2E7A')
+      .setFontColor('#FFFFFF');
+    shBoletas.getRange('O:O').setNumberFormat('@');
   }
 
   let shAportes = ss.getSheetByName(SHEET_APORTES);
@@ -98,7 +121,55 @@ function inicializarHojas() {
     shConfig.getRange(2, 1, rows.length, 2).setValues(rows);
   }
 
+  // Si la hoja de boletas está vacía, sembramos 40 boletas de muestra (2 oportunidades de 4 cifras)
+  if (shBoletas.getLastRow() < 2) {
+    seedSample40Tickets(shBoletas, getConfigMap(shConfig));
+  }
+
   return { shBoletas: shBoletas, shAportes: shAportes, shConfig: shConfig };
+}
+
+function seedSample40Tickets(shBoletas, cfg) {
+  const precio = Number(cfg.precio_boleta || 50000);
+  const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
+  const today = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd');
+  const rows = SAMPLE_40_PAIRS.map(function (pair, idx) {
+    var estado = 'disponible';
+    var nombre = '';
+    var celular = '';
+    var metodo = '';
+    var modalidad = '';
+    var cuotas = '';
+    var pagado = 0;
+    var fechaPago = '';
+    var notas = 'Muestra (reemplazar con números reales)';
+
+    if (idx < 12) {
+      estado = 'vendida';
+      nombre = 'Comprador Demo ' + (idx + 1);
+      celular = '30000000' + String(idx + 10);
+      metodo = idx % 2 === 0 ? 'Nequi' : 'Efectivo';
+      modalidad = 'Contado';
+      cuotas = '1';
+      pagado = precio;
+      fechaPago = today;
+    } else if (idx < 18) {
+      estado = 'reservada';
+      nombre = 'Reserva Demo ' + (idx - 11);
+      celular = '31000000' + String(idx + 10);
+      modalidad = 'Cuotas';
+      cuotas = '2';
+    }
+
+    return [
+      pair[0], estado, nombre, celular, precio, metodo, modalidad, cuotas,
+      pagado, '', estado !== 'disponible' ? now : '', fechaPago, notas, now, pair[1]
+    ];
+  });
+
+  shBoletas.getRange(2, 1, rows.length, 1).setNumberFormat('@');
+  shBoletas.getRange(2, 15, rows.length, 1).setNumberFormat('@');
+  shBoletas.getRange(2, 1, rows.length, BOLETAS_HEADERS.length).setValues(rows);
 }
 
 function jsonResponse(payload) {
@@ -154,6 +225,7 @@ function getAllTickets(shBoletas) {
     tickets.push({
       rowIndex: i + 2,
       numero: numero,
+      numero2: String(row[14] !== undefined && row[14] !== null ? row[14] : '').trim(),
       estado: String(row[1] || 'disponible').toLowerCase(),
       nombre: String(row[2] || ''),
       celular: String(row[3] || ''),
@@ -358,7 +430,7 @@ function apiGetPublicData() {
   return {
     ok: true,
     config: buildPublicConfig(cfg),
-    tickets: tickets.map(function (t) { return { numero: t.numero, estado: t.estado }; }),
+    tickets: tickets.map(function (t) { return { numero: t.numero, numero2: t.numero2, estado: t.estado }; }),
     stats: {
       totalBoletas: stats.totalBoletas,
       disponibles: stats.disponibles,
@@ -433,6 +505,10 @@ function doPost(e) {
       return handleDeleteTicket(sheets, body);
     }
 
+    if (action === 'clearAllTickets') {
+      return handleClearAllTickets(sheets);
+    }
+
     if (action === 'saveDonation') {
       return handleSaveDonation(sheets, body);
     }
@@ -498,14 +574,15 @@ function handleReserveTicket(sheets, cfg, body) {
       now,
       target.fecha_pago || '',
       target.notas || 'Reservada desde la web',
-      now
+      now,
+      target.numero2 || ''
     ];
     sheets.shBoletas.getRange(target.rowIndex, 1, 1, BOLETAS_HEADERS.length).setValues([rowValues]);
 
     return jsonResponse({
       ok: true,
-      message: '¡Boleta #' + numero + ' reservada con éxito!',
-      ticket: { numero: numero, estado: 'reservada' }
+      message: '¡Boleta ' + numero + (target.numero2 ? ' / ' + target.numero2 : '') + ' reservada con éxito!',
+      ticket: { numero: numero, numero2: target.numero2 || '', estado: 'reservada' }
     });
   } finally {
     lock.releaseLock();
@@ -557,15 +634,24 @@ function handleAddTickets(sheets, cfg, body) {
   var skipped = 0;
 
   rawList.forEach(function (item) {
-    var num = String(item || '').trim();
-    if (!num) return;
-    if (existingSet[num]) {
+    var num1 = '';
+    var num2 = '';
+    if (typeof item === 'object' && item !== null) {
+      num1 = String(item.numero || '').trim();
+      num2 = String(item.numero2 || '').trim();
+    } else {
+      var parts = String(item || '').trim().split(/[\/\-|]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+      num1 = parts[0] || '';
+      num2 = parts[1] || '';
+    }
+    if (!num1) return;
+    if (existingSet[num1]) {
       skipped++;
       return;
     }
-    existingSet[num] = true;
+    existingSet[num1] = true;
     toInsert.push([
-      num,
+      num1,
       'disponible',
       '',
       '',
@@ -578,7 +664,8 @@ function handleAddTickets(sheets, cfg, body) {
       '',
       '',
       '',
-      now
+      now,
+      num2
     ]);
   });
 
@@ -586,6 +673,7 @@ function handleAddTickets(sheets, cfg, body) {
     const startRow = sheets.shBoletas.getLastRow() + 1;
     const range = sheets.shBoletas.getRange(startRow, 1, toInsert.length, BOLETAS_HEADERS.length);
     sheets.shBoletas.getRange(startRow, 1, toInsert.length, 1).setNumberFormat('@');
+    sheets.shBoletas.getRange(startRow, 15, toInsert.length, 1).setNumberFormat('@');
     range.setValues(toInsert);
   }
 
@@ -624,6 +712,7 @@ function handleUpdateTicket(sheets, cfg, body) {
   var fechaReserva = target.fecha_reserva || (estado === 'reservada' ? now : '');
   var fechaPago = body.fecha_pago !== undefined ? String(body.fecha_pago) : target.fecha_pago;
   var notas = body.notas !== undefined ? String(body.notas) : target.notas;
+  var numero2 = body.numero2 !== undefined ? String(body.numero2).trim() : (target.numero2 || '');
 
   if (estado === 'disponible' && body.clearBuyer) {
     nombre = '';
@@ -654,11 +743,20 @@ function handleUpdateTicket(sheets, cfg, body) {
     fechaReserva,
     fechaPago,
     notas,
-    now
+    now,
+    numero2
   ];
 
   sheets.shBoletas.getRange(target.rowIndex, 1, 1, BOLETAS_HEADERS.length).setValues([rowValues]);
   return jsonResponse({ ok: true, message: 'Boleta #' + numero + ' actualizada.' });
+}
+
+function handleClearAllTickets(sheets) {
+  const lastRow = sheets.shBoletas.getLastRow();
+  if (lastRow >= 2) {
+    sheets.shBoletas.deleteRows(2, lastRow - 1);
+  }
+  return jsonResponse({ ok: true, message: 'Se eliminaron todas las boletas. Ya puedes cargar tus números reales.' });
 }
 
 function handleDeleteTicket(sheets, body) {

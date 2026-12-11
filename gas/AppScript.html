@@ -57,6 +57,11 @@
     document.getElementById('coupleStory').textContent = c.historia_pareja || '';
     document.getElementById('tripMeaning').textContent = c.significado_viaje || '';
 
+    document.getElementById('termsPremios').textContent = c.terminos_premios || window.PANAMA_CONFIG.DEFAULTS.terminos_premios;
+    document.getElementById('termsSorteos').textContent = c.terminos_sorteos || window.PANAMA_CONFIG.DEFAULTS.terminos_sorteos;
+    document.getElementById('termsReclamo').textContent = c.terminos_reclamo || window.PANAMA_CONFIG.DEFAULTS.terminos_reclamo;
+    document.getElementById('termsGenerales').textContent = c.terminos_generales || window.PANAMA_CONFIG.DEFAULTS.terminos_generales;
+
     if (flightMap) {
       flightMap.loadPlaneImage(c.avion_imagen_url || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE);
     }
@@ -83,7 +88,10 @@
 
     const filtered = state.tickets.filter((t) => {
       if (state.filter !== 'all' && t.estado !== state.filter) return false;
-      if (q && !String(t.numero).toLowerCase().includes(q)) return false;
+      if (q) {
+        const hay = `${t.numero} ${t.numero2 || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
 
@@ -95,7 +103,7 @@
 
     empty.style.display = 'none';
     const statusLabels = {
-      disponible: 'Libre',
+      disponible: 'Disponible',
       reservada: 'Reservada',
       vendida: 'Vendida'
     };
@@ -103,9 +111,13 @@
     grid.innerHTML = filtered.map((t) => {
       const est = t.estado || 'disponible';
       const disabled = est !== 'disponible' ? 'disabled' : '';
+      const labelPair = t.numero2 ? `${t.numero} / ${t.numero2}` : t.numero;
       return `
-        <button class="ticket-btn ${est}" data-num="${t.numero}" ${disabled} title="Boleta #${t.numero} - ${statusLabels[est] || est}">
-          <span>#${t.numero}</span>
+        <button class="ticket-btn ${est}" data-num="${t.numero}" data-num2="${t.numero2 || ''}" ${disabled} title="Boleta ${labelPair} - ${statusLabels[est] || est}">
+          <span class="ticket-nums">
+            <span>${t.numero}</span>
+            ${t.numero2 ? `<span class="ticket-num-divider"></span><span>${t.numero2}</span>` : ''}
+          </span>
           <span class="ticket-sub">${statusLabels[est] || est}</span>
         </button>
       `;
@@ -170,8 +182,11 @@
       const btn = e.target.closest('.ticket-btn.disponible');
       if (!btn) return;
       const num = btn.dataset.num;
-      document.getElementById('modalTicketNum').textContent = num;
+      const num2 = btn.dataset.num2;
+      const displayLabel = num2 ? `${num} / ${num2}` : num;
+      document.getElementById('modalTicketNum').textContent = displayLabel;
       document.getElementById('reserveTicketInput').value = num;
+      document.getElementById('reserveTicketInput').dataset.num2 = num2 || '';
       document.getElementById('reserveForm').reset();
       document.getElementById('reserveFormView').style.display = 'block';
       document.getElementById('reserveSuccessView').style.display = 'none';
@@ -181,7 +196,10 @@
     // Enviar reserva de boleta
     document.getElementById('reserveForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const numero = document.getElementById('reserveTicketInput').value;
+      const inputEl = document.getElementById('reserveTicketInput');
+      const numero = inputEl.value;
+      const num2 = inputEl.dataset.num2 || '';
+      const displayLabel = num2 ? `${numero} / ${num2}` : numero;
       const nombre = document.getElementById('reserveName').value.trim();
       const celular = document.getElementById('reservePhone').value.trim();
       const submitBtn = document.getElementById('btnSubmitReserve');
@@ -193,14 +211,14 @@
         const res = await window.PanamaAPI.reserveTicket({ numero, nombre, celular });
         if (!res.ok) throw new Error(res.error || 'No se pudo reservar');
 
-        document.getElementById('successTicketNum').textContent = numero;
+        document.getElementById('successTicketNum').textContent = displayLabel;
         const wa = String(state.config.whatsapp_numero || '').replace(/\D/g, '');
-        const msg = encodeURIComponent(`Hola! Acabo de reservar la boleta #${numero} para la Misión Académica a Panamá. Mi nombre es ${nombre}.`);
+        const msg = encodeURIComponent(`Hola! Acabo de reservar la boleta ${displayLabel} para la Misión Académica a Panamá. Mi nombre es ${nombre}.`);
         document.getElementById('waReserveLink').href = `https://wa.me/${wa}?text=${msg}`;
 
         document.getElementById('reserveFormView').style.display = 'none';
         document.getElementById('reserveSuccessView').style.display = 'block';
-        showToast(`¡Boleta #${numero} reservada con éxito!`);
+        showToast(`¡Boleta ${displayLabel} reservada con éxito!`);
         await loadData();
       } catch (err) {
         showToast(err.message);

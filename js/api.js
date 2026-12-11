@@ -281,6 +281,7 @@ window.PanamaAPI = (function () {
     addTickets: (pin, numeros, precio) => requestPost({ action: 'addTickets', pin, numeros, precio }),
     updateTicket: (pin, ticketData) => requestPost(Object.assign({ action: 'updateTicket', pin }, ticketData)),
     deleteTicket: (pin, numero) => requestPost({ action: 'deleteTicket', pin, numero }),
+    clearAllTickets: (pin) => requestPost({ action: 'clearAllTickets', pin }),
     saveDonation: (pin, donationData) => requestPost(Object.assign({ action: 'saveDonation', pin }, donationData)),
     deleteDonation: (pin, id) => requestPost({ action: 'deleteDonation', pin, id }),
     updateConfig: (pin, config) => requestPost({ action: 'updateConfig', pin, config }),

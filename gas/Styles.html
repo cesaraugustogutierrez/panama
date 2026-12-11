@@ -481,8 +481,8 @@ section.section-alt {
 
 .ticket-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 11px;
 }
 
 .ticket-btn {
@@ -491,24 +491,40 @@ section.section-alt {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 14px 8px;
-  border-radius: 12px;
+  padding: 13px 8px;
+  border-radius: 13px;
   border: 2px solid var(--ticket-avail-border);
   background: var(--ticket-avail-bg);
   color: var(--ticket-avail-text);
   font-family: inherit;
   font-weight: 800;
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
+.ticket-nums {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+}
+
+.ticket-num-divider {
+  width: 34px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.25;
+  margin: 3px 0;
+}
+
 .ticket-btn .ticket-sub {
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   font-weight: 700;
   text-transform: uppercase;
-  margin-top: 3px;
-  opacity: 0.82;
+  margin-top: 6px;
+  opacity: 0.84;
 }
 
 .ticket-btn.disponible:hover {
@@ -807,9 +823,39 @@ footer {
   font-size: 0.88rem;
 }
 
+.terms-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+}
+
+.terms-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.terms-card h3 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  color: var(--uniajc-navy);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.terms-card p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  white-space: pre-line;
+}
+
 /* ---- Responsive ---- */
 @media (max-width: 900px) {
-  .tiers-grid, .story-grid, .uniajc-grid { grid-template-columns: 1fr; }
+  .tiers-grid, .story-grid, .uniajc-grid, .terms-grid { grid-template-columns: 1fr; }
   .kpi-row { grid-template-columns: repeat(2, 1fr); }
   .nav-links a:not(.btn-nav-admin) { display: none; }
 }
