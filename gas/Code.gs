@@ -37,13 +37,17 @@ const APORTES_HEADERS = [
   'created_at'
 ];
 
+// Número oficial de Nequi protegido en código (no modificable desde la web ni la hoja Config)
+const OFFICIAL_NEQUI_NUMBER = '3188741217';
+const OFFICIAL_WHATSAPP_NUMBER = '573188741217';
+
 const DEFAULT_CONFIG = {
   admin_pin: 'panama2027',
   precio_boleta: '50000',
   meta_dinero: '5000000',
-  nequi_numero: '3000000000',
+  nequi_numero: OFFICIAL_NEQUI_NUMBER,
   nequi_titular: 'César Augusto Gutiérrez',
-  whatsapp_numero: '573000000000',
+  whatsapp_numero: OFFICIAL_WHATSAPP_NUMBER,
   titulo_hero: '¡Ayúdanos a volar a Panamá!',
   subtitulo_hero: 'Misión Académica y Empresarial Internacional UNIAJC 2027-1',
   nombres_pareja: 'César y su esposa',
@@ -280,6 +284,11 @@ function formatDateCell(val) {
 function buildPublicConfig(cfg) {
   const pub = Object.assign({}, cfg);
   delete pub.admin_pin;
+  // Siempre forzamos el número oficial protegido en código
+  pub.nequi_numero = OFFICIAL_NEQUI_NUMBER;
+  if (!pub.whatsapp_numero || pub.whatsapp_numero === '573000000000') {
+    pub.whatsapp_numero = OFFICIAL_WHATSAPP_NUMBER;
+  }
   return pub;
 }
 
@@ -855,6 +864,7 @@ function handleUpdateConfig(sheets, body) {
 
   allowedKeys.forEach(function (k) {
     if (updates[k] !== undefined) {
+      if (k === 'nequi_numero') return; // Protegido: solo se cambia desde el código
       if (k === 'admin_pin' && String(updates[k]).trim() === '') return;
       filtered[k] = String(updates[k]);
     }

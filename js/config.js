@@ -13,9 +13,9 @@ window.PANAMA_CONFIG = {
   DEFAULTS: {
     precio_boleta: '50000',
     meta_dinero: '5000000',
-    nequi_numero: '3000000000',
+    nequi_numero: '3188741217',
     nequi_titular: 'César Augusto Gutiérrez',
-    whatsapp_numero: '573000000000',
+    whatsapp_numero: '573188741217',
     titulo_hero: '¡Ayúdanos a volar a Panamá!',
     subtitulo_hero: 'Misión Académica y Empresarial Internacional UNIAJC 2027-1',
     nombres_pareja: 'César y su esposa',

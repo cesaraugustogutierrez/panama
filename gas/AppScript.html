@@ -48,9 +48,13 @@
     document.getElementById('ticketPriceDisplay').textContent = formatCOP(c.precio_boleta || 50000);
     document.getElementById('ticketBonusNote').textContent = c.info_sorteo || '';
 
-    document.getElementById('nequiNumberDisplay').textContent = c.nequi_numero || '3000000000';
+    const rawNequi = String(c.nequi_numero || '3188741217').replace(/\D/g, '');
+    const formattedNequi = rawNequi.length === 10
+      ? rawNequi.slice(0, 3) + ' ' + rawNequi.slice(3, 6) + ' ' + rawNequi.slice(6)
+      : rawNequi;
+    document.getElementById('nequiNumberDisplay').textContent = formattedNequi;
     document.getElementById('nequiHolderDisplay').textContent = 'Titular: ' + (c.nequi_titular || '');
-    document.getElementById('modalNequiNum').textContent = c.nequi_numero || '';
+    document.getElementById('modalNequiNum').textContent = formattedNequi;
 
     document.getElementById('coupleNames').textContent = c.nombres_pareja || '';
     document.getElementById('coupleCareer').textContent = c.carrera_pareja || '';
