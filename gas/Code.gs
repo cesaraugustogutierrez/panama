@@ -420,6 +420,21 @@ function doGet(e) {
 /* ==========================================================================
    Funciones directas para google.script.run (Web App de Apps Script)
    ========================================================================== */
+function maskName(name) {
+  var clean = String(name || '').trim();
+  if (!clean) return 'An*****';
+  if (clean.length <= 2) return clean + '***';
+  return clean.slice(0, 2) + '*'.repeat(Math.min(12, Math.max(4, clean.length - 2)));
+}
+
+function maskPhone(phone) {
+  var digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '********';
+  if (digits.length <= 2) return '******' + digits;
+  var last2 = digits.slice(-2);
+  return '*'.repeat(Math.max(6, digits.length - 2)) + last2;
+}
+
 function apiGetPublicData() {
   const sheets = inicializarHojas();
   const cfg = getConfigMap(sheets.shConfig);
@@ -430,7 +445,16 @@ function apiGetPublicData() {
   return {
     ok: true,
     config: buildPublicConfig(cfg),
-    tickets: tickets.map(function (t) { return { numero: t.numero, numero2: t.numero2, estado: t.estado }; }),
+    tickets: tickets.map(function (t) {
+      var occupied = t.estado === 'reservada' || t.estado === 'vendida';
+      return {
+        numero: t.numero,
+        numero2: t.numero2,
+        estado: t.estado,
+        nombre_mask: occupied ? maskName(t.nombre) : '',
+        celular_mask: occupied ? maskPhone(t.celular) : ''
+      };
+    }),
     stats: {
       totalBoletas: stats.totalBoletas,
       disponibles: stats.disponibles,

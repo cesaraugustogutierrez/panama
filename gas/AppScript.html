@@ -110,10 +110,9 @@
 
     grid.innerHTML = filtered.map((t) => {
       const est = t.estado || 'disponible';
-      const disabled = est !== 'disponible' ? 'disabled' : '';
       const labelPair = t.numero2 ? `${t.numero} / ${t.numero2}` : t.numero;
       return `
-        <button class="ticket-btn ${est}" data-num="${t.numero}" data-num2="${t.numero2 || ''}" ${disabled} title="Boleta ${labelPair} - ${statusLabels[est] || est}">
+        <button class="ticket-btn ${est}" data-num="${t.numero}" data-num2="${t.numero2 || ''}" data-estado="${est}" title="Boleta ${labelPair} - ${statusLabels[est] || est}">
           <span class="ticket-nums">
             <span>${t.numero}</span>
             ${t.numero2 ? `<span class="ticket-num-divider"></span><span>${t.numero2}</span>` : ''}
@@ -177,20 +176,33 @@
       renderTickets();
     });
 
-    // Clic en una boleta disponible
+    // Clic en cualquier boleta de la cuadrícula
     document.getElementById('ticketGrid').addEventListener('click', (e) => {
-      const btn = e.target.closest('.ticket-btn.disponible');
+      const btn = e.target.closest('.ticket-btn');
       if (!btn) return;
       const num = btn.dataset.num;
       const num2 = btn.dataset.num2;
+      const est = btn.dataset.estado || 'disponible';
       const displayLabel = num2 ? `${num} / ${num2}` : num;
-      document.getElementById('modalTicketNum').textContent = displayLabel;
-      document.getElementById('reserveTicketInput').value = num;
-      document.getElementById('reserveTicketInput').dataset.num2 = num2 || '';
-      document.getElementById('reserveForm').reset();
-      document.getElementById('reserveFormView').style.display = 'block';
-      document.getElementById('reserveSuccessView').style.display = 'none';
-      openModal('reserveModal');
+
+      if (est === 'disponible') {
+        document.getElementById('modalTicketNum').textContent = displayLabel;
+        document.getElementById('reserveTicketInput').value = num;
+        document.getElementById('reserveTicketInput').dataset.num2 = num2 || '';
+        document.getElementById('reserveForm').reset();
+        document.getElementById('reserveFormView').style.display = 'block';
+        document.getElementById('reserveSuccessView').style.display = 'none';
+        openModal('reserveModal');
+      } else {
+        const ticket = state.tickets.find((t) => t.numero === num) || {};
+        const statusText = est === 'vendida' ? '🟢 Vendida (Pagada)' : '🟡 Reservada';
+        document.getElementById('infoTicketBadge').textContent = est === 'vendida' ? 'Boleta Vendida' : 'Boleta Reservada';
+        document.getElementById('infoTicketNums').textContent = displayLabel;
+        document.getElementById('infoTicketStatus').textContent = statusText;
+        document.getElementById('infoTicketName').textContent = ticket.nombre_mask || 'An*****';
+        document.getElementById('infoTicketPhone').textContent = ticket.celular_mask || '********';
+        openModal('ticketInfoModal');
+      }
     });
 
     // Enviar reserva de boleta

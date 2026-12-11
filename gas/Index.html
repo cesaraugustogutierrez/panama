@@ -98,7 +98,7 @@
       <div class="section-head">
         <span class="section-tag">Apóyanos con tu boleta</span>
         <h2>Elige tu boleta de la suerte</h2>
-        <p>Cada boleta cuenta con <strong>2 oportunidades de números de 4 cifras</strong>. Haz clic en cualquier boleta <strong>gris (disponible)</strong>, ingresa tu nombre y celular, y quedará reservada para ti.</p>
+        <p>Cada boleta cuenta con <strong>2 oportunidades de números de 4 cifras</strong>. Haz clic en una boleta <strong>gris (disponible)</strong> para reservarla, o en una <strong>amarilla/verde</strong> para verificar el titular protegido.</p>
       </div>
 
       <div class="ticket-price-banner">
@@ -295,6 +295,33 @@
       <p style="margin:0;opacity:0.7;font-size:0.82rem;">¡Gracias por ser parte de este sueño!</p>
     </div>
   </footer>
+
+  <!-- Modal Transparencia de Boleta (Reservada / Vendida) -->
+  <div id="ticketInfoModal" class="modal-backdrop">
+    <div class="modal-box">
+      <button class="modal-close" data-close="ticketInfoModal">&times;</button>
+      <span id="infoTicketBadge" class="section-tag">Estado</span>
+      <h3 style="margin:6px 0 4px;color:var(--uniajc-navy);">Boleta <span id="infoTicketNums"></span></h3>
+      <p style="margin:0;color:var(--text-muted);font-size:0.88rem;">
+        Registro público verificado en tiempo real. Por privacidad mostramos los datos parcialmente ocultos.
+      </p>
+      <div class="transparency-box">
+        <div class="transparency-row">
+          <span>Estado actual</span>
+          <strong id="infoTicketStatus"></strong>
+        </div>
+        <div class="transparency-row">
+          <span>Titular</span>
+          <strong id="infoTicketName"></strong>
+        </div>
+        <div class="transparency-row">
+          <span>Celular</span>
+          <strong id="infoTicketPhone"></strong>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary" style="width:100%;" data-close="ticketInfoModal">Entendido</button>
+    </div>
+  </div>
 
   <!-- Modal Reservar Boleta -->
   <div id="reserveModal" class="modal-backdrop">

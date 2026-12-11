@@ -40,6 +40,13 @@ window.PanamaFlightMap = (function () {
       this.loadPlaneImage(this.planeSrc);
       this.bindEvents();
       this.resize();
+      // Observa cambios de tamaño (clave dentro del iframe de Google Apps Script)
+      if (typeof ResizeObserver !== 'undefined' && this.canvas.parentElement) {
+        this._ro = new ResizeObserver(() => this.resize());
+        this._ro.observe(this.canvas.parentElement);
+      }
+      setTimeout(() => this.resize(), 150);
+      setTimeout(() => this.resize(), 600);
       this.loop();
     }
 
@@ -59,7 +66,9 @@ window.PanamaFlightMap = (function () {
       this.planeSrc = targetSrc;
       this.planeLoaded = false;
       const img = new Image();
-      img.crossOrigin = 'anonymous';
+      if (!targetSrc.startsWith('data:')) {
+        img.crossOrigin = 'anonymous';
+      }
       img.onload = () => {
         this.planeImg = img;
         this.planeLoaded = true;
@@ -96,15 +105,29 @@ window.PanamaFlightMap = (function () {
       const parent = this.canvas.parentElement;
       if (!parent) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = parent.clientWidth;
+      const w = Math.max(300, parent.clientWidth || parent.getBoundingClientRect().width || 720);
       const h = Math.max(360, Math.min(500, Math.round(w * 0.52)));
       this.width = w;
       this.height = h;
       this.canvas.width = Math.round(w * dpr);
       this.canvas.height = Math.round(h * dpr);
-      this.canvas.style.width = w + 'px';
+      this.canvas.style.width = '100%';
       this.canvas.style.height = h + 'px';
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    roundRectPath(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
     }
 
     // Proyección geográfica aproximada de la región (Lon: -83.5 a -72.0, Lat: 1.5 a 11.5)
@@ -445,8 +468,7 @@ window.PanamaFlightMap = (function () {
       const by = y - boxH / 2;
 
       ctx.fillStyle = night ? 'rgba(10, 25, 55, 0.88)' : 'rgba(10, 46, 122, 0.88)';
-      ctx.beginPath();
-      ctx.roundRect(bx, by, boxW, boxH, 12);
+      this.roundRectPath(ctx, bx, by, boxW, boxH, 12);
       ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.28)';
       ctx.lineWidth = 1;
@@ -489,8 +511,7 @@ window.PanamaFlightMap = (function () {
       if (by < 12) by = anchor.y + 34;
 
       ctx.fillStyle = night ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
-      ctx.beginPath();
-      ctx.roundRect(bx, by, bw, bh, 10);
+      this.roundRectPath(ctx, bx, by, bw, bh, 10);
       ctx.fill();
       ctx.strokeStyle = night ? 'rgba(148, 163, 184, 0.35)' : 'rgba(10, 46, 122, 0.2)';
       ctx.lineWidth = 1;

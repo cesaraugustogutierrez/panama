@@ -481,8 +481,13 @@ section.section-alt {
 
 .ticket-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 11px;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
 }
 
 .ticket-btn {
@@ -537,15 +542,41 @@ section.section-alt {
   background: var(--ticket-res-bg);
   border-color: var(--ticket-res-border);
   color: var(--ticket-res-text);
-  cursor: not-allowed;
+  cursor: pointer;
+}
+
+.ticket-btn.reservada:hover,
+.ticket-btn.vendida:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.10);
 }
 
 .ticket-btn.vendida {
   background: var(--ticket-sold-bg);
   border-color: var(--ticket-sold-border);
   color: var(--ticket-sold-text);
-  cursor: default;
+  cursor: pointer;
 }
+
+.transparency-box {
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  margin: 14px 0 18px;
+  display: grid;
+  gap: 10px;
+}
+
+.transparency-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.94rem;
+}
+
+.transparency-row span { color: var(--text-muted); }
+.transparency-row strong { color: var(--uniajc-navy); letter-spacing: 0.04em; }
 
 .empty-state {
   text-align: center;
