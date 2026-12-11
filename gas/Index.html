@@ -188,26 +188,58 @@
     </div>
   </section>
 
-  <!-- Quiénes Somos -->
+  <!-- Quiénes Somos + Galería Costa Caribe 2.0 -->
   <section id="nosotros" class="section">
     <div class="container">
       <div class="section-head">
         <span class="section-tag">Nuestra Historia</span>
-        <h2 id="coupleNames">César y su esposa</h2>
+        <h2 id="coupleNames">César &amp; Nathaly</h2>
         <p id="coupleCareer">Estudiantes de 10mo semestre — Facultad de Ingenierías, UNIAJC</p>
       </div>
 
-      <div class="story-grid">
-        <div class="story-card">
-          <span class="story-meta">👫 Quiénes somos y qué estudiamos</span>
-          <h3>Un sueño compartido</h3>
-          <p id="coupleStory"></p>
+      <div class="couple-layout">
+        <div class="couple-photo-card">
+          <img id="coupleMainPhoto" src="https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/cesar-nathaly-caribe.jpg" alt="César y Nathaly — Movilidad Académica Costa Caribe 2.0" />
+          <div class="couple-photo-caption">🇨🇴 César &amp; Nathaly · Costa Caribe 2.0 (2026-1)</div>
         </div>
-        <div class="story-card">
-          <span class="story-meta">✈️ Qué significa para nosotros</span>
-          <h3>Por qué ir a Panamá</h3>
-          <p id="tripMeaning"></p>
+        <div class="story-stack">
+          <div class="story-card">
+            <span class="story-meta">👫 Quiénes somos y qué estudiamos</span>
+            <h3>Un sueño compartido</h3>
+            <p id="coupleStory"></p>
+          </div>
+          <div class="story-card">
+            <span class="story-meta">✈️ Qué significa para nosotros</span>
+            <h3>Por qué ir a Panamá</h3>
+            <p id="tripMeaning"></p>
+          </div>
         </div>
+      </div>
+
+      <!-- Slider Fotos y Videos Costa Caribe 2.0 (2026-1) -->
+      <div class="gallery-wrapper">
+        <div class="gallery-head">
+          <div>
+            <span class="section-tag" style="margin-bottom:6px;">📸 Fotos y Videos</span>
+            <h3 style="margin:0;color:var(--uniajc-navy);font-size:1.25rem;">Nuestra Movilidad Académica Costa Caribe 2.0 (2026-1)</h3>
+          </div>
+          <span id="galleryCounter" style="font-size:0.86rem;font-weight:700;color:var(--text-muted);">1 / 1</span>
+        </div>
+
+        <div class="gallery-stage">
+          <button id="galleryPrev" class="gallery-nav-btn gallery-prev" type="button" aria-label="Anterior">&#8249;</button>
+          <div id="galleryMediaMount" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;"></div>
+          <button id="galleryNext" class="gallery-nav-btn gallery-next" type="button" aria-label="Siguiente">&#8250;</button>
+        </div>
+
+        <div class="gallery-caption-bar">
+          <div>
+            <strong id="galleryTitle" style="color:var(--uniajc-navy);display:block;"></strong>
+            <span id="galleryDesc" style="color:var(--text-muted);font-size:0.9rem;"></span>
+          </div>
+        </div>
+
+        <div id="galleryDots" class="gallery-dots"></div>
       </div>
     </div>
   </section>

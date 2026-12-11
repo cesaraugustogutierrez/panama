@@ -5,6 +5,8 @@
   let state = {
     config: Object.assign({}, window.PANAMA_CONFIG.DEFAULTS),
     tickets: [],
+    gallery: [],
+    galleryIndex: 0,
     stats: { totalBoletas: 0, disponibles: 0, reservadas: 0, vendidas: 0, porcentajeAvance: 0 },
     filter: 'all',
     search: ''
@@ -126,22 +128,90 @@
     }).join('');
   }
 
+  function toVideoEmbedUrl(url) {
+    const u = String(url || '').trim();
+    const ytMatch = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{6,})/);
+    if (ytMatch) return 'https://www.youtube.com/embed/' + ytMatch[1];
+    const driveMatch = u.match(/drive\.google\.com\/file\/d\/([^\/]+)/);
+    if (driveMatch) return 'https://drive.google.com/file/d/' + driveMatch[1] + '/preview';
+    return '';
+  }
+
+  function renderGallery() {
+    const mount = document.getElementById('galleryMediaMount');
+    const titleEl = document.getElementById('galleryTitle');
+    const descEl = document.getElementById('galleryDesc');
+    const counterEl = document.getElementById('galleryCounter');
+    const dotsEl = document.getElementById('galleryDots');
+    if (!mount) return;
+
+    const list = state.gallery && state.gallery.length > 0
+      ? state.gallery
+      : [{
+          tipo: 'foto',
+          url: window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg',
+          titulo: 'César & Nathaly · Costa Caribe 2.0 (2026-1)',
+          descripcion: 'Recuerdo de nuestra experiencia en la Movilidad Académica Costa Caribe 2.0 (2026-1).'
+        }];
+
+    if (state.galleryIndex >= list.length) state.galleryIndex = 0;
+    if (state.galleryIndex < 0) state.galleryIndex = list.length - 1;
+
+    const item = list[state.galleryIndex];
+    counterEl.textContent = (state.galleryIndex + 1) + ' / ' + list.length;
+    titleEl.textContent = item.titulo || 'Movilidad Académica Costa Caribe 2.0';
+    descEl.textContent = item.descripcion || '';
+
+    if (item.tipo === 'video') {
+      const embed = toVideoEmbedUrl(item.url);
+      if (embed) {
+        mount.innerHTML = '<iframe src="' + embed + '" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>';
+      } else {
+        mount.innerHTML = '<div style="text-align:center;color:#fff;padding:24px;"><div style="font-size:3rem;margin-bottom:10px;">🎬</div><p style="margin:0 0 14px;">' + (item.titulo || 'Video Costa Caribe 2.0') + '</p><a href="' + item.url + '" target="_blank" class="btn btn-gold">▶️ Ver video externo</a></div>';
+      }
+    } else {
+      mount.innerHTML = '<img src="' + item.url + '" alt="' + (item.titulo || 'Foto Costa Caribe 2.0') + '" />';
+    }
+
+    dotsEl.innerHTML = list.map(function (_, idx) {
+      return '<button type="button" class="gallery-dot ' + (idx === state.galleryIndex ? 'active' : '') + '" data-gidx="' + idx + '" aria-label="Slide ' + (idx + 1) + '"></button>';
+    }).join('');
+  }
+
   async function loadData() {
     try {
       const res = await window.PanamaAPI.getPublicData();
       if (!res.ok) throw new Error(res.error || 'Error cargando datos');
       state.config = Object.assign({}, window.PANAMA_CONFIG.DEFAULTS, res.config || {});
       state.tickets = res.tickets || [];
+      state.gallery = res.gallery || [];
       state.stats = res.stats || state.stats;
       applyConfig();
       renderStats();
       renderTickets();
+      renderGallery();
     } catch (err) {
       showToast('No se pudieron cargar los datos: ' + err.message);
     }
   }
 
   function initEvents() {
+    // Controles del slider de galería Costa Caribe 2.0
+    document.getElementById('galleryPrev').addEventListener('click', () => {
+      state.galleryIndex--;
+      renderGallery();
+    });
+    document.getElementById('galleryNext').addEventListener('click', () => {
+      state.galleryIndex++;
+      renderGallery();
+    });
+    document.getElementById('galleryDots').addEventListener('click', (e) => {
+      const dot = e.target.closest('.gallery-dot');
+      if (!dot) return;
+      state.galleryIndex = Number(dot.dataset.gidx || 0);
+      renderGallery();
+    });
+
     // Cerrar modales
     document.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));

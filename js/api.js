@@ -285,6 +285,8 @@ window.PanamaAPI = (function () {
     saveDonation: (pin, donationData) => requestPost(Object.assign({ action: 'saveDonation', pin }, donationData)),
     deleteDonation: (pin, id) => requestPost({ action: 'deleteDonation', pin, id }),
     updateConfig: (pin, config) => requestPost({ action: 'updateConfig', pin, config }),
-    uploadPlaneImage: (pin, imgData) => requestPost(Object.assign({ action: 'uploadPlaneImage', pin }, imgData))
+    uploadPlaneImage: (pin, imgData) => requestPost(Object.assign({ action: 'uploadPlaneImage', pin }, imgData)),
+    addGalleryItem: (pin, itemData) => requestPost(Object.assign({ action: 'addGalleryItem', pin }, itemData)),
+    deleteGalleryItem: (pin, id) => requestPost({ action: 'deleteGalleryItem', pin, id })
   };
 })();

@@ -6,6 +6,18 @@
 const SHEET_BOLETAS = 'Boletas';
 const SHEET_APORTES = 'Aportes';
 const SHEET_CONFIG = 'Config';
+const SHEET_GALERIA = 'Galeria';
+
+const GALERIA_HEADERS = [
+  'id',
+  'tipo',        // foto | video
+  'url',
+  'titulo',
+  'descripcion',
+  'created_at'
+];
+
+const DEFAULT_COUPLE_PHOTO = 'https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/cesar-nathaly-caribe.jpg';
 
 const BOLETAS_HEADERS = [
   'numero',           // 1ra oportunidad (4 cifras)
@@ -50,7 +62,7 @@ const DEFAULT_CONFIG = {
   whatsapp_numero: OFFICIAL_WHATSAPP_NUMBER,
   titulo_hero: '¡Ayúdanos a volar a Panamá!',
   subtitulo_hero: 'Misión Académica y Empresarial Internacional UNIAJC 2027-1',
-  nombres_pareja: 'César y su esposa',
+  nombres_pareja: 'César & Nathaly',
   carrera_pareja: 'Estudiantes de 10mo semestre — Facultad de Ingenierías, UNIAJC',
   historia_pareja: 'Somos una pareja apasionada por la ingeniería, el aprendizaje continuo y los sueños en equipo. Esta movilidad académica a Ciudad de Panamá representa el cierre con broche de oro de nuestra formación profesional en la Institución Universitaria Antonio José Camacho.',
   significado_viaje: 'Participar en la Misión Académica y Empresarial Internacional nos permitirá conocer de cerca el ecosistema logístico, tecnológico y empresarial del Canal de Panamá, fortalecer nuestra visión global y traer nuevos conocimientos para aplicar en nuestra región.',
@@ -130,7 +142,49 @@ function inicializarHojas() {
     seedSample40Tickets(shBoletas, getConfigMap(shConfig));
   }
 
-  return { shBoletas: shBoletas, shAportes: shAportes, shConfig: shConfig };
+  let shGaleria = ss.getSheetByName(SHEET_GALERIA);
+  if (!shGaleria) {
+    shGaleria = ss.insertSheet(SHEET_GALERIA);
+    shGaleria.appendRow(GALERIA_HEADERS);
+    shGaleria.setFrozenRows(1);
+    shGaleria.getRange(1, 1, 1, GALERIA_HEADERS.length)
+      .setFontWeight('bold')
+      .setBackground('#0A2E7A')
+      .setFontColor('#FFFFFF');
+    const nowG = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
+    shGaleria.appendRow([
+      'GAL-001',
+      'foto',
+      DEFAULT_COUPLE_PHOTO,
+      'César & Nathaly · Costa Caribe 2.0 (2026-1)',
+      'Recuerdo de nuestra experiencia en la Movilidad Académica Costa Caribe 2.0 (2026-1).',
+      nowG
+    ]);
+  }
+
+  return { shBoletas: shBoletas, shAportes: shAportes, shConfig: shConfig, shGaleria: shGaleria };
+}
+
+function getAllGallery(shGaleria) {
+  const lastRow = shGaleria.getLastRow();
+  if (lastRow < 2) return [];
+  const values = shGaleria.getRange(2, 1, lastRow - 1, GALERIA_HEADERS.length).getValues();
+  const list = [];
+  for (var i = 0; i < values.length; i++) {
+    var row = values[i];
+    var id = String(row[0] || '').trim();
+    if (!id) continue;
+    list.push({
+      rowIndex: i + 2,
+      id: id,
+      tipo: String(row[1] || 'foto').toLowerCase(),
+      url: String(row[2] || '').trim(),
+      titulo: String(row[3] || ''),
+      descripcion: String(row[4] || ''),
+      created_at: formatDateCell(row[5])
+    });
+  }
+  return list;
 }
 
 function seedSample40Tickets(shBoletas, cfg) {
@@ -288,6 +342,9 @@ function buildPublicConfig(cfg) {
   pub.nequi_numero = OFFICIAL_NEQUI_NUMBER;
   if (!pub.whatsapp_numero || pub.whatsapp_numero === '573000000000') {
     pub.whatsapp_numero = OFFICIAL_WHATSAPP_NUMBER;
+  }
+  if (!pub.nombres_pareja || pub.nombres_pareja === 'César y su esposa') {
+    pub.nombres_pareja = 'César & Nathaly';
   }
   return pub;
 }
@@ -449,11 +506,13 @@ function apiGetPublicData() {
   const cfg = getConfigMap(sheets.shConfig);
   const tickets = getAllTickets(sheets.shBoletas);
   const donations = getAllDonations(sheets.shAportes);
+  const gallery = getAllGallery(sheets.shGaleria);
   const stats = computeStats(tickets, donations, cfg);
 
   return {
     ok: true,
     config: buildPublicConfig(cfg),
+    gallery: gallery,
     tickets: tickets.map(function (t) {
       var occupied = t.estado === 'reservada' || t.estado === 'vendida';
       return {
@@ -516,11 +575,13 @@ function doPost(e) {
     if (action === 'getAdminData') {
       const tickets = getAllTickets(sheets.shBoletas);
       const donations = getAllDonations(sheets.shAportes);
+      const gallery = getAllGallery(sheets.shGaleria);
       const stats = computeStats(tickets, donations, cfg);
       return jsonResponse({
         ok: true,
         tickets: tickets,
         donations: donations,
+        gallery: gallery,
         config: buildPublicConfig(cfg),
         stats: stats
       });
@@ -556,6 +617,14 @@ function doPost(e) {
 
     if (action === 'uploadPlaneImage') {
       return handleUploadPlaneImage(sheets, body);
+    }
+
+    if (action === 'addGalleryItem') {
+      return handleAddGalleryItem(sheets, body);
+    }
+
+    if (action === 'deleteGalleryItem') {
+      return handleDeleteGalleryItem(sheets, body);
     }
 
     return jsonResponse({ ok: false, error: 'Acción POST no reconocida: ' + action });
@@ -901,4 +970,51 @@ function handleUploadPlaneImage(sheets, body) {
 
   saveConfigMap(sheets.shConfig, { avion_imagen_url: url });
   return jsonResponse({ ok: true, url: url, message: 'Imagen del avión actualizada.' });
+}
+
+function handleAddGalleryItem(sheets, body) {
+  const tipo = String(body.tipo || 'foto').toLowerCase();
+  const titulo = String(body.titulo || '').trim();
+  const descripcion = String(body.descripcion || '').trim();
+  var url = String(body.url || '').trim();
+
+  if (body.base64Data) {
+    const cleanB64 = String(body.base64Data).indexOf(',') > -1
+      ? String(body.base64Data).split(',')[1]
+      : String(body.base64Data);
+    const mimeType = String(body.mimeType || 'image/jpeg');
+    const fileName = String(body.fileName || ('galeria-' + new Date().getTime() + '.jpg'));
+    const decoded = Utilities.base64Decode(cleanB64);
+    const blob = Utilities.newBlob(decoded, mimeType, fileName);
+
+    const folderName = 'Panama_Crowdfunding_Assets';
+    const folders = DriveApp.getFoldersByName(folderName);
+    const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+
+    const file = folder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    url = 'https://lh3.googleusercontent.com/d/' + file.getId();
+  }
+
+  if (!url) {
+    return jsonResponse({ ok: false, error: 'Debes subir una foto o ingresar una URL válida.' });
+  }
+
+  const id = 'GAL-' + new Date().getTime().toString().slice(-6);
+  const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
+  sheets.shGaleria.appendRow([id, tipo, url, titulo, descripcion, now]);
+
+  return jsonResponse({ ok: true, id: id, url: url, message: 'Elemento agregado a la galería.' });
+}
+
+function handleDeleteGalleryItem(sheets, body) {
+  const id = String(body.id || '').trim();
+  const list = getAllGallery(sheets.shGaleria);
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].id === id) {
+      sheets.shGaleria.deleteRow(list[i].rowIndex);
+      return jsonResponse({ ok: true, message: 'Elemento eliminado de la galería.' });
+    }
+  }
+  return jsonResponse({ ok: false, error: 'Elemento no encontrado.' });
 }

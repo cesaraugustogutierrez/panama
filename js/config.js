@@ -18,7 +18,7 @@ window.PANAMA_CONFIG = {
     whatsapp_numero: '573188741217',
     titulo_hero: '¡Ayúdanos a volar a Panamá!',
     subtitulo_hero: 'Misión Académica y Empresarial Internacional UNIAJC 2027-1',
-    nombres_pareja: 'César y su esposa',
+    nombres_pareja: 'César & Nathaly',
     carrera_pareja: 'Estudiantes de 10mo semestre — Facultad de Ingenierías, UNIAJC',
     historia_pareja: 'Somos una pareja apasionada por la ingeniería, el aprendizaje continuo y los sueños en equipo. Esta movilidad académica a Ciudad de Panamá representa el cierre con broche de oro de nuestra formación profesional en la Institución Universitaria Antonio José Camacho.',
     significado_viaje: 'Participar en la Misión Académica y Empresarial Internacional nos permitirá conocer de cerca el ecosistema logístico, tecnológico y empresarial del Canal de Panamá, fortalecer nuestra visión global y traer nuevos conocimientos para aplicar en nuestra región.',

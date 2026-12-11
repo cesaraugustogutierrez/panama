@@ -130,6 +130,51 @@
     `).join('');
   }
 
+  function renderGalleryTable() {
+    const tbody = document.getElementById('adminGalleryBody');
+    if (!tbody) return;
+    const list = adminData.gallery || [];
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:22px;">Aún no hay elementos en la galería.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map((g) => {
+      const thumb = g.tipo === 'video'
+        ? '<div style="width:72px;height:52px;border-radius:8px;background:#0F172A;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.3rem;">🎬</div>'
+        : '<img src="' + g.url + '" alt="" style="width:72px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />';
+      return '<tr>' +
+        '<td>' + thumb + '</td>' +
+        '<td><span class="badge ' + (g.tipo === 'video' ? 'badge-reservada' : 'badge-vendida') + '">' + g.tipo + '</span></td>' +
+        '<td><div><strong>' + (g.titulo || 'Sin título') + '</strong></div><div style="font-size:0.78rem;color:var(--text-muted);">' + (g.descripcion || '') + '</div></td>' +
+        '<td><button class="btn btn-danger btn-sm btn-del-gal" data-id="' + g.id + '">🗑️ Eliminar</button></td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function compressPhotoForGallery(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Error leyendo archivo'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Imagen no válida'));
+        img.onload = () => {
+          const maxDim = 1400;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function fillConfigForm() {
     const c = adminData.config || {};
     document.getElementById('cfgPrecio').value = c.precio_boleta || '50000';
@@ -163,6 +208,7 @@
       renderFinance();
       renderTicketsTable();
       renderDonationsTable();
+      renderGalleryTable();
       fillConfigForm();
     } catch (err) {
       showToast(err.message);
@@ -436,6 +482,48 @@
       closeModal('editDonationModal');
       showToast('Aporte guardado.');
       await refreshAdmin();
+    });
+
+    // Galería Costa Caribe 2.0: agregar foto/video y eliminar
+    document.getElementById('addGalleryForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnAddGallery');
+      const tipo = document.getElementById('galTipo').value;
+      const titulo = document.getElementById('galTitulo').value.trim();
+      const descripcion = document.getElementById('galDesc').value.trim();
+      const url = document.getElementById('galUrl').value.trim();
+      const file = document.getElementById('galFile').files[0];
+
+      if (!file && !url) return showToast('Sube una foto o pega una URL de foto/video.');
+
+      btn.disabled = true;
+      btn.textContent = 'Subiendo...';
+      try {
+        const payload = { tipo, titulo, descripcion, url };
+        if (file && tipo === 'foto') {
+          payload.base64Data = await compressPhotoForGallery(file);
+          payload.mimeType = 'image/jpeg';
+          payload.fileName = 'caribe-' + Date.now() + '.jpg';
+        }
+        const res = await window.PanamaAPI.addGalleryItem(adminPin, payload);
+        if (!res.ok) throw new Error(res.error || 'Error agregando a la galería');
+        document.getElementById('addGalleryForm').reset();
+        showToast('¡Agregado al slider de Costa Caribe 2.0!');
+        await refreshAdmin();
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '➕ Agregar al slider';
+      }
+    });
+
+    document.getElementById('adminGalleryBody').addEventListener('click', async (e) => {
+      const delBtn = e.target.closest('.btn-del-gal');
+      if (!delBtn) return;
+      if (!confirm('¿Eliminar este elemento del slider?')) return;
+      const res = await window.PanamaAPI.deleteGalleryItem(adminPin, delBtn.dataset.id);
+      if (res.ok) { showToast('Elemento eliminado.'); await refreshAdmin(); }
     });
 
     // Subir imagen del avión 1000x1000 px

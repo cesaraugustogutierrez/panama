@@ -88,6 +88,7 @@
       <div class="admin-tabs">
         <button class="tab-btn active" data-tab="tabBoletas">🎟️ Boletas y Cobros</button>
         <button class="tab-btn" data-tab="tabAportes">💜 Aportes Voluntarios Nequi</button>
+        <button class="tab-btn" data-tab="tabGaleria">📸 Galería Costa Caribe 2.0</button>
         <button class="tab-btn" data-tab="tabConfig">✈️ Imagen Avión y Configuración</button>
       </div>
 
@@ -199,7 +200,64 @@
         </div>
       </div>
 
-      <!-- TAB 3: IMAGEN AVIÓN 1000x1000 Y CONFIG -->
+      <!-- TAB 3: GALERÍA COSTA CARIBE 2.0 -->
+      <div id="tabGaleria" class="tab-panel">
+        <div class="card-panel">
+          <h3>📸 Agregar foto o video al Slider (Costa Caribe 2.0 · 2026-1)</h3>
+          <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
+            Puedes subir una foto directo desde tu celular/PC (se guarda en Google Drive) o pegar un enlace de video de <strong>YouTube / YouTube Shorts / Google Drive</strong>.
+          </p>
+          <form id="addGalleryForm">
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="galTipo">Tipo de contenido</label>
+                <select id="galTipo" class="form-control">
+                  <option value="foto">📷 Foto</option>
+                  <option value="video">🎬 Video (YouTube / Drive)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="galTitulo">Título del recuerdo</label>
+                <input id="galTitulo" class="form-control" type="text" required placeholder="Ej. Salinas de Manaure · Costa Caribe 2.0" />
+              </div>
+              <div class="form-group">
+                <label for="galDesc">Descripción breve (opcional)</label>
+                <input id="galDesc" class="form-control" type="text" placeholder="Ej. Visita empresarial en Barranquilla" />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="galFile">Subir foto desde tu dispositivo (si es Foto)</label>
+                <input id="galFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" />
+              </div>
+              <div class="form-group">
+                <label for="galUrl">O pegar URL (Video de YouTube/Drive o URL de foto)</label>
+                <input id="galUrl" class="form-control" type="url" placeholder="https://youtube.com/... o https://drive.google.com/..." />
+              </div>
+            </div>
+            <button id="btnAddGallery" type="submit" class="btn btn-primary">➕ Agregar al slider</button>
+          </form>
+        </div>
+
+        <div class="card-panel">
+          <h3>🖼️ Elementos actuales en el slider</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Vista</th>
+                  <th>Tipo</th>
+                  <th>Título y descripción</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="adminGalleryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: IMAGEN AVIÓN 1000x1000 Y CONFIG -->
       <div id="tabConfig" class="tab-panel">
         <div class="card-panel">
           <h3>✈️ Imagen del Avión / Caricatura (1000 × 1000 px)</h3>
