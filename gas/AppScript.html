@@ -58,6 +58,43 @@
     document.getElementById(id).classList.remove('open');
   }
 
+  function extractDriveFileId(url) {
+    const clean = String(url || '').trim();
+    let m = clean.match(/lh3\.googleusercontent\.com\/d\/([^/?#]+)/);
+    if (m && m[1]) return m[1];
+    m = clean.match(/drive\.google\.com\/[^?#]*[?&]id=([^&]+)/);
+    if (m && m[1]) return m[1];
+    m = clean.match(/drive\.google\.com\/file\/d\/([^/?#]+)/);
+    if (m && m[1]) return m[1];
+    return '';
+  }
+
+  function applySafeImageSrc(imgEl, url) {
+    if (!imgEl) return;
+    const cleanUrl = String(url || '').trim();
+    imgEl.referrerPolicy = 'no-referrer';
+    delete imgEl.dataset.fallbackTried;
+    if (!cleanUrl) {
+      imgEl.onerror = null;
+      imgEl.src = '';
+      return;
+    }
+    const driveId = extractDriveFileId(cleanUrl);
+    if (driveId) {
+      imgEl.onerror = function () {
+        if (imgEl.dataset.fallbackTried === '1') return;
+        imgEl.dataset.fallbackTried = '1';
+        const isLh3 = cleanUrl.indexOf('lh3.googleusercontent.com') !== -1;
+        imgEl.src = isLh3
+          ? ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(driveId) + '&sz=w1000')
+          : ('https://lh3.googleusercontent.com/d/' + encodeURIComponent(driveId));
+      };
+    } else {
+      imgEl.onerror = null;
+    }
+    imgEl.src = cleanUrl;
+  }
+
   function escapeHtml(str) {
     return String(str || '')
       .replace(/&/g, '&amp;')
@@ -272,11 +309,11 @@
     const univLogoUrl = String(c.universidad_logo_url || '').trim();
     if (univLogoWrap && univLogoImg) {
       if (univLogoUrl) {
-        univLogoImg.src = univLogoUrl;
+        applySafeImageSrc(univLogoImg, univLogoUrl);
         univLogoImg.alt = c.campaign_institucion || c.mision_tag || 'Logo institucional';
         univLogoWrap.style.display = 'flex';
       } else {
-        univLogoImg.src = '';
+        applySafeImageSrc(univLogoImg, '');
         univLogoWrap.style.display = 'none';
       }
     }
@@ -303,7 +340,7 @@
         const src = (c.campaign_banner_url && c.campaign_banner_url.trim())
           ? c.campaign_banner_url.trim()
           : ((c.mision_imagen_url && c.mision_imagen_url.trim()) ? c.mision_imagen_url.trim() : (window.PANAMA_CONFIG.DEFAULT_MISSION_POSTER || window.PANAMA_POSTER_DATA || 'img/mision-panama-uniajc.jpg'));
-        if (bannerImg) bannerImg.src = src;
+        if (bannerImg) applySafeImageSrc(bannerImg, src);
         if (bannerTitle) bannerTitle.textContent = c.campaign_nombre || '';
         if (bannerMeta) {
           const parts = [];
@@ -349,7 +386,7 @@
       if (spLogo || spName) {
         let inner = '';
         if (spLogo) {
-          inner += '<img src="' + escapeHtml(spLogo) + '" alt="' + escapeHtml(spName || 'Patrocinador Oficial') + '" class="sponsor-banner-logo" />';
+          inner += '<img src="' + escapeHtml(spLogo) + '" referrerpolicy="no-referrer" alt="' + escapeHtml(spName || 'Patrocinador Oficial') + '" class="sponsor-banner-logo" />';
         }
         if (spName) {
           inner += '<span class="sponsor-banner-name">' + escapeHtml(spName) + '</span>';
@@ -359,6 +396,8 @@
         } else {
           sponsorContent.innerHTML = '<div class="sponsor-banner-link">' + inner + '</div>';
         }
+        const spLogoNode = sponsorContent.querySelector('.sponsor-banner-logo');
+        if (spLogoNode && spLogo) applySafeImageSrc(spLogoNode, spLogo);
         sponsorBanner.style.display = 'flex';
       } else {
         sponsorContent.innerHTML = '';
@@ -380,7 +419,7 @@
     if (coupleLayout) coupleLayout.style.gridTemplateColumns = '';
     if (customMainPhoto || isMaster) {
       if (coupleMainPhotoEl) {
-        coupleMainPhotoEl.src = customMainPhoto || (window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg');
+        applySafeImageSrc(coupleMainPhotoEl, customMainPhoto || (window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg'));
         coupleMainPhotoEl.style.display = 'block';
       }
       if (couplePhotoPhEl) couplePhotoPhEl.style.display = 'none';
@@ -391,7 +430,7 @@
       }
     } else {
       if (coupleMainPhotoEl) {
-        coupleMainPhotoEl.src = '';
+        applySafeImageSrc(coupleMainPhotoEl, '');
         coupleMainPhotoEl.style.display = 'none';
       }
       if (couplePhotoPhEl) couplePhotoPhEl.style.display = 'flex';
@@ -409,9 +448,12 @@
     document.getElementById('carruselTitulo').textContent = c.carrusel_titulo || d.carrusel_titulo;
 
     // Misión Académica / UNIAJC
-    document.getElementById('uniajcPosterImg').src = (c.mision_imagen_url && c.mision_imagen_url.trim())
-      ? c.mision_imagen_url.trim()
-      : (window.PANAMA_CONFIG.DEFAULT_MISSION_POSTER || window.PANAMA_POSTER_DATA || 'img/mision-panama-uniajc.jpg');
+    applySafeImageSrc(
+      document.getElementById('uniajcPosterImg'),
+      (c.mision_imagen_url && c.mision_imagen_url.trim())
+        ? c.mision_imagen_url.trim()
+        : (window.PANAMA_CONFIG.DEFAULT_MISSION_POSTER || window.PANAMA_POSTER_DATA || 'img/mision-panama-uniajc.jpg')
+    );
     document.getElementById('misionTag').textContent = c.mision_tag || d.mision_tag;
     document.getElementById('misionTitulo').textContent = c.mision_titulo || d.mision_titulo;
     document.getElementById('misionDesc').textContent = c.mision_descripcion || d.mision_descripcion;
@@ -938,5 +980,4 @@
   });
 })();
 
-document.addEventListener('DOMContentLoaded', function () { var p = document.getElementById('uniajcPosterImg'); if (p && window.PANAMA_POSTER_DATA) p.src = window.PANAMA_POSTER_DATA; });
 </script>

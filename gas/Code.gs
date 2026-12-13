@@ -7,6 +7,7 @@ const SUPER_ADMIN_ID = 'admin';
 const LEGACY_MASTER_ID = 'cesar';
 const DEFAULT_CAMPAIGN_ID = 'panama-uniajc-2027';
 const PURGE_GRACE_DAYS = 30;
+const RIFITY_FAVICON_URL = 'https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/rifity-favicon.png';
 
 const SHEET_BOLETAS = 'Boletas';
 const SHEET_APORTES = 'Aportes';
@@ -167,7 +168,7 @@ const DEFAULT_PLANS_JSON = JSON.stringify([
 ]);
 
 const DEFAULT_CONFIG = {
-  admin_pin: 'panama2027',
+  admin_pin: 'P0..li..d3r..mia',
   tipo_campana: 'universidad',
   cantidad_boletas: '40',
   precio_boleta: '40000',
@@ -467,12 +468,12 @@ function inicializarHojas() {
     shCampanas.getRange(defCamp.rowIndex, 12).setValue(JSON.stringify(migratedTpl));
   }
 
-  // Asegurar usuario Super Admin ('admin') y migrar perfil vendedor 'cesar' sin pérdida de datos
+  // Asegurar usuario Super Admin ('Admin') y migrar perfil vendedor 'cesar' sin pérdida de datos
   const currentUsers = getAllUsers(shUsuarios);
   const nowU = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
   if (!findUser(currentUsers, SUPER_ADMIN_ID)) {
     shUsuarios.appendRow([
-      SUPER_ADMIN_ID,
+      'Admin',
       'Administrador Rifity',
       'master',
       masterCfgNow.admin_pin || DEFAULT_CONFIG.admin_pin,
@@ -490,7 +491,7 @@ function inicializarHojas() {
       LEGACY_MASTER_ID,
       'César Augusto Gutiérrez',
       'estudiante',
-      masterCfgNow.admin_pin || DEFAULT_CONFIG.admin_pin,
+      '12345',
       'true',
       OFFICIAL_WHATSAPP_NUMBER,
       'Vendedor Panamá 2027',
@@ -572,6 +573,22 @@ function inicializarHojas() {
       ]);
     }
     saveConfigMap(shConfig, { seed_panama_sanandres_v1: 'true' });
+  }
+
+  // Seed idempotente: actualizar credenciales oficiales de Super Admin ('Admin') y estudiante 'cesar'
+  if (masterCfgNow.seed_credentials_v2 !== 'true') {
+    const usersCred = getAllUsers(shUsuarios);
+    const superAdminUsr = findUser(usersCred, SUPER_ADMIN_ID);
+    if (superAdminUsr) {
+      shUsuarios.getRange(superAdminUsr.rowIndex, 1).setValue('Admin');
+      shUsuarios.getRange(superAdminUsr.rowIndex, 4).setValue('P0..li..d3r..mia');
+    }
+    saveConfigMap(shConfig, { admin_pin: 'P0..li..d3r..mia' });
+    const cesarUsr = findUser(usersCred, LEGACY_MASTER_ID);
+    if (cesarUsr) {
+      shUsuarios.getRange(cesarUsr.rowIndex, 4).setValue('12345');
+    }
+    saveConfigMap(shConfig, { seed_credentials_v2: 'true' });
   }
 
   return {
@@ -1488,7 +1505,8 @@ function doGet(e) {
       const tplAdmin = HtmlService.createTemplateFromFile('Admin');
       tplAdmin.appUrl = ScriptApp.getService().getUrl();
       return tplAdmin.evaluate()
-        .setTitle('Rifity · Panel de Administración')
+        .setTitle('Rifity · Mi Panel')
+        .setFaviconUrl(RIFITY_FAVICON_URL)
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
         .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
     }
@@ -1498,6 +1516,7 @@ function doGet(e) {
       tplDemo.appUrl = ScriptApp.getService().getUrl();
       return tplDemo.evaluate()
         .setTitle('Rifity · Demostración Interactiva')
+        .setFaviconUrl(RIFITY_FAVICON_URL)
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
         .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
     }
@@ -1509,6 +1528,7 @@ function doGet(e) {
       tplIndex.campaignId = normalizeUserId(params.c) || '';
       return tplIndex.evaluate()
         .setTitle('Rifity · Control de Boletas y Crowdfunding')
+        .setFaviconUrl(RIFITY_FAVICON_URL)
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
         .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
     }
@@ -1517,6 +1537,7 @@ function doGet(e) {
     tplLanding.appUrl = ScriptApp.getService().getUrl();
     return tplLanding.evaluate()
       .setTitle('Rifity · Plataforma de Boletas y Crowdfunding')
+      .setFaviconUrl(RIFITY_FAVICON_URL)
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
       .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
   } catch (err) {

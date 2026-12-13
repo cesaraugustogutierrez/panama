@@ -82,6 +82,12 @@ a { color: inherit; text-decoration: none; }
   letter-spacing: -0.01em;
 }
 
+.brand-logo-img {
+  height: 34px;
+  width: auto;
+  display: block;
+}
+
 .brand-badge {
   background: var(--uniajc-gold);
   color: var(--uniajc-navy);
@@ -1235,6 +1241,13 @@ footer {
   padding: 32px 0;
   text-align: center;
   font-size: 0.88rem;
+}
+
+.footer-brand-logo {
+  height: 34px;
+  width: auto;
+  display: block;
+  margin: 0 auto 10px;
 }
 
 .terms-grid {

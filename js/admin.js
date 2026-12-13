@@ -122,16 +122,53 @@
   function openModal(id) { document.getElementById(id).classList.add('open'); }
   function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
+  function extractDriveFileId(url) {
+    const clean = String(url || '').trim();
+    let m = clean.match(/lh3\.googleusercontent\.com\/d\/([^/?#]+)/);
+    if (m && m[1]) return m[1];
+    m = clean.match(/drive\.google\.com\/[^?#]*[?&]id=([^&]+)/);
+    if (m && m[1]) return m[1];
+    m = clean.match(/drive\.google\.com\/file\/d\/([^/?#]+)/);
+    if (m && m[1]) return m[1];
+    return '';
+  }
+
+  function applySafeImageSrc(imgEl, url) {
+    if (!imgEl) return;
+    const cleanUrl = String(url || '').trim();
+    imgEl.referrerPolicy = 'no-referrer';
+    delete imgEl.dataset.fallbackTried;
+    if (!cleanUrl) {
+      imgEl.onerror = null;
+      imgEl.src = '';
+      return;
+    }
+    const driveId = extractDriveFileId(cleanUrl);
+    if (driveId) {
+      imgEl.onerror = function () {
+        if (imgEl.dataset.fallbackTried === '1') return;
+        imgEl.dataset.fallbackTried = '1';
+        const isLh3 = cleanUrl.indexOf('lh3.googleusercontent.com') !== -1;
+        imgEl.src = isLh3
+          ? ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(driveId) + '&sz=w1000')
+          : ('https://lh3.googleusercontent.com/d/' + encodeURIComponent(driveId));
+      };
+    } else {
+      imgEl.onerror = null;
+    }
+    imgEl.src = cleanUrl;
+  }
+
   function setPreviewImageWithPlaceholder(imgId, phId, url, emptyText) {
     const img = document.getElementById(imgId);
     const ph = document.getElementById(phId);
     if (!img) return;
     if (url && String(url).trim()) {
-      img.src = String(url).trim();
+      applySafeImageSrc(img, String(url).trim());
       img.style.display = 'block';
       if (ph) ph.style.display = 'none';
     } else {
-      img.src = '';
+      applySafeImageSrc(img, '');
       img.style.display = 'none';
       if (ph) {
         if (emptyText) ph.textContent = emptyText;
@@ -160,12 +197,14 @@
   }
 
   function applyRoleUI(user) {
-    currentUser = user || { user_id: 'admin', nombre: 'Administrador Rifity', rol: 'master' };
+    currentUser = user || { user_id: 'Admin', nombre: 'Administrador Rifity', rol: 'master' };
     const isMaster = isMasterRole();
     const isProf = isProfRole();
     const isIndep = isIndependentRole();
     const isSeller = isSellerRole();
     const isStudent = isSeller && !isIndep;
+
+    document.title = (currentUser.nombre || currentUser.user_id) + ' · Rifity';
 
     const badge = document.getElementById('adminUserBadge');
     if (badge) {
@@ -1513,17 +1552,25 @@
     bindCityPreset('tplOriginCityPreset', 'tplOriginCity', 'tplOriginLat', 'tplOriginLng');
     bindCityPreset('tplDestCityPreset', 'tplDestCity', 'tplDestLat', 'tplDestLng');
 
+    const pendingTemplateUploaders = [];
+
     function bindTemplateAssetUpload(opts) {
       const fileEl = document.getElementById(opts.fileId);
       const btn = document.getElementById(opts.btnId);
       const urlEl = document.getElementById(opts.urlId);
       if (!fileEl || !btn || !urlEl) return;
 
-      btn.addEventListener('click', async () => {
+      async function performUpload(fromSaveAll) {
         const file = fileEl.files[0];
-        if (!file) return showToast('Primero selecciona un archivo de imagen.');
+        if (!file) {
+          if (!fromSaveAll) showToast('Primero selecciona un archivo de imagen.');
+          return '';
+        }
         const camp = getEditableCampaign();
-        if (!camp) return showToast('No hay campaña seleccionada.');
+        if (!camp) {
+          if (!fromSaveAll) showToast('No hay campaña seleccionada.');
+          return '';
+        }
         const orig = btn.textContent;
         btn.disabled = true;
         btn.textContent = 'Subiendo...';
@@ -1546,15 +1593,33 @@
           if (opts.previewId) {
             setPreviewImageWithPlaceholder(opts.previewId, opts.phId, res.url || base64Data);
           }
-          showToast('Imagen guardada en la plantilla de campaña.');
-          await refreshAdmin();
+          if (!fromSaveAll) {
+            showToast('Imagen guardada en la plantilla de campaña.');
+            await refreshAdmin();
+          }
+          return res.url || '';
         } catch (err) {
-          showToast(err.message);
+          if (!fromSaveAll) showToast(err.message);
+          else throw err;
+          return '';
         } finally {
           btn.disabled = false;
           btn.textContent = orig;
         }
+      }
+
+      fileEl.addEventListener('change', () => {
+        const f = fileEl.files && fileEl.files[0];
+        if (!f || !opts.previewId) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          setPreviewImageWithPlaceholder(opts.previewId, opts.phId, reader.result);
+        };
+        reader.readAsDataURL(f);
       });
+
+      btn.addEventListener('click', () => performUpload(false));
+      pendingTemplateUploaders.push(() => (fileEl.files && fileEl.files[0] ? performUpload(true) : Promise.resolve('')));
 
       if (opts.clearBtnId) {
         const clr = document.getElementById(opts.clearBtnId);
@@ -1651,6 +1716,9 @@
       btn.textContent = 'Guardando plantilla...';
 
       try {
+        for (let i = 0; i < pendingTemplateUploaders.length; i++) {
+          await pendingTemplateUploaders[i]();
+        }
         const tplConfig = {
           cantidad_boletas: String(Number(document.getElementById('tplCantidadBoletas').value || 40)),
           precio_boleta: String(Number(document.getElementById('tplPrecioBoleta').value || 50000)),

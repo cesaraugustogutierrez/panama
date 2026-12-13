@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Rifity · Plataforma de Boletas, Sorteos y Crowdfunding</title>
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/rifity-favicon.png" />
+  <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/rifity-favicon.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -13,14 +15,15 @@
     html { scroll-behavior:smooth; }
     body.rf-body { margin:0; font-family:'Inter',system-ui,-apple-system,sans-serif; color:var(--rf-ink); background:var(--rf-bg); line-height:1.55; }
     .rf-container { width:min(1140px,92%); margin:0 auto; }
-    .rf-navbar { position:sticky; top:0; z-index:40; background:rgba(10,46,122,0.96); backdrop-filter:blur(10px); border-bottom:1px solid rgba(255,255,255,0.14); }
-    .rf-nav-inner { display:flex; align-items:center; justify-content:space-between; padding:14px 0; gap:16px; }
-    .rf-brand { display:inline-flex; align-items:center; gap:10px; color:#FFF; text-decoration:none; font-weight:800; font-size:1.2rem; }
-    .rf-badge { background:rgba(245,158,11,0.2); color:#FCD34D; border:1px solid rgba(245,158,11,0.45); font-size:0.72rem; font-weight:700; padding:3px 9px; border-radius:999px; }
+    .rf-navbar { position:sticky; top:0; z-index:40; background:rgba(255,255,255,0.96); backdrop-filter:blur(10px); border-bottom:1px solid var(--rf-border); }
+    .rf-nav-inner { display:flex; align-items:center; justify-content:space-between; padding:12px 0; gap:16px; }
+    .rf-brand { display:inline-flex; align-items:center; gap:10px; color:var(--rf-navy); text-decoration:none; font-weight:800; font-size:1.2rem; }
+    .rf-brand-logo { height:40px; width:auto; display:block; }
+    .rf-badge { background:#EFF6FF; color:var(--rf-blue); border:1px solid #BFDBFE; font-size:0.72rem; font-weight:700; padding:3px 9px; border-radius:999px; }
     .rf-nav-links { display:flex; align-items:center; gap:20px; }
-    .rf-nav-links a { color:rgba(255,255,255,0.9); text-decoration:none; font-size:0.9rem; font-weight:600; }
-    .rf-nav-links a:hover { color:#FCD34D; }
-    .rf-btn-login { background:#FFF; color:var(--rf-navy) !important; padding:8px 14px; border-radius:10px; font-weight:700 !important; }
+    .rf-nav-links a { color:var(--rf-ink); text-decoration:none; font-size:0.9rem; font-weight:600; }
+    .rf-nav-links a:hover { color:var(--rf-blue); }
+    .rf-btn-login { background:var(--rf-navy); color:#FFF !important; padding:8px 14px; border-radius:10px; font-weight:700 !important; box-shadow:0 4px 12px rgba(10,46,122,0.18); }
     .rf-hero { background:radial-gradient(circle at 20% 20%,#1E54D4 0%,#0A2E7A 58%,#071F54 100%); color:#FFF; padding:64px 0 72px; }
     .rf-hero-grid { display:grid; grid-template-columns:1.15fr 0.85fr; gap:36px; align-items:center; }
     .rf-hero-pill { display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.24); padding:6px 14px; border-radius:999px; font-size:0.82rem; font-weight:700; margin-bottom:16px; }
@@ -70,6 +73,7 @@
     .rf-cta-box h2 { margin:0 0 10px; font-size:clamp(1.5rem,3vw,2.1rem); }
     .rf-cta-box p { margin:0 0 24px; opacity:0.9; max-width:620px; margin-left:auto; margin-right:auto; }
     .rf-footer { background:#0F172A; color:rgba(255,255,255,0.85); padding:34px 0; text-align:center; font-size:0.88rem; }
+    .rf-footer-logo { height:36px; width:auto; display:block; margin:0 auto 12px; }
     .rf-footer a { color:#FCD34D; text-decoration:underline; font-weight:700; }
     @media (max-width:920px) { .rf-hero-grid,.rf-grid-3 { grid-template-columns:1fr; } .rf-nav-links a:not(.rf-btn-login) { display:none; } }
   </style>
@@ -79,7 +83,7 @@
   <header class="rf-navbar">
     <div class="rf-container rf-nav-inner">
       <a href="#inicio" class="rf-brand">
-        <span>🎟️ Rifity</span>
+        <img src="https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/rifity-logo-color.png" alt="Rifity · Sorteos Digitales" class="rf-brand-logo" />
         <span class="rf-badge">Boletas &amp; Crowdfunding</span>
       </a>
       <nav class="rf-nav-links">
@@ -286,9 +290,10 @@
 
   <footer class="rf-footer">
     <div class="rf-container">
-      <p style="margin:0 0 6px;">🎟️ <strong>Rifity</strong> · Plataforma de Control de Boletas, Sorteos y Crowdfunding</p>
+      <img src="https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/rifity-logo-blanco.png" alt="Rifity" class="rf-footer-logo" />
+      <p style="margin:0 0 6px;"><strong>Rifity</strong> · Plataforma de Control de Boletas, Sorteos y Crowdfunding</p>
       <p style="margin:0 0 10px;opacity:0.75;">Desarrollado por Ing. César Augusto Gutiérrez · <a href="https://cesargutierrez.app" target="_blank" rel="noopener noreferrer">cesargutierrez.app</a></p>
-      <p style="margin:0;"><a href="<?= appUrl ?>?page=admin" target="_top">🔐 Ingresar al Panel de Administración</a></p>
+      <p style="margin:0;"><a href="<?= appUrl ?>?page=admin" target="_top">🔐 Iniciar sesión en Rifity</a></p>
     </div>
   </footer>
 

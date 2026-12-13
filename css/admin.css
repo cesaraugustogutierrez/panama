@@ -30,6 +30,13 @@
   color: var(--uniajc-navy);
 }
 
+.login-brand-logo {
+  height: 54px;
+  width: auto;
+  display: block;
+  margin: 0 auto 12px;
+}
+
 .demo-banner {
   background: #FEF3C7;
   border-bottom: 1px solid #F59E0B;

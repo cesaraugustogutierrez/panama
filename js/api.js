@@ -272,7 +272,7 @@ window.PanamaAPI = (function () {
       const valid = userRec && userRec.activo !== 'false' && String(body.pin || '').trim() === String(userRec.password || store.pin);
       return Promise.resolve(valid
         ? { ok: true, user: { user_id: userRec.user_id, nombre: userRec.nombre, rol: userRec.rol, whatsapp: userRec.whatsapp, campaign_id: userRec.campaign_id || '' } }
-        : { ok: false, error: 'Usuario o contraseña incorrectos (Super Admin: admin / panama2027)' });
+        : { ok: false, error: 'Usuario o contraseña incorrectos.' });
     }
 
     if (!userRec || userRec.activo === 'false' || String(body.pin || '').trim() !== String(userRec.password || store.pin)) {

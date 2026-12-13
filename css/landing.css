@@ -36,16 +36,16 @@ body.rf-body {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(10, 46, 122, 0.96);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid var(--rf-border);
 }
 
 .rf-nav-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 0;
+  padding: 12px 0;
   gap: 16px;
 }
 
@@ -53,16 +53,22 @@ body.rf-body {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: #FFFFFF;
+  color: var(--rf-navy);
   text-decoration: none;
   font-weight: 800;
   font-size: 1.2rem;
 }
 
+.rf-brand-logo {
+  height: 40px;
+  width: auto;
+  display: block;
+}
+
 .rf-badge {
-  background: rgba(245, 158, 11, 0.2);
-  color: #FCD34D;
-  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: #EFF6FF;
+  color: var(--rf-blue);
+  border: 1px solid #BFDBFE;
   font-size: 0.72rem;
   font-weight: 700;
   padding: 3px 9px;
@@ -76,23 +82,23 @@ body.rf-body {
 }
 
 .rf-nav-links a {
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--rf-ink);
   text-decoration: none;
   font-size: 0.9rem;
   font-weight: 600;
 }
 
 .rf-nav-links a:hover {
-  color: #FCD34D;
+  color: var(--rf-blue);
 }
 
 .rf-btn-login {
-  background: #FFFFFF;
-  color: var(--rf-navy) !important;
+  background: var(--rf-navy);
+  color: #FFFFFF !important;
   padding: 8px 14px;
   border-radius: 10px;
   font-weight: 700 !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 4px 12px rgba(10, 46, 122, 0.18);
 }
 
 /* Hero */
@@ -466,6 +472,13 @@ body.rf-body {
   padding: 34px 0;
   text-align: center;
   font-size: 0.88rem;
+}
+
+.rf-footer-logo {
+  height: 36px;
+  width: auto;
+  display: block;
+  margin: 0 auto 12px;
 }
 
 .rf-footer a {
