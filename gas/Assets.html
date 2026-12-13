@@ -8,8 +8,12 @@ window.PANAMA_CONFIG = {
     precio_boleta: '50000',
     meta_dinero: '5000000',
     nequi_numero: '3188741217',
+    breb_llave: '1116243119',
     nequi_titular: 'César Augusto Gutiérrez',
     whatsapp_numero: '573188741217',
+    sponsor_nombre: '',
+    sponsor_logo_url: '',
+    sponsor_web_url: '',
     titulo_hero: '¡Ayúdanos a volar a Panamá!',
     subtitulo_hero: 'Misión Académica y Empresarial Internacional UNIAJC 2027-1',
     nombres_pareja: 'César & Nathaly',
@@ -53,7 +57,11 @@ window.PanamaAPI = (function () {
     updateConfig: function (pin, config) { return runServer('apiDispatch', { action: 'updateConfig', pin: pin, config: config }); },
     uploadPlaneImage: function (pin, imgData) { return runServer('apiDispatch', Object.assign({ action: 'uploadPlaneImage', pin: pin }, imgData)); },
     addGalleryItem: function (pin, itemData) { return runServer('apiDispatch', Object.assign({ action: 'addGalleryItem', pin: pin }, itemData)); },
-    deleteGalleryItem: function (pin, id) { return runServer('apiDispatch', { action: 'deleteGalleryItem', pin: pin, id: id }); }
+    deleteGalleryItem: function (pin, id) { return runServer('apiDispatch', { action: 'deleteGalleryItem', pin: pin, id: id }); },
+    saveWinner: function (pin, winnerData) { return runServer('apiDispatch', Object.assign({ action: 'saveWinner', pin: pin }, winnerData)); },
+    deleteWinner: function (pin, id) { return runServer('apiDispatch', { action: 'deleteWinner', pin: pin, id: id }); },
+    uploadWinnerPhoto: function (pin, imgData) { return runServer('apiDispatch', Object.assign({ action: 'uploadWinnerPhoto', pin: pin }, imgData)); },
+    uploadSponsorLogo: function (pin, imgData) { return runServer('apiDispatch', Object.assign({ action: 'uploadSponsorLogo', pin: pin }, imgData)); }
   };
 })();
 </script>

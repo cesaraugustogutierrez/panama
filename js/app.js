@@ -6,7 +6,9 @@
     config: Object.assign({}, window.PANAMA_CONFIG.DEFAULTS),
     tickets: [],
     gallery: [],
+    winners: [],
     galleryIndex: 0,
+    winnerSlideIndex: {},
     stats: { totalBoletas: 0, disponibles: 0, reservadas: 0, vendidas: 0, porcentajeAvance: 0 },
     filter: 'all',
     search: ''
@@ -34,12 +36,17 @@
     document.getElementById(id).classList.remove('open');
   }
 
-  function updateTimeLabel() {
-    const lbl = document.getElementById('timeModeLabel');
-    if (!lbl || !flightMap) return;
-    const night = flightMap.isNight();
-    const hour = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-    lbl.textContent = night ? `· 🌙 Noche (${hour})` : `· ☀️ Día (${hour})`;
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function isSafeHttpUrl(url) {
+    return /^https?:\/\/.+/i.test(String(url || '').trim());
   }
 
   function applyConfig() {
@@ -53,9 +60,48 @@
     const formattedNequi = rawNequi.length === 10
       ? rawNequi.slice(0, 3) + ' ' + rawNequi.slice(3, 6) + ' ' + rawNequi.slice(6)
       : rawNequi;
+    const rawBreb = String(c.breb_llave || '1116243119').trim();
     document.getElementById('nequiNumberDisplay').textContent = formattedNequi;
+    document.getElementById('brebKeyDisplay').textContent = rawBreb;
     document.getElementById('nequiHolderDisplay').textContent = 'Titular: ' + (c.nequi_titular || '');
     document.getElementById('modalNequiNum').textContent = formattedNequi;
+    document.getElementById('modalBrebKey').textContent = rawBreb;
+
+    const wa = String(c.whatsapp_numero || '573188741217').replace(/\D/g, '');
+    const videoCallBtn = document.getElementById('btnVideoCallWa');
+    if (videoCallBtn && wa) {
+      videoCallBtn.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hola! Quisiera hacer una videollamada rápida antes de consignar para el viaje a Panamá 😊');
+    }
+    const sponsorWaBtn = document.getElementById('btnSponsorWa');
+    if (sponsorWaBtn && wa) {
+      sponsorWaBtn.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hola! Estoy interesado en ser Patrocinador Oficial con el iPhone Pro para el viaje a Panamá.');
+    }
+
+    const sponsorBanner = document.getElementById('sponsorBanner');
+    const sponsorContent = document.getElementById('sponsorBannerContent');
+    if (sponsorBanner && sponsorContent) {
+      const spName = String(c.sponsor_nombre || '').trim();
+      const spLogo = String(c.sponsor_logo_url || '').trim();
+      const spWeb = String(c.sponsor_web_url || '').trim();
+      if (spLogo || spName) {
+        let inner = '';
+        if (spLogo) {
+          inner += '<img src="' + escapeHtml(spLogo) + '" alt="' + escapeHtml(spName || 'Patrocinador Oficial') + '" class="sponsor-banner-logo" />';
+        }
+        if (spName) {
+          inner += '<span class="sponsor-banner-name">' + escapeHtml(spName) + '</span>';
+        }
+        if (isSafeHttpUrl(spWeb)) {
+          sponsorContent.innerHTML = '<a href="' + escapeHtml(spWeb) + '" target="_blank" rel="noopener noreferrer" class="sponsor-banner-link">' + inner + '</a>';
+        } else {
+          sponsorContent.innerHTML = '<div class="sponsor-banner-link">' + inner + '</div>';
+        }
+        sponsorBanner.style.display = 'flex';
+      } else {
+        sponsorContent.innerHTML = '';
+        sponsorBanner.style.display = 'none';
+      }
+    }
 
     document.getElementById('coupleNames').textContent = c.nombres_pareja || '';
     document.getElementById('coupleCareer').textContent = c.carrera_pareja || '';
@@ -178,6 +224,78 @@
     }).join('');
   }
 
+  function renderWinners() {
+    const section = document.getElementById('ganadores');
+    const listEl = document.getElementById('winnersList');
+    const navLink = document.getElementById('navGanadoresLink');
+    if (!section || !listEl) return;
+
+    const list = state.winners || [];
+    if (list.length === 0) {
+      section.style.display = 'none';
+      if (navLink) navLink.style.display = 'none';
+      listEl.innerHTML = '';
+      return;
+    }
+
+    section.style.display = 'block';
+    if (navLink) navLink.style.display = '';
+
+    listEl.innerHTML = list.map(function (w) {
+      const photos = Array.isArray(w.fotos) ? w.fotos.filter(Boolean) : [];
+      let idx = Number(state.winnerSlideIndex[w.id] || 0);
+      if (photos.length > 0) {
+        if (idx >= photos.length) idx = 0;
+        if (idx < 0) idx = photos.length - 1;
+        state.winnerSlideIndex[w.id] = idx;
+      }
+
+      let sliderHtml = '';
+      if (photos.length > 0) {
+        const navBtns = photos.length > 1
+          ? '<button type="button" class="gallery-nav-btn gallery-prev" data-win-prev="' + escapeHtml(w.id) + '" aria-label="Foto anterior">&#8249;</button>' +
+            '<button type="button" class="gallery-nav-btn gallery-next" data-win-next="' + escapeHtml(w.id) + '" aria-label="Foto siguiente">&#8250;</button>'
+          : '';
+        const dotsHtml = photos.length > 1
+          ? '<div class="gallery-dots">' + photos.map(function (_, pIdx) {
+              return '<button type="button" class="gallery-dot ' + (pIdx === idx ? 'active' : '') + '" data-win-dot="' + escapeHtml(w.id) + '" data-widx="' + pIdx + '" aria-label="Foto ' + (pIdx + 1) + '"></button>';
+            }).join('') + '</div>'
+          : '';
+
+        sliderHtml =
+          '<div class="winner-slider">' +
+            '<div class="winner-slider-head">' +
+              '<span>📸 Registro fotográfico de entrega</span>' +
+              '<span>' + (idx + 1) + ' / ' + photos.length + '</span>' +
+            '</div>' +
+            '<div class="winner-slider-stage">' +
+              navBtns +
+              '<img src="' + escapeHtml(photos[idx]) + '" alt="Entrega premio ' + escapeHtml(w.premio || w.nombre) + '" />' +
+            '</div>' +
+            dotsHtml +
+          '</div>';
+      }
+
+      const metaBadges =
+        '<div class="winner-meta">' +
+          '<span class="winner-pill-prize">🏆 ' + escapeHtml(w.premio || 'Premio del sorteo') + '</span>' +
+          (w.boleta ? '<span class="winner-pill-ticket">🎟️ Boleta #' + escapeHtml(w.boleta) + '</span>' : '') +
+          (w.fecha_sorteo ? '<span class="winner-pill-date">📅 ' + escapeHtml(w.fecha_sorteo) + '</span>' : '') +
+        '</div>';
+
+      return (
+        '<article class="winner-card">' +
+          '<div class="winner-info">' +
+            metaBadges +
+            '<h3>' + escapeHtml(w.nombre || 'Ganador verificado') + '</h3>' +
+            (w.resena ? '<p class="winner-review">' + escapeHtml(w.resena) + '</p>' : '') +
+          '</div>' +
+          sliderHtml +
+        '</article>'
+      );
+    }).join('');
+  }
+
   async function loadData() {
     try {
       const res = await window.PanamaAPI.getPublicData();
@@ -185,10 +303,12 @@
       state.config = Object.assign({}, window.PANAMA_CONFIG.DEFAULTS, res.config || {});
       state.tickets = res.tickets || [];
       state.gallery = res.gallery || [];
+      state.winners = res.winners || [];
       state.stats = res.stats || state.stats;
       applyConfig();
       renderStats();
       renderTickets();
+      renderWinners();
       renderGallery();
     } catch (err) {
       showToast('No se pudieron cargar los datos: ' + err.message);
@@ -212,6 +332,33 @@
       renderGallery();
     });
 
+    // Controles del slider de fotos de ganadores
+    const winnersListEl = document.getElementById('winnersList');
+    if (winnersListEl) {
+      winnersListEl.addEventListener('click', (e) => {
+        const prev = e.target.closest('[data-win-prev]');
+        if (prev) {
+          const id = prev.dataset.winPrev;
+          state.winnerSlideIndex[id] = Number(state.winnerSlideIndex[id] || 0) - 1;
+          renderWinners();
+          return;
+        }
+        const next = e.target.closest('[data-win-next]');
+        if (next) {
+          const id = next.dataset.winNext;
+          state.winnerSlideIndex[id] = Number(state.winnerSlideIndex[id] || 0) + 1;
+          renderWinners();
+          return;
+        }
+        const dot = e.target.closest('[data-win-dot]');
+        if (dot) {
+          const id = dot.dataset.winDot;
+          state.winnerSlideIndex[id] = Number(dot.dataset.widx || 0);
+          renderWinners();
+        }
+      });
+    }
+
     // Cerrar modales
     document.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));
@@ -219,18 +366,6 @@
     document.querySelectorAll('.modal-backdrop').forEach((bg) => {
       bg.addEventListener('click', (e) => {
         if (e.target === bg) bg.classList.remove('open');
-      });
-    });
-
-    // Selector Día / Noche / Auto del mapa
-    document.querySelectorAll('.theme-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.theme-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        if (flightMap) {
-          flightMap.setThemeMode(btn.dataset.theme);
-          updateTimeLabel();
-        }
       });
     });
 
@@ -313,14 +448,24 @@
       }
     });
 
-    // Copiar Nequi
+    // Copiar Nequi y Bre-B
     document.getElementById('btnCopyNequi').addEventListener('click', async () => {
-      const num = state.config.nequi_numero || '';
+      const num = state.config.nequi_numero || '3188741217';
       try {
         await navigator.clipboard.writeText(num);
         showToast('Número Nequi copiado: ' + num);
       } catch {
         showToast('Nequi: ' + num);
+      }
+    });
+
+    document.getElementById('btnCopyBreb').addEventListener('click', async () => {
+      const key = state.config.breb_llave || '1116243119';
+      try {
+        await navigator.clipboard.writeText(key);
+        showToast('Llave Bre-B copiada: ' + key);
+      } catch {
+        showToast('Llave Bre-B: ' + key);
       }
     });
 
@@ -350,6 +495,7 @@
       const btn = document.getElementById('btnSubmitDonation');
       const payload = {
         categoria: document.getElementById('donCategory').value,
+        metodo_pago: document.getElementById('donMethod').value,
         monto: Number(document.getElementById('donAmount').value),
         nombre: document.getElementById('donName').value.trim(),
         celular: document.getElementById('donPhone').value.trim(),
@@ -363,7 +509,7 @@
         if (!res.ok) throw new Error(res.error || 'No se pudo registrar el aporte');
 
         const wa = String(state.config.whatsapp_numero || '').replace(/\D/g, '');
-        const msg = encodeURIComponent(`Hola! Acabo de registrar un aporte voluntario de ${formatCOP(payload.monto)} (${payload.categoria}) por Nequi para su viaje a Panamá. Soy ${payload.nombre}.`);
+        const msg = encodeURIComponent(`Hola! Acabo de registrar un aporte voluntario de ${formatCOP(payload.monto)} (${payload.categoria}) por ${payload.metodo_pago} para su viaje a Panamá. Soy ${payload.nombre}.`);
         document.getElementById('waDonationLink').href = 'https://wa.me/' + wa + '?text=' + msg;
 
         document.getElementById('donationFormView').style.display = 'none';
@@ -380,7 +526,6 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     flightMap = new window.PanamaFlightMap.FlightMap('flightMapCanvas');
-    updateTimeLabel();
     initEvents();
     loadData();
   });

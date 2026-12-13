@@ -231,6 +231,63 @@
   object-fit: contain;
 }
 
+.sponsor-logo-preview-box {
+  width: 220px;
+  height: 120px;
+  border-radius: 14px;
+  border: 2px dashed #94A3B8;
+  background: #F8FAFC;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 10px;
+}
+
+.sponsor-logo-preview-box img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.winner-photos-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.winner-photo-thumb {
+  position: relative;
+  width: 92px;
+  height: 74px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #0B162C;
+}
+
+.winner-photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.winner-photo-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(15, 23, 42, 0.85);
+  color: #FFFFFF;
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
 @media (max-width: 1020px) {
   .finance-grid { grid-template-columns: repeat(2, 1fr); }
 }

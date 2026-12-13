@@ -7,6 +7,18 @@ const SHEET_BOLETAS = 'Boletas';
 const SHEET_APORTES = 'Aportes';
 const SHEET_CONFIG = 'Config';
 const SHEET_GALERIA = 'Galeria';
+const SHEET_GANADORES = 'Ganadores';
+
+const GANADORES_HEADERS = [
+  'id',
+  'nombre',
+  'boleta',
+  'premio',
+  'fecha_sorteo',
+  'resena',
+  'fotos_json',
+  'created_at'
+];
 
 const GALERIA_HEADERS = [
   'id',
@@ -49,8 +61,9 @@ const APORTES_HEADERS = [
   'created_at'
 ];
 
-// Número oficial de Nequi protegido en código (no modificable desde la web ni la hoja Config)
+// Número oficial de Nequi y llave Bre-B protegidos en código (no modificables desde la web ni la hoja Config)
 const OFFICIAL_NEQUI_NUMBER = '3188741217';
+const OFFICIAL_BREB_KEY = '1116243119';
 const OFFICIAL_WHATSAPP_NUMBER = '573188741217';
 
 const DEFAULT_CONFIG = {
@@ -58,8 +71,12 @@ const DEFAULT_CONFIG = {
   precio_boleta: '50000',
   meta_dinero: '5000000',
   nequi_numero: OFFICIAL_NEQUI_NUMBER,
+  breb_llave: OFFICIAL_BREB_KEY,
   nequi_titular: 'César Augusto Gutiérrez',
   whatsapp_numero: OFFICIAL_WHATSAPP_NUMBER,
+  sponsor_nombre: '',
+  sponsor_logo_url: '',
+  sponsor_web_url: '',
   titulo_hero: '¡Ayúdanos a volar a Panamá!',
   subtitulo_hero: 'Misión Académica y Empresarial Internacional UNIAJC 2027-1',
   nombres_pareja: 'César & Nathaly',
@@ -162,7 +179,51 @@ function inicializarHojas() {
     ]);
   }
 
-  return { shBoletas: shBoletas, shAportes: shAportes, shConfig: shConfig, shGaleria: shGaleria };
+  let shGanadores = ss.getSheetByName(SHEET_GANADORES);
+  if (!shGanadores) {
+    shGanadores = ss.insertSheet(SHEET_GANADORES);
+    shGanadores.appendRow(GANADORES_HEADERS);
+    shGanadores.setFrozenRows(1);
+    shGanadores.getRange(1, 1, 1, GANADORES_HEADERS.length)
+      .setFontWeight('bold')
+      .setBackground('#0A2E7A')
+      .setFontColor('#FFFFFF');
+  }
+
+  return { shBoletas: shBoletas, shAportes: shAportes, shConfig: shConfig, shGaleria: shGaleria, shGanadores: shGanadores };
+}
+
+function getAllWinners(shGanadores) {
+  const lastRow = shGanadores.getLastRow();
+  if (lastRow < 2) return [];
+  const values = shGanadores.getRange(2, 1, lastRow - 1, GANADORES_HEADERS.length).getValues();
+  const list = [];
+  for (var i = 0; i < values.length; i++) {
+    var row = values[i];
+    var id = String(row[0] || '').trim();
+    if (!id) continue;
+    var fotos = [];
+    try {
+      var parsed = JSON.parse(String(row[6] || '[]'));
+      if (Array.isArray(parsed)) {
+        fotos = parsed.map(function (u) { return String(u || '').trim(); }).filter(Boolean);
+      }
+    } catch (e) {
+      fotos = [];
+    }
+    list.push({
+      rowIndex: i + 2,
+      id: id,
+      nombre: String(row[1] || ''),
+      boleta: String(row[2] || ''),
+      premio: String(row[3] || ''),
+      fecha_sorteo: formatDateCell(row[4]),
+      resena: String(row[5] || ''),
+      fotos: fotos,
+      created_at: formatDateCell(row[7])
+    });
+  }
+  return list;
 }
 
 function getAllGallery(shGaleria) {
@@ -338,8 +399,9 @@ function formatDateCell(val) {
 function buildPublicConfig(cfg) {
   const pub = Object.assign({}, cfg);
   delete pub.admin_pin;
-  // Siempre forzamos el número oficial protegido en código
+  // Siempre forzamos el número oficial y la llave Bre-B protegidos en código
   pub.nequi_numero = OFFICIAL_NEQUI_NUMBER;
+  pub.breb_llave = OFFICIAL_BREB_KEY;
   if (!pub.whatsapp_numero || pub.whatsapp_numero === '573000000000') {
     pub.whatsapp_numero = OFFICIAL_WHATSAPP_NUMBER;
   }
@@ -507,12 +569,14 @@ function apiGetPublicData() {
   const tickets = getAllTickets(sheets.shBoletas);
   const donations = getAllDonations(sheets.shAportes);
   const gallery = getAllGallery(sheets.shGaleria);
+  const winners = getAllWinners(sheets.shGanadores);
   const stats = computeStats(tickets, donations, cfg);
 
   return {
     ok: true,
     config: buildPublicConfig(cfg),
     gallery: gallery,
+    winners: winners,
     tickets: tickets.map(function (t) {
       var occupied = t.estado === 'reservada' || t.estado === 'vendida';
       return {
@@ -576,12 +640,14 @@ function doPost(e) {
       const tickets = getAllTickets(sheets.shBoletas);
       const donations = getAllDonations(sheets.shAportes);
       const gallery = getAllGallery(sheets.shGaleria);
+      const winners = getAllWinners(sheets.shGanadores);
       const stats = computeStats(tickets, donations, cfg);
       return jsonResponse({
         ok: true,
         tickets: tickets,
         donations: donations,
         gallery: gallery,
+        winners: winners,
         config: buildPublicConfig(cfg),
         stats: stats
       });
@@ -625,6 +691,22 @@ function doPost(e) {
 
     if (action === 'deleteGalleryItem') {
       return handleDeleteGalleryItem(sheets, body);
+    }
+
+    if (action === 'saveWinner') {
+      return handleSaveWinner(sheets, body);
+    }
+
+    if (action === 'deleteWinner') {
+      return handleDeleteWinner(sheets, body);
+    }
+
+    if (action === 'uploadWinnerPhoto') {
+      return handleUploadWinnerPhoto(body);
+    }
+
+    if (action === 'uploadSponsorLogo') {
+      return handleUploadSponsorLogo(sheets, body);
     }
 
     return jsonResponse({ ok: false, error: 'Acción POST no reconocida: ' + action });
@@ -696,6 +778,7 @@ function handleCreateDonation(sheets, body) {
   const celular = String(body.celular || '').trim();
   const monto = Number(body.monto || 0);
   const categoria = String(body.categoria || 'Aporte Libre').trim();
+  const metodoPago = String(body.metodo_pago || 'Nequi').trim() || 'Nequi';
   const notas = String(body.notas || '').trim();
 
   if (!nombre || !celular || monto <= 0) {
@@ -710,7 +793,7 @@ function handleCreateDonation(sheets, body) {
     celular,
     monto,
     categoria,
-    'Nequi',
+    metodoPago,
     'pendiente',
     notas,
     now
@@ -933,7 +1016,7 @@ function handleUpdateConfig(sheets, body) {
 
   allowedKeys.forEach(function (k) {
     if (updates[k] !== undefined) {
-      if (k === 'nequi_numero') return; // Protegido: solo se cambia desde el código
+      if (k === 'nequi_numero' || k === 'breb_llave') return; // Protegido: solo se cambia desde el código
       if (k === 'admin_pin' && String(updates[k]).trim() === '') return;
       filtered[k] = String(updates[k]);
     }
@@ -941,6 +1024,21 @@ function handleUpdateConfig(sheets, body) {
 
   saveConfigMap(sheets.shConfig, filtered);
   return jsonResponse({ ok: true, message: 'Configuración guardada.' });
+}
+
+function saveDriveAsset(base64Data, mimeType, fileName) {
+  const raw = String(base64Data || '');
+  const cleanBase64 = raw.indexOf(',') > -1 ? raw.split(',')[1] : raw;
+  const decoded = Utilities.base64Decode(cleanBase64);
+  const blob = Utilities.newBlob(decoded, mimeType || 'image/jpeg', fileName || ('asset-' + new Date().getTime() + '.jpg'));
+
+  const folderName = 'Panama_Crowdfunding_Assets';
+  const folders = DriveApp.getFoldersByName(folderName);
+  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+
+  const file = folder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return 'https://lh3.googleusercontent.com/d/' + file.getId();
 }
 
 /**
@@ -956,18 +1054,7 @@ function handleUploadPlaneImage(sheets, body) {
     return jsonResponse({ ok: false, error: 'No se recibió imagen.' });
   }
 
-  const cleanBase64 = base64Data.indexOf(',') > -1 ? base64Data.split(',')[1] : base64Data;
-  const decoded = Utilities.base64Decode(cleanBase64);
-  const blob = Utilities.newBlob(decoded, mimeType, fileName);
-
-  const folderName = 'Panama_Crowdfunding_Assets';
-  const folders = DriveApp.getFoldersByName(folderName);
-  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
-
-  const file = folder.createFile(blob);
-  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  const url = 'https://lh3.googleusercontent.com/d/' + file.getId();
-
+  const url = saveDriveAsset(base64Data, mimeType, fileName);
   saveConfigMap(sheets.shConfig, { avion_imagen_url: url });
   return jsonResponse({ ok: true, url: url, message: 'Imagen del avión actualizada.' });
 }
@@ -979,21 +1066,11 @@ function handleAddGalleryItem(sheets, body) {
   var url = String(body.url || '').trim();
 
   if (body.base64Data) {
-    const cleanB64 = String(body.base64Data).indexOf(',') > -1
-      ? String(body.base64Data).split(',')[1]
-      : String(body.base64Data);
-    const mimeType = String(body.mimeType || 'image/jpeg');
-    const fileName = String(body.fileName || ('galeria-' + new Date().getTime() + '.jpg'));
-    const decoded = Utilities.base64Decode(cleanB64);
-    const blob = Utilities.newBlob(decoded, mimeType, fileName);
-
-    const folderName = 'Panama_Crowdfunding_Assets';
-    const folders = DriveApp.getFoldersByName(folderName);
-    const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
-
-    const file = folder.createFile(blob);
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    url = 'https://lh3.googleusercontent.com/d/' + file.getId();
+    url = saveDriveAsset(
+      body.base64Data,
+      String(body.mimeType || 'image/jpeg'),
+      String(body.fileName || ('galeria-' + new Date().getTime() + '.jpg'))
+    );
   }
 
   if (!url) {
@@ -1017,4 +1094,79 @@ function handleDeleteGalleryItem(sheets, body) {
     }
   }
   return jsonResponse({ ok: false, error: 'Elemento no encontrado.' });
+}
+
+function handleSaveWinner(sheets, body) {
+  const nombre = String(body.nombre || '').trim();
+  const premio = String(body.premio || '').trim();
+  const boleta = String(body.boleta || '').trim();
+  const fechaSorteo = String(body.fecha_sorteo || '').trim();
+  const resena = String(body.resena || '').trim();
+  const fotos = Array.isArray(body.fotos)
+    ? body.fotos.map(function (u) { return String(u || '').trim(); }).filter(Boolean)
+    : [];
+
+  if (!nombre || !premio) {
+    return jsonResponse({ ok: false, error: 'Ingresa el nombre del ganador y el premio.' });
+  }
+
+  const fotosJson = JSON.stringify(fotos);
+  const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
+  const id = String(body.id || '').trim();
+
+  if (id) {
+    const list = getAllWinners(sheets.shGanadores);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) {
+        const w = list[i];
+        sheets.shGanadores.getRange(w.rowIndex, 1, 1, GANADORES_HEADERS.length).setValues([[
+          w.id, nombre, boleta, premio, fechaSorteo, resena, fotosJson, w.created_at || now
+        ]]);
+        return jsonResponse({ ok: true, id: w.id, message: 'Ganador actualizado correctamente.' });
+      }
+    }
+  }
+
+  const newId = 'GAN-' + new Date().getTime().toString().slice(-6);
+  sheets.shGanadores.appendRow([newId, nombre, boleta, premio, fechaSorteo, resena, fotosJson, now]);
+  return jsonResponse({ ok: true, id: newId, message: 'Ganador publicado correctamente.' });
+}
+
+function handleDeleteWinner(sheets, body) {
+  const id = String(body.id || '').trim();
+  const list = getAllWinners(sheets.shGanadores);
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].id === id) {
+      sheets.shGanadores.deleteRow(list[i].rowIndex);
+      return jsonResponse({ ok: true, message: 'Ganador eliminado.' });
+    }
+  }
+  return jsonResponse({ ok: false, error: 'Ganador no encontrado.' });
+}
+
+function handleUploadWinnerPhoto(body) {
+  const base64Data = String(body.base64Data || '');
+  if (!base64Data) {
+    return jsonResponse({ ok: false, error: 'No se recibió fotografía.' });
+  }
+  const url = saveDriveAsset(
+    base64Data,
+    String(body.mimeType || 'image/jpeg'),
+    String(body.fileName || ('ganador-' + new Date().getTime() + '.jpg'))
+  );
+  return jsonResponse({ ok: true, url: url, message: 'Foto del ganador subida.' });
+}
+
+function handleUploadSponsorLogo(sheets, body) {
+  const base64Data = String(body.base64Data || '');
+  if (!base64Data) {
+    return jsonResponse({ ok: false, error: 'No se recibió imagen del logo.' });
+  }
+  const url = saveDriveAsset(
+    base64Data,
+    String(body.mimeType || 'image/png'),
+    String(body.fileName || ('sponsor-logo-' + new Date().getTime() + '.png'))
+  );
+  saveConfigMap(sheets.shConfig, { sponsor_logo_url: url });
+  return jsonResponse({ ok: true, url: url, message: 'Logo del patrocinador actualizado.' });
 }

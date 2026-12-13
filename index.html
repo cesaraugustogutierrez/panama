@@ -21,8 +21,9 @@
       <nav class="nav-links">
         <a href="#vuelo">El Vuelo</a>
         <a href="#boletas">Boletas</a>
+        <a href="#ganadores" id="navGanadoresLink" style="display:none;">🏆 Ganadores</a>
         <a href="#terminos">Términos</a>
-        <a href="#aportes">Aportes Nequi</a>
+        <a href="#aportes">Aportes</a>
         <a href="#nosotros">Quiénes Somos</a>
         <a href="#universidad">UNIAJC</a>
         <a href="admin.html" class="btn-nav-admin">🔐 Admin</a>
@@ -39,7 +40,7 @@
         <p id="heroSubtitle" class="hero-sub">Misión Académica y Empresarial Internacional UNIAJC 2027-1</p>
         <div class="hero-actions">
           <a href="#boletas" class="btn btn-gold">🎟️ Elegir mi boleta</a>
-          <a href="#aportes" class="btn btn-outline-white">💜 Aportar por Nequi</a>
+          <a href="#aportes" class="btn btn-outline-white">💜 Aportar (Nequi / Bre-B)</a>
         </div>
       </div>
 
@@ -47,12 +48,6 @@
         <div class="map-toolbar">
           <div class="map-title-group">
             <span>🌎 Ruta Cali (Colombia) → Ciudad de Panamá</span>
-            <span id="timeModeLabel" style="font-size:0.8rem;opacity:0.82;"></span>
-          </div>
-          <div class="theme-switcher" role="group" aria-label="Modo del mapa">
-            <button class="theme-btn active" data-theme="auto">🕒 Auto</button>
-            <button class="theme-btn" data-theme="day">☀️ Día</button>
-            <button class="theme-btn" data-theme="night">🌙 Noche</button>
           </div>
         </div>
 
@@ -101,6 +96,11 @@
         <p>Cada boleta cuenta con <strong>2 oportunidades de números de 4 cifras</strong>. Haz clic en una boleta <strong>gris (disponible)</strong> para reservarla, o en una <strong>amarilla/verde</strong> para verificar el titular protegido.</p>
       </div>
 
+      <div id="sponsorBanner" class="sponsor-banner" style="display:none;">
+        <span class="sponsor-banner-tag">📱 Patrocinador Oficial de Contenido</span>
+        <div id="sponsorBannerContent" class="sponsor-banner-content"></div>
+      </div>
+
       <div class="ticket-price-banner">
         <div>
           <span>Valor de cada boleta: </span>
@@ -129,31 +129,52 @@
       <div id="ticketGrid" class="ticket-grid"></div>
       <div id="ticketEmpty" class="empty-state" style="display:none;">
         <h3>🎟️ Muy pronto publicaremos los números de boletas</h3>
-        <p>Aún no se han cargado boletas o ninguna coincide con tu filtro. ¡Mientras tanto puedes apoyarnos con un aporte voluntario por Nequi!</p>
+        <p>Aún no se han cargado boletas o ninguna coincide con tu filtro. ¡Mientras tanto puedes apoyarnos con un aporte voluntario por Nequi o Bre-B!</p>
       </div>
     </div>
   </section>
 
-  <!-- Aportes Voluntarios Nequi -->
+  <!-- Ganadores del Sorteo (oculta hasta publicar ganadores desde el Admin) -->
+  <section id="ganadores" class="section section-winners" style="display:none;">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">🏆 Transparencia y Entrega de Premios</span>
+        <h2>Ganadores del Sorteo</h2>
+        <p>Compartimos la reseña y el registro fotográfico de cada premio entregado para total transparencia.</p>
+      </div>
+      <div id="winnersList" class="winners-list"></div>
+    </div>
+  </section>
+
+  <!-- Aportes Voluntarios Nequi y Bre-B -->
   <section id="aportes" class="section section-alt">
     <div class="container">
       <div class="section-head">
         <span class="section-tag">Aportes Voluntarios</span>
         <h2>¿Quieres apoyarnos sin comprar boleta?</h2>
-        <p>Puedes realizar un aporte voluntario a nuestro <strong>Nequi</strong> y recibir recompensas especiales de nuestro viaje a Panamá.</p>
+        <p>Puedes realizar un aporte voluntario a nuestro <strong>Nequi</strong> o por <strong>llave Bre-B</strong> y recibir recompensas especiales de nuestro viaje a Panamá.</p>
       </div>
 
       <div class="nequi-box">
-        <div>
-          <div style="font-size:0.85rem;opacity:0.85;margin-bottom:4px;">💜 Transferencia oficial por Nequi</div>
-          <div id="nequiNumberDisplay" class="nequi-number">318 874 1217</div>
-          <div id="nequiHolderDisplay" style="font-size:0.9rem;opacity:0.92;">Titular: César Augusto Gutiérrez</div>
-          <div style="margin-top:10px;font-size:0.88rem;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.24);padding:8px 12px;border-radius:10px;max-width:540px;">
+        <div style="flex:1 1 420px;">
+          <div class="payment-methods-row">
+            <div class="payment-method-item">
+              <div style="font-size:0.82rem;opacity:0.88;margin-bottom:2px;">💜 Transferencia oficial por Nequi</div>
+              <div id="nequiNumberDisplay" class="nequi-number">318 874 1217</div>
+            </div>
+            <div class="payment-method-item">
+              <div style="font-size:0.82rem;opacity:0.88;margin-bottom:2px;">⚡ Transferencia por Llave Bre-B</div>
+              <div id="brebKeyDisplay" class="nequi-number">1116243119</div>
+            </div>
+          </div>
+          <div id="nequiHolderDisplay" style="font-size:0.9rem;opacity:0.92;margin-top:8px;">Titular: César Augusto Gutiérrez</div>
+          <div style="margin-top:10px;font-size:0.88rem;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.24);padding:8px 12px;border-radius:10px;max-width:560px;">
             📹 <strong>¿Tienes dudas al consignar?</strong> ¡Siempre es bueno hacer una videollamada! 😊 Escríbenos por WhatsApp antes de transferir para confirmar con total tranquilidad.
           </div>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <button id="btnCopyNequi" class="btn btn-gold">📋 Copiar Nequi</button>
+          <button id="btnCopyBreb" class="btn btn-gold">⚡ Copiar Bre-B</button>
           <a id="btnVideoCallWa" href="https://wa.me/573188741217?text=Hola!%20Quisiera%20hacer%20una%20videollamada%20r%C3%A1pida%20antes%20de%20consignar%20para%20el%20viaje%20a%20Panam%C3%A1%20%F0%9F%98%8A" target="_blank" class="btn btn-outline-white">📹 Videollamada / WhatsApp</a>
           <button id="btnCustomDonation" class="btn btn-outline-white">✨ Registrar aporte libre</button>
         </div>
@@ -183,6 +204,27 @@
           <div class="tier-amount">$300.000</div>
           <p>Te traemos el exclusivo <strong>café Geisha de Panamá</strong>, reconocido mundialmente como uno de los mejores cafés de especialidad, más acceso al grupo Día a Día.</p>
           <button class="btn btn-gold btn-tier" data-amount="300000" data-cat="Café Geisha ($300k)">Aportar $300.000</button>
+        </div>
+
+        <div class="tier-card tier-sponsor">
+          <span class="tier-badge">📱 Patrocinador Oficial</span>
+          <div class="sponsor-card-main">
+            <div class="tier-icon">📱</div>
+            <h3>Patrocinador de Contenido · iPhone Pro</h3>
+            <div class="tier-amount sponsor-sub-amount">Patrocinio en especie (iPhone de última categoría Pro)</div>
+            <p>
+              Sabemos la importancia de compartir contenido de alta calidad de toda nuestra experiencia académica y empresarial en Panamá. Por ese motivo buscamos un patrocinador con un <strong>iPhone de última categoría Pro</strong> para poder grabar y compartir el mejor contenido.
+            </p>
+            <a id="btnSponsorWa" href="https://wa.me/573188741217?text=Hola!%20Estoy%20interesado%20en%20ser%20Patrocinador%20Oficial%20con%20el%20iPhone%20Pro%20para%20el%20viaje%20a%20Panam%C3%A1." target="_blank" rel="noopener noreferrer" class="btn btn-gold">💬 Quiero ser Patrocinador Oficial (WhatsApp)</a>
+          </div>
+          <div class="sponsor-benefits">
+            <h4>¿Qué recibe nuestro Patrocinador Oficial?</h4>
+            <ul>
+              <li>🏷️ <strong>Tu logo en nuestras páginas de boletas</strong> visible durante toda la campaña.</li>
+              <li>🎬 <strong>Tu logo al final de cada video</strong> que publiquemos de la misión.</li>
+              <li>📣 <strong>Publicación y pauta de un comercial publicitario</strong> después de cada publicación del contenido exclusivo.</li>
+            </ul>
+          </div>
         </div>
       </div>
     </div>
@@ -389,7 +431,7 @@
         <div style="font-size:2.8rem;margin-bottom:8px;">🎉</div>
         <h3 style="margin:0 0 8px;color:var(--uniajc-navy);">¡Boleta #<span id="successTicketNum"></span> reservada!</h3>
         <p style="color:var(--text-muted);font-size:0.92rem;">
-          Muchas gracias por apoyarnos. Puedes coordinar el pago en efectivo o a nuestro Nequi <strong>318 874 1217</strong>. Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊
+          Muchas gracias por apoyarnos. Puedes coordinar el pago en efectivo, a nuestro Nequi <strong>318 874 1217</strong> o a la llave Bre-B <strong>1116243119</strong>. Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊
         </p>
         <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
           <a id="waReserveLink" href="#" target="_blank" class="btn btn-success">💬 Enviar confirmación por WhatsApp</a>
@@ -404,10 +446,10 @@
     <div class="modal-box">
       <button class="modal-close" data-close="donationModal">&times;</button>
       <div id="donationFormView">
-        <span class="section-tag">Aporte Voluntario Nequi</span>
+        <span class="section-tag">Aporte Voluntario</span>
         <h3 id="donationModalTitle" style="margin:6px 0 4px;color:var(--uniajc-navy);">Registrar tu aporte</h3>
         <p style="margin:0 0 16px;color:var(--text-muted);font-size:0.9rem;">
-          Realiza tu transferencia al Nequi <strong id="modalNequiNum">318 874 1217</strong> y regístrala aquí para agregarte a tu recompensa. <em>Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊</em>
+          Realiza tu transferencia al Nequi <strong id="modalNequiNum">318 874 1217</strong> o llave Bre-B <strong id="modalBrebKey">1116243119</strong> y regístrala aquí para agregarte a tu recompensa. <em>Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊</em>
         </p>
         <form id="donationForm">
           <div class="form-group">
@@ -417,6 +459,15 @@
               <option value="Souvenir Panamá ($100k)">Souvenir de Panamá ($100.000)</option>
               <option value="Café Geisha ($300k)">Café Geisha de Panamá ($300.000)</option>
               <option value="Aporte Libre">Aporte Libre</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="donMethod">Método de transferencia</label>
+            <select id="donMethod" class="form-control">
+              <option value="Nequi">Nequi (318 874 1217)</option>
+              <option value="Bre-B">Llave Bre-B (1116243119)</option>
+              <option value="Transferencia">Otra transferencia</option>
+              <option value="Efectivo">Efectivo</option>
             </select>
           </div>
           <div class="form-group">
@@ -445,7 +496,7 @@
         <div style="font-size:2.8rem;margin-bottom:8px;">🙏✨</div>
         <h3 style="margin:0 0 8px;color:var(--uniajc-navy);">¡Gracias por tu aporte!</h3>
         <p style="color:var(--text-muted);font-size:0.92rem;">
-          Tu registro quedó guardado. Envíanos el comprobante de Nequi por WhatsApp para confirmarlo y agregarte al grupo.
+          Tu registro quedó guardado. Envíanos el comprobante de Nequi o Bre-B por WhatsApp para confirmarlo y agregarte al grupo.
         </p>
         <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
           <a id="waDonationLink" href="#" target="_blank" class="btn btn-success">💬 Enviar comprobante por WhatsApp</a>

@@ -1,7 +1,7 @@
 <script>
 /**
  * Mapa Interactivo Tierra: Cali (UNIAJC, Colombia) -> Ciudad de Panamá
- * - Modo Día / Noche automático según hora local (con selector manual).
+ * - Modo Día / Noche automático según la zona horaria de Colombia (America/Bogota).
  * - El avión avanza proporcionalmente al % de boletas vendidas.
  * - Soporta imagen personalizable de 1000x1000 px escalada limpiamente.
  */
@@ -50,10 +50,22 @@ window.PanamaFlightMap = (function () {
       this.loop();
     }
 
+    getColombiaHour() {
+      try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'America/Bogota',
+          hour: 'numeric',
+          hour12: false
+        }).formatToParts(new Date());
+        const hourPart = parts.find((p) => p.type === 'hour');
+        const parsed = parseInt(hourPart ? hourPart.value : '', 10);
+        if (!isNaN(parsed)) return parsed % 24;
+      } catch (e) {}
+      return (new Date().getUTCHours() + 19) % 24;
+    }
+
     isNight() {
-      if (this.themeMode === 'night') return true;
-      if (this.themeMode === 'day') return false;
-      const h = new Date().getHours();
+      const h = this.getColombiaHour();
       return h < 6 || h >= 18;
     }
 

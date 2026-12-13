@@ -24,7 +24,8 @@ window.PanamaAPI = (function () {
       pin: 'panama2027',
       config: Object.assign({}, window.PANAMA_CONFIG.DEFAULTS),
       tickets: [],
-      donations: []
+      donations: [],
+      winners: []
     };
     localStorage.setItem(DEMO_KEY, JSON.stringify(initial));
     return initial;
@@ -112,12 +113,14 @@ window.PanamaAPI = (function () {
 
   function handleDemoGet(params) {
     const store = getDemoStore();
+    store.winners = store.winners || [];
     const stats = computeLocalStats(store);
     return Promise.resolve({
       ok: true,
       demo: true,
       config: store.config,
-      tickets: store.tickets.map((t) => ({ numero: t.numero, estado: t.estado })),
+      winners: store.winners,
+      tickets: store.tickets.map((t) => ({ numero: t.numero, numero2: t.numero2 || '', estado: t.estado })),
       stats
     });
   }
@@ -148,7 +151,7 @@ window.PanamaAPI = (function () {
         celular: body.celular,
         monto: Number(body.monto),
         categoria: body.categoria || 'Aporte Libre',
-        metodo_pago: 'Nequi',
+        metodo_pago: body.metodo_pago || 'Nequi',
         estado: 'pendiente',
         notas: body.notas || '',
         created_at: now
@@ -167,11 +170,13 @@ window.PanamaAPI = (function () {
     }
 
     if (action === 'getAdminData') {
+      store.winners = store.winners || [];
       return Promise.resolve({
         ok: true,
         demo: true,
         tickets: store.tickets,
         donations: store.donations,
+        winners: store.winners,
         config: store.config,
         stats: computeLocalStats(store)
       });
@@ -267,6 +272,41 @@ window.PanamaAPI = (function () {
       return Promise.resolve({ ok: true, url: body.base64Data });
     }
 
+    if (action === 'saveWinner') {
+      store.winners = store.winners || [];
+      const idx = body.id ? store.winners.findIndex((x) => x.id === body.id) : -1;
+      const item = {
+        id: idx >= 0 ? store.winners[idx].id : ('GAN-' + String(Date.now()).slice(-6)),
+        nombre: body.nombre || '',
+        boleta: body.boleta || '',
+        premio: body.premio || '',
+        fecha_sorteo: body.fecha_sorteo || '',
+        resena: body.resena || '',
+        fotos: Array.isArray(body.fotos) ? body.fotos.filter(Boolean) : [],
+        created_at: idx >= 0 ? store.winners[idx].created_at : now
+      };
+      if (idx >= 0) store.winners[idx] = item;
+      else store.winners.push(item);
+      saveDemoStore(store);
+      return Promise.resolve({ ok: true, id: item.id });
+    }
+
+    if (action === 'deleteWinner') {
+      store.winners = (store.winners || []).filter((x) => x.id !== body.id);
+      saveDemoStore(store);
+      return Promise.resolve({ ok: true });
+    }
+
+    if (action === 'uploadWinnerPhoto') {
+      return Promise.resolve({ ok: true, url: body.base64Data });
+    }
+
+    if (action === 'uploadSponsorLogo') {
+      store.config.sponsor_logo_url = body.base64Data;
+      saveDemoStore(store);
+      return Promise.resolve({ ok: true, url: body.base64Data });
+    }
+
     return Promise.resolve({ ok: false, error: 'Acción desconocida' });
   }
 
@@ -287,6 +327,10 @@ window.PanamaAPI = (function () {
     updateConfig: (pin, config) => requestPost({ action: 'updateConfig', pin, config }),
     uploadPlaneImage: (pin, imgData) => requestPost(Object.assign({ action: 'uploadPlaneImage', pin }, imgData)),
     addGalleryItem: (pin, itemData) => requestPost(Object.assign({ action: 'addGalleryItem', pin }, itemData)),
-    deleteGalleryItem: (pin, id) => requestPost({ action: 'deleteGalleryItem', pin, id })
+    deleteGalleryItem: (pin, id) => requestPost({ action: 'deleteGalleryItem', pin, id }),
+    saveWinner: (pin, winnerData) => requestPost(Object.assign({ action: 'saveWinner', pin }, winnerData)),
+    deleteWinner: (pin, id) => requestPost({ action: 'deleteWinner', pin, id }),
+    uploadWinnerPhoto: (pin, imgData) => requestPost(Object.assign({ action: 'uploadWinnerPhoto', pin }, imgData)),
+    uploadSponsorLogo: (pin, imgData) => requestPost(Object.assign({ action: 'uploadSponsorLogo', pin }, imgData))
   };
 })();

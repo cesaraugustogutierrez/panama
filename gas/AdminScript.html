@@ -4,7 +4,17 @@
  */
 (function () {
   let adminPin = sessionStorage.getItem('panama_admin_pin') || '';
-  let adminData = { tickets: [], donations: [], config: {}, stats: {} };
+  let adminData = { tickets: [], donations: [], gallery: [], winners: [], config: {}, stats: {} };
+  let currentWinnerPhotos = [];
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
   function formatCOP(val) {
     return '$' + Number(val || 0).toLocaleString('es-CO');
@@ -152,6 +162,58 @@
     }).join('');
   }
 
+  function renderWinnerPhotosPreview() {
+    const box = document.getElementById('winPhotosPreview');
+    if (!box) return;
+    if (currentWinnerPhotos.length === 0) {
+      box.innerHTML = '<span style="font-size:0.84rem;color:var(--text-muted);">Aún no has agregado fotos para este ganador.</span>';
+      return;
+    }
+    box.innerHTML = currentWinnerPhotos.map((url, idx) =>
+      '<div class="winner-photo-thumb">' +
+        '<img src="' + escapeHtml(url) + '" alt="Foto ' + (idx + 1) + '" />' +
+        '<button type="button" class="winner-photo-remove" data-remove-wphoto="' + idx + '" title="Quitar foto">&times;</button>' +
+      '</div>'
+    ).join('');
+  }
+
+  function resetWinnerForm() {
+    const form = document.getElementById('winnerForm');
+    if (form) form.reset();
+    document.getElementById('winId').value = '';
+    document.getElementById('winnerFormTitle').textContent = '🏆 Publicar Ganador del Sorteo';
+    document.getElementById('btnSaveWinner').textContent = '💾 Guardar y publicar ganador';
+    document.getElementById('btnCancelWinnerEdit').style.display = 'none';
+    currentWinnerPhotos = [];
+    renderWinnerPhotosPreview();
+  }
+
+  function renderWinnersTable() {
+    const tbody = document.getElementById('adminWinnersBody');
+    if (!tbody) return;
+    const list = adminData.winners || [];
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:22px;">Aún no hay ganadores publicados. La sección pública permanece oculta hasta que publiques el primero.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map((w) => {
+      const photos = Array.isArray(w.fotos) ? w.fotos : [];
+      const thumb = photos.length > 0
+        ? '<img src="' + escapeHtml(photos[0]) + '" alt="" style="width:72px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />'
+        : '<div style="width:72px;height:52px;border-radius:8px;background:#FEF3C7;color:#92400E;display:flex;align-items:center;justify-content:center;font-size:1.3rem;">🏆</div>';
+      return '<tr>' +
+        '<td>' + thumb + '</td>' +
+        '<td><div><strong>' + escapeHtml(w.nombre) + '</strong></div><div style="font-size:0.78rem;color:var(--text-muted);">' + (w.boleta ? 'Boleta #' + escapeHtml(w.boleta) : '—') + '</div></td>' +
+        '<td><div><strong>' + escapeHtml(w.premio) + '</strong></div><div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(w.fecha_sorteo || '—') + '</div></td>' +
+        '<td style="max-width:260px;"><div>' + escapeHtml(w.resena || '—') + '</div><div style="font-size:0.76rem;color:var(--uniajc-blue);font-weight:700;">' + photos.length + ' foto(s)</div></td>' +
+        '<td><div style="display:flex;gap:6px;">' +
+          '<button class="btn btn-ghost btn-sm btn-edit-win" data-id="' + escapeHtml(w.id) + '">✏️</button>' +
+          '<button class="btn btn-danger btn-sm btn-del-win" data-id="' + escapeHtml(w.id) + '">🗑️</button>' +
+        '</div></td>' +
+      '</tr>';
+    }).join('');
+  }
+
   function compressPhotoForGallery(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -176,6 +238,47 @@
     });
   }
 
+  function compressSponsorLogo(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Error leyendo archivo'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Imagen no válida'));
+        img.onload = () => {
+          const maxDim = 800;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function updateSponsorLogoPreview(url) {
+    const img = document.getElementById('sponsorLogoPreview');
+    const ph = document.getElementById('sponsorLogoPlaceholder');
+    if (!img || !ph) return;
+    if (url && url.trim()) {
+      img.src = url.trim();
+      img.style.display = 'block';
+      ph.style.display = 'none';
+    } else {
+      img.src = '';
+      img.style.display = 'none';
+      ph.style.display = 'block';
+    }
+  }
+
   function fillConfigForm() {
     const c = adminData.config || {};
     document.getElementById('cfgPrecio').value = c.precio_boleta || '50000';
@@ -183,8 +286,13 @@
     document.getElementById('rangePrice').value = c.precio_boleta || '50000';
     document.getElementById('cfgMeta').value = c.meta_dinero || '5000000';
     document.getElementById('cfgNequi').value = c.nequi_numero || '';
+    document.getElementById('cfgBreb').value = c.breb_llave || '1116243119';
     document.getElementById('cfgNequiTitular').value = c.nequi_titular || '';
     document.getElementById('cfgWhatsapp').value = c.whatsapp_numero || '';
+    document.getElementById('cfgSponsorName').value = c.sponsor_nombre || '';
+    document.getElementById('cfgSponsorLogoUrl').value = c.sponsor_logo_url || '';
+    document.getElementById('cfgSponsorWeb').value = c.sponsor_web_url || '';
+    updateSponsorLogoPreview(c.sponsor_logo_url || '');
     document.getElementById('cfgHeroTitle').value = c.titulo_hero || '';
     document.getElementById('cfgHeroSub').value = c.subtitulo_hero || '';
     document.getElementById('cfgCoupleNames').value = c.nombres_pareja || '';
@@ -210,6 +318,7 @@
       renderTicketsTable();
       renderDonationsTable();
       renderGalleryTable();
+      renderWinnersTable();
       fillConfigForm();
     } catch (err) {
       showToast(err.message);
@@ -527,6 +636,162 @@
       if (res.ok) { showToast('Elemento eliminado.'); await refreshAdmin(); }
     });
 
+    // Ganadores: subir múltiples fotos, agregar URL, guardar, editar, eliminar
+    renderWinnerPhotosPreview();
+
+    document.getElementById('btnUploadWinnerPhotos').addEventListener('click', async () => {
+      const input = document.getElementById('winPhotoFiles');
+      const files = Array.from(input.files || []);
+      const btn = document.getElementById('btnUploadWinnerPhotos');
+      if (files.length === 0) return showToast('Selecciona al menos una foto.');
+
+      btn.disabled = true;
+      btn.textContent = 'Subiendo...';
+      try {
+        for (let i = 0; i < files.length; i++) {
+          const b64 = await compressPhotoForGallery(files[i]);
+          const res = await window.PanamaAPI.uploadWinnerPhoto(adminPin, {
+            base64Data: b64,
+            mimeType: 'image/jpeg',
+            fileName: 'ganador-' + Date.now() + '-' + i + '.jpg'
+          });
+          if (!res.ok) throw new Error(res.error || 'Error subiendo foto');
+          if (res.url) currentWinnerPhotos.push(res.url);
+        }
+        input.value = '';
+        renderWinnerPhotosPreview();
+        showToast('Fotos subidas y agregadas al ganador.');
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⬆️ Subir fotos';
+      }
+    });
+
+    document.getElementById('btnAddWinnerPhotoUrl').addEventListener('click', () => {
+      const urlEl = document.getElementById('winPhotoUrl');
+      const url = urlEl.value.trim();
+      if (!url) return showToast('Ingresa una URL de foto válida.');
+      currentWinnerPhotos.push(url);
+      urlEl.value = '';
+      renderWinnerPhotosPreview();
+    });
+
+    document.getElementById('winPhotosPreview').addEventListener('click', (e) => {
+      const rem = e.target.closest('[data-remove-wphoto]');
+      if (!rem) return;
+      const idx = Number(rem.dataset.removeWphoto);
+      currentWinnerPhotos.splice(idx, 1);
+      renderWinnerPhotosPreview();
+    });
+
+    document.getElementById('btnCancelWinnerEdit').addEventListener('click', resetWinnerForm);
+
+    document.getElementById('winnerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveWinner');
+      const payload = {
+        id: document.getElementById('winId').value.trim(),
+        nombre: document.getElementById('winNombre').value.trim(),
+        premio: document.getElementById('winPremio').value.trim(),
+        boleta: document.getElementById('winBoleta').value.trim(),
+        fecha_sorteo: document.getElementById('winFecha').value,
+        resena: document.getElementById('winResena').value.trim(),
+        fotos: currentWinnerPhotos.slice()
+      };
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+      try {
+        const res = await window.PanamaAPI.saveWinner(adminPin, payload);
+        if (!res.ok) throw new Error(res.error || 'Error guardando ganador');
+        resetWinnerForm();
+        showToast('Ganador publicado correctamente.');
+        await refreshAdmin();
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = document.getElementById('winId').value ? '💾 Actualizar ganador' : '💾 Guardar y publicar ganador';
+      }
+    });
+
+    document.getElementById('adminWinnersBody').addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('.btn-edit-win');
+      if (editBtn) {
+        const w = (adminData.winners || []).find((x) => x.id === editBtn.dataset.id);
+        if (!w) return;
+        document.getElementById('winId').value = w.id;
+        document.getElementById('winNombre').value = w.nombre || '';
+        document.getElementById('winPremio').value = w.premio || '';
+        document.getElementById('winBoleta').value = w.boleta || '';
+        document.getElementById('winFecha').value = w.fecha_sorteo || '';
+        document.getElementById('winResena').value = w.resena || '';
+        currentWinnerPhotos = Array.isArray(w.fotos) ? w.fotos.slice() : [];
+        renderWinnerPhotosPreview();
+        document.getElementById('winnerFormTitle').textContent = '✏️ Editar Ganador';
+        document.getElementById('btnSaveWinner').textContent = '💾 Actualizar ganador';
+        document.getElementById('btnCancelWinnerEdit').style.display = 'inline-flex';
+        return;
+      }
+
+      const delBtn = e.target.closest('.btn-del-win');
+      if (delBtn) {
+        if (!confirm('¿Eliminar este ganador publicado?')) return;
+        const res = await window.PanamaAPI.deleteWinner(adminPin, delBtn.dataset.id);
+        if (res.ok) { showToast('Ganador eliminado.'); await refreshAdmin(); }
+      }
+    });
+
+    // Subir logo del patrocinador oficial
+    document.getElementById('sponsorLogoFile').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const previewData = await compressSponsorLogo(file);
+        updateSponsorLogoPreview(previewData);
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    document.getElementById('btnUploadSponsorLogo').addEventListener('click', async () => {
+      const file = document.getElementById('sponsorLogoFile').files[0];
+      const btn = document.getElementById('btnUploadSponsorLogo');
+      if (!file) return showToast('Primero selecciona el archivo del logo.');
+
+      btn.disabled = true;
+      btn.textContent = 'Subiendo logo...';
+      try {
+        const base64Data = await compressSponsorLogo(file);
+        const res = await window.PanamaAPI.uploadSponsorLogo(adminPin, {
+          base64Data,
+          mimeType: 'image/png',
+          fileName: 'patrocinador-logo-' + Date.now() + '.png'
+        });
+        if (!res.ok) throw new Error(res.error || 'Error subiendo logo');
+        document.getElementById('cfgSponsorLogoUrl').value = res.url || '';
+        updateSponsorLogoPreview(res.url || base64Data);
+        document.getElementById('sponsorLogoFile').value = '';
+        showToast('¡Logo del patrocinador publicado en boletas!');
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⬆️ Subir y publicar logo';
+      }
+    });
+
+    document.getElementById('btnClearSponsorLogo').addEventListener('click', async () => {
+      const res = await window.PanamaAPI.updateConfig(adminPin, { sponsor_logo_url: '' });
+      if (res.ok) {
+        document.getElementById('cfgSponsorLogoUrl').value = '';
+        document.getElementById('sponsorLogoFile').value = '';
+        updateSponsorLogoPreview('');
+        showToast('Logo del patrocinador retirado.');
+      }
+    });
+
     // Subir imagen del avión 1000x1000 px
     document.getElementById('planeFileInput').addEventListener('change', async (e) => {
       const file = e.target.files[0];
@@ -584,6 +849,9 @@
         nequi_numero: document.getElementById('cfgNequi').value.trim(),
         nequi_titular: document.getElementById('cfgNequiTitular').value.trim(),
         whatsapp_numero: document.getElementById('cfgWhatsapp').value.trim(),
+        sponsor_nombre: document.getElementById('cfgSponsorName').value.trim(),
+        sponsor_logo_url: document.getElementById('cfgSponsorLogoUrl').value.trim(),
+        sponsor_web_url: document.getElementById('cfgSponsorWeb').value.trim(),
         titulo_hero: document.getElementById('cfgHeroTitle').value.trim(),
         subtitulo_hero: document.getElementById('cfgHeroSub').value.trim(),
         nombres_pareja: document.getElementById('cfgCoupleNames').value.trim(),

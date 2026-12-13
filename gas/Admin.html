@@ -67,9 +67,9 @@
           <div class="fin-sub">Dinero físico recibido</div>
         </div>
         <div class="fin-card">
-          <div class="fin-label">🏦 En Cuenta / Nequi</div>
+          <div class="fin-label">🏦 En Cuenta / Nequi / Bre-B</div>
           <div id="finCuenta" class="fin-value">$0</div>
-          <div class="fin-sub">Transferencias y Nequi</div>
+          <div class="fin-sub">Transferencias, Nequi y Bre-B</div>
         </div>
         <div class="fin-card">
           <div class="fin-label">⏳ Por Cobrar</div>
@@ -86,7 +86,8 @@
       <!-- Pestañas -->
       <div class="admin-tabs">
         <button class="tab-btn active" data-tab="tabBoletas">🎟️ Boletas y Cobros</button>
-        <button class="tab-btn" data-tab="tabAportes">💜 Aportes Voluntarios Nequi</button>
+        <button class="tab-btn" data-tab="tabAportes">💜 Aportes Voluntarios</button>
+        <button class="tab-btn" data-tab="tabGanadores">🏆 Ganadores</button>
         <button class="tab-btn" data-tab="tabGaleria">📸 Galería Costa Caribe 2.0</button>
         <button class="tab-btn" data-tab="tabConfig">✈️ Imagen Avión y Configuración</button>
       </div>
@@ -256,6 +257,85 @@
         </div>
       </div>
 
+      <!-- TAB GANADORES -->
+      <div id="tabGanadores" class="tab-panel">
+        <div class="card-panel">
+          <h3 id="winnerFormTitle">🏆 Publicar Ganador del Sorteo</h3>
+          <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
+            La sección pública de <strong>Ganadores</strong> permanece oculta hasta que publiques aquí el primer ganador con su reseña y fotos de entrega.
+          </p>
+          <form id="winnerForm">
+            <input type="hidden" id="winId" />
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="winNombre">Nombre completo del ganador</label>
+                <input id="winNombre" class="form-control" type="text" required placeholder="Ej. Laura Martínez" />
+              </div>
+              <div class="form-group">
+                <label for="winPremio">Premio entregado</label>
+                <input id="winPremio" class="form-control" type="text" required placeholder="Ej. Premio Mayor / Premio Seco" />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="winBoleta">Número(s) de boleta ganadora</label>
+                <input id="winBoleta" class="form-control" type="text" placeholder="Ej. 1428 / 6791" />
+              </div>
+              <div class="form-group">
+                <label for="winFecha">Fecha del sorteo / entrega</label>
+                <input id="winFecha" class="form-control" type="date" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="winResena">Breve reseña de la entrega</label>
+              <textarea id="winResena" class="form-control" rows="3" placeholder="Ej. Premio entregado en Cali con verificación de boleta pagada y comprobante..."></textarea>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="winPhotoFiles">Subir fotos de la entrega (puedes elegir varias)</label>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <input id="winPhotoFiles" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+                  <button id="btnUploadWinnerPhotos" type="button" class="btn btn-gold btn-sm" style="white-space:nowrap;">⬆️ Subir fotos</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="winPhotoUrl">O pegar URL directa de foto</label>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <input id="winPhotoUrl" class="form-control" type="url" placeholder="https://..." />
+                  <button id="btnAddWinnerPhotoUrl" type="button" class="btn btn-ghost btn-sm" style="white-space:nowrap;">+ Agregar URL</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="winPhotosPreview" class="winner-photos-preview"></div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+              <button id="btnSaveWinner" type="submit" class="btn btn-primary">💾 Guardar y publicar ganador</button>
+              <button id="btnCancelWinnerEdit" type="button" class="btn btn-ghost" style="display:none;">Cancelar edición</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card-panel">
+          <h3>🎖️ Ganadores publicados</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Foto</th>
+                  <th>Ganador / Boleta</th>
+                  <th>Premio / Fecha</th>
+                  <th>Reseña y Fotos</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="adminWinnersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <!-- TAB 4: IMAGEN AVIÓN 1000x1000 Y CONFIG -->
       <div id="tabConfig" class="tab-panel">
         <div class="card-panel">
@@ -285,6 +365,29 @@
         </div>
 
         <div class="card-panel">
+          <h3>📱 Patrocinador Oficial (Logo en sección de boletas)</h3>
+          <p style="color:var(--text-muted);font-size:0.9rem;margin-top:0;">
+            Cuando consigas al patrocinador oficial del iPhone Pro, sube su logo aquí para mostrarlo en la página de boletas. Déjalo vacío si aún no hay patrocinador asignado.
+          </p>
+          <div class="plane-upload-grid">
+            <div class="sponsor-logo-preview-box">
+              <img id="sponsorLogoPreview" src="" alt="Vista previa logo patrocinador" style="display:none;" />
+              <span id="sponsorLogoPlaceholder" style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:12px;">Sin logo publicado</span>
+            </div>
+            <div>
+              <div class="form-group">
+                <label for="sponsorLogoFile">Subir logo del patrocinador (PNG / JPG / WebP)</label>
+                <input id="sponsorLogoFile" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+              </div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+                <button id="btnUploadSponsorLogo" type="button" class="btn btn-gold">⬆️ Subir y publicar logo</button>
+                <button id="btnClearSponsorLogo" type="button" class="btn btn-ghost">Quitar logo</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-panel">
           <h3>⚙️ Configuración de la campaña y textos</h3>
           <form id="configForm">
             <div class="form-grid-3">
@@ -302,18 +405,40 @@
               </div>
             </div>
 
-            <div class="form-grid-3">
+            <div class="form-grid-2">
               <div class="form-group">
                 <label for="cfgNequi">Número Nequi 🔒 (Protegido en código)</label>
                 <input id="cfgNequi" class="form-control" type="text" readonly style="background:#F1F5F9;color:#475569;cursor:not-allowed;" title="Protegido en el código del servidor para evitar cambios no autorizados" />
               </div>
               <div class="form-group">
-                <label for="cfgNequiTitular">Titular Nequi</label>
+                <label for="cfgBreb">Llave Bre-B 🔒 (Protegida en código)</label>
+                <input id="cfgBreb" class="form-control" type="text" readonly style="background:#F1F5F9;color:#475569;cursor:not-allowed;" title="Protegido en el código del servidor para evitar cambios no autorizados" />
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cfgNequiTitular">Titular Nequi / Bre-B</label>
                 <input id="cfgNequiTitular" class="form-control" type="text" />
               </div>
               <div class="form-group">
                 <label for="cfgWhatsapp">WhatsApp (con indicativo, ej. 573001234567)</label>
                 <input id="cfgWhatsapp" class="form-control" type="text" />
+              </div>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="cfgSponsorName">Nombre del Patrocinador (opcional)</label>
+                <input id="cfgSponsorName" class="form-control" type="text" placeholder="Ej. TechStore Cali" />
+              </div>
+              <div class="form-group">
+                <label for="cfgSponsorLogoUrl">URL del logo patrocinador (opcional)</label>
+                <input id="cfgSponsorLogoUrl" class="form-control" type="url" placeholder="https://..." />
+              </div>
+              <div class="form-group">
+                <label for="cfgSponsorWeb">Enlace web / Instagram patrocinador (opcional)</label>
+                <input id="cfgSponsorWeb" class="form-control" type="url" placeholder="https://..." />
               </div>
             </div>
 
@@ -428,6 +553,7 @@
               <option value="Efectivo">Efectivo</option>
               <option value="Transferencia">Transferencia</option>
               <option value="Nequi">Nequi</option>
+              <option value="Bre-B">Bre-B</option>
               <option value="Otro">Otro</option>
             </select>
           </div>
@@ -519,6 +645,7 @@
             <label for="edMetodo">Método</label>
             <select id="edMetodo" class="form-control">
               <option value="Nequi">Nequi</option>
+              <option value="Bre-B">Bre-B</option>
               <option value="Transferencia">Transferencia</option>
               <option value="Efectivo">Efectivo</option>
             </select>
