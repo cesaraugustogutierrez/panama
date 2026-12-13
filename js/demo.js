@@ -1,0 +1,393 @@
+/**
+ * Lógica 100% local y desconectada para la página Demo (demo.html / ?page=demo).
+ * NO realiza peticiones a Google Apps Script ni modifica ninguna base de datos real.
+ */
+(function () {
+  const SAMPLE_PAIRS = [
+    ['1428', '6791'], ['0539', '8214'], ['2940', '7365'], ['4182', '9057'], ['3615', '8492'],
+    ['0874', '5231'], ['6193', '1748'], ['7520', '3906'], ['8341', '2689'], ['9104', '4572'],
+    ['1267', '6830'], ['2495', '7153'], ['3801', '8624'], ['4952', '9318'], ['5076', '0429'],
+    ['6318', '1945'], ['7482', '2817'], ['8609', '3594'], ['9723', '4160'], ['0185', '5742'],
+    ['1590', '6283'], ['2734', '7901'], ['3146', '8537'], ['4629', '9804'], ['5812', '0365'],
+    ['6947', '1208'], ['7053', '2479'], ['8196', '3612'], ['9248', '4753'], ['0671', '5986'],
+    ['1835', '6419'], ['2064', '7582'], ['3498', '8120'], ['4710', '9643'], ['5326', '0891'],
+    ['6581', '1374'], ['7904', '2658'], ['8427', '3915'], ['9560', '4287'], ['0943', '5176']
+  ];
+
+  const demoPlans = [
+    {
+      id: 'demo-plan-1',
+      icono: '📲',
+      titulo: 'Grupo Día a Día',
+      monto: 50000,
+      descripcion: 'Acceso al grupo exclusivo donde compartimos fotos, videos y avances diarios del viaje o campaña.',
+      destacado: false,
+      badge: ''
+    },
+    {
+      id: 'demo-plan-2',
+      icono: '🎁',
+      titulo: 'Recuerdo de Panamá',
+      monto: 100000,
+      descripcion: 'Un souvenir auténtico del viaje + acceso completo al grupo exclusivo Día a Día.',
+      destacado: false,
+      badge: ''
+    },
+    {
+      id: 'demo-plan-3',
+      icono: '☕',
+      titulo: 'Café Geisha de Panamá',
+      monto: 300000,
+      descripcion: 'Exclusivo café de especialidad Geisha de Panamá + acceso al grupo Día a Día.',
+      destacado: true,
+      badge: '⭐ Edición Especial'
+    }
+  ];
+
+  const demoConfig = window.PANAMA_CONFIG || {};
+  const demoCouplePhoto = demoConfig.DEFAULT_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg';
+  const demoPosterImg = demoConfig.DEFAULT_MISSION_POSTER || 'img/mision-panama-uniajc.jpg';
+
+  const demoGallery = [
+    {
+      url: demoCouplePhoto,
+      titulo: 'César & Nathaly · Costa Caribe 2.0 (2026-1)',
+      descripcion: 'Recuerdo de muestra de nuestra Movilidad Académica Costa Caribe 2.0.'
+    },
+    {
+      url: demoPosterImg,
+      titulo: 'Misión Académica y Empresarial Internacional · UNIAJC',
+      descripcion: 'Ejemplo de carrusel de fotos y videos integrados dentro de Rifity.'
+    }
+  ];
+
+  const demoWinners = [
+    {
+      id: 'GAN-DEMO-1',
+      nombre: 'Laura Martínez (Ejemplo Demo)',
+      boleta: '1428 / 6791',
+      premio: 'Premio Mayor · Demostración',
+      fecha_sorteo: '2027-05-15',
+      resena: 'Ejemplo de publicación transparente: el ganador recibe su premio con verificación de boleta pagada al 100% y evidencia fotográfica.',
+      fotos: [demoCouplePhoto]
+    }
+  ];
+
+  const state = {
+    tickets: SAMPLE_PAIRS.map((pair, idx) => {
+      if (idx < 18) {
+        return {
+          numero: pair[0],
+          numero2: pair[1],
+          estado: 'vendida',
+          nombre_mask: 'Co*********',
+          celular_mask: '********' + String(10 + idx)
+        };
+      }
+      if (idx < 25) {
+        return {
+          numero: pair[0],
+          numero2: pair[1],
+          estado: 'reservada',
+          nombre_mask: 'Re*********',
+          celular_mask: '********' + String(40 + idx)
+        };
+      }
+      return {
+        numero: pair[0],
+        numero2: pair[1],
+        estado: 'disponible',
+        nombre_mask: '',
+        celular_mask: ''
+      };
+    }),
+    filter: 'all',
+    search: '',
+    galleryIndex: 0
+  };
+
+  let flightMap = null;
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 3200);
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function maskName(name) {
+    const clean = String(name || '').trim();
+    if (!clean) return 'De*****';
+    if (clean.length <= 2) return clean + '***';
+    return clean.slice(0, 2) + '*******';
+  }
+
+  function maskPhone(phone) {
+    const d = String(phone || '').replace(/\D/g, '');
+    if (d.length < 2) return '********';
+    return '******' + d.slice(-2);
+  }
+
+  function computeDemoStats() {
+    const total = state.tickets.length;
+    const vendidas = state.tickets.filter((t) => t.estado === 'vendida').length;
+    const reservadas = state.tickets.filter((t) => t.estado === 'reservada').length;
+    const disponibles = total - vendidas - reservadas;
+    const pct = total > 0 ? Math.round((vendidas / total) * 1000) / 10 : 0;
+    return { totalBoletas: total, vendidas, reservadas, disponibles, porcentajeAvance: pct };
+  }
+
+  function renderStats() {
+    const s = computeDemoStats();
+    document.getElementById('statVendidas').textContent = s.vendidas;
+    document.getElementById('statReservadas').textContent = s.reservadas;
+    document.getElementById('statDisponibles').textContent = s.disponibles;
+    document.getElementById('statTotal').textContent = s.totalBoletas;
+    document.getElementById('progressPct').textContent = s.porcentajeAvance + '%';
+    document.getElementById('progressBarFill').style.width = Math.min(100, s.porcentajeAvance) + '%';
+    if (flightMap) flightMap.setProgress(s.porcentajeAvance, s);
+  }
+
+  function renderTickets() {
+    const grid = document.getElementById('ticketGrid');
+    const empty = document.getElementById('ticketEmpty');
+    const q = state.search.trim().toLowerCase();
+    const filtered = state.tickets.filter((t) => {
+      if (state.filter !== 'all' && t.estado !== state.filter) return false;
+      if (q && (t.numero + ' ' + t.numero2).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      grid.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+    const labels = { disponible: 'Disponible', reservada: 'Reservada', vendida: 'Vendida' };
+    grid.innerHTML = filtered.map((t) =>
+      '<button class="ticket-btn ' + t.estado + '" data-num="' + escapeHtml(t.numero) + '" data-num2="' + escapeHtml(t.numero2) + '" data-estado="' + escapeHtml(t.estado) + '">' +
+        '<span class="ticket-nums"><span>' + escapeHtml(t.numero) + '</span><span class="ticket-num-divider"></span><span>' + escapeHtml(t.numero2) + '</span></span>' +
+        '<span class="ticket-sub">' + (labels[t.estado] || t.estado) + '</span>' +
+      '</button>'
+    ).join('');
+  }
+
+  function renderTiers() {
+    const grid = document.getElementById('tiersGrid');
+    const sel = document.getElementById('donCategory');
+    if (grid) {
+      grid.innerHTML = demoPlans.map((p) => {
+        const amt = '$' + Number(p.monto).toLocaleString('es-CO');
+        const cat = p.titulo + ' (' + amt + ')';
+        return (
+          '<div class="tier-card' + (p.destacado ? ' featured' : '') + '">' +
+            (p.badge ? '<span class="tier-badge">' + escapeHtml(p.badge) + '</span>' : '') +
+            '<div class="tier-icon">' + escapeHtml(p.icono) + '</div>' +
+            '<h3>' + escapeHtml(p.titulo) + '</h3>' +
+            '<div class="tier-amount">' + amt + '</div>' +
+            '<p>' + escapeHtml(p.descripcion) + '</p>' +
+            '<button type="button" class="btn ' + (p.destacado ? 'btn-gold' : 'btn-primary') + ' btn-tier" data-amount="' + p.monto + '" data-cat="' + escapeHtml(cat) + '">Probar aporte ' + amt + '</button>' +
+          '</div>'
+        );
+      }).join('');
+    }
+    if (sel) {
+      sel.innerHTML = demoPlans.map((p) => {
+        const label = p.titulo + ' ($' + Number(p.monto).toLocaleString('es-CO') + ')';
+        return '<option value="' + escapeHtml(label) + '">' + escapeHtml(label) + '</option>';
+      }).join('') + '<option value="Aporte Libre">Aporte Libre</option>';
+    }
+  }
+
+  function renderWinners() {
+    const box = document.getElementById('winnersList');
+    if (!box) return;
+    box.innerHTML = demoWinners.map((w) =>
+      '<article class="winner-card">' +
+        '<div class="winner-info">' +
+          '<div class="winner-meta">' +
+            '<span class="winner-pill-prize">🏆 ' + escapeHtml(w.premio) + '</span>' +
+            '<span class="winner-pill-ticket">🎟️ Boleta #' + escapeHtml(w.boleta) + '</span>' +
+            '<span class="winner-pill-date">📅 ' + escapeHtml(w.fecha_sorteo) + '</span>' +
+          '</div>' +
+          '<h3>' + escapeHtml(w.nombre) + '</h3>' +
+          '<p class="winner-review">' + escapeHtml(w.resena) + '</p>' +
+        '</div>' +
+        '<div class="winner-slider">' +
+          '<div class="winner-slider-head"><span>📸 Registro fotográfico de entrega</span><span>1 / 1</span></div>' +
+          '<div class="winner-slider-stage"><img src="' + escapeHtml(w.fotos[0]) + '" alt="Entrega premio demo" /></div>' +
+        '</div>' +
+      '</article>'
+    ).join('');
+  }
+
+  function renderGallery() {
+    const mount = document.getElementById('galleryMediaMount');
+    const titleEl = document.getElementById('galleryTitle');
+    const descEl = document.getElementById('galleryDesc');
+    const counterEl = document.getElementById('galleryCounter');
+    const dotsEl = document.getElementById('galleryDots');
+    if (!mount) return;
+    if (state.galleryIndex >= demoGallery.length) state.galleryIndex = 0;
+    if (state.galleryIndex < 0) state.galleryIndex = demoGallery.length - 1;
+    const item = demoGallery[state.galleryIndex];
+    counterEl.textContent = (state.galleryIndex + 1) + ' / ' + demoGallery.length;
+    titleEl.textContent = item.titulo;
+    descEl.textContent = item.descripcion;
+    mount.innerHTML = '<img src="' + escapeHtml(item.url) + '" alt="' + escapeHtml(item.titulo) + '" />';
+    dotsEl.innerHTML = demoGallery.map((_, idx) =>
+      '<button type="button" class="gallery-dot ' + (idx === state.galleryIndex ? 'active' : '') + '" data-gidx="' + idx + '" aria-label="Slide ' + (idx + 1) + '"></button>'
+    ).join('');
+  }
+
+  function initEvents() {
+    document.getElementById('galleryPrev').addEventListener('click', () => { state.galleryIndex--; renderGallery(); });
+    document.getElementById('galleryNext').addEventListener('click', () => { state.galleryIndex++; renderGallery(); });
+    document.getElementById('galleryDots').addEventListener('click', (e) => {
+      const dot = e.target.closest('.gallery-dot');
+      if (!dot) return;
+      state.galleryIndex = Number(dot.dataset.gidx || 0);
+      renderGallery();
+    });
+
+    document.querySelectorAll('[data-close]').forEach((btn) => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.close));
+    });
+    document.querySelectorAll('.modal-backdrop').forEach((bg) => {
+      bg.addEventListener('click', (e) => { if (e.target === bg) bg.classList.remove('open'); });
+    });
+
+    document.querySelectorAll('.filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.filter = btn.dataset.filter;
+        renderTickets();
+      });
+    });
+
+    document.getElementById('ticketSearch').addEventListener('input', (e) => {
+      state.search = e.target.value;
+      renderTickets();
+    });
+
+    document.getElementById('ticketGrid').addEventListener('click', (e) => {
+      const btn = e.target.closest('.ticket-btn');
+      if (!btn) return;
+      const num = btn.dataset.num;
+      const num2 = btn.dataset.num2;
+      const est = btn.dataset.estado;
+      const labelPair = num + ' / ' + num2;
+
+      if (est === 'disponible') {
+        document.getElementById('modalTicketNum').textContent = labelPair;
+        document.getElementById('reserveTicketInput').value = num;
+        document.getElementById('reserveForm').reset();
+        document.getElementById('reserveFormView').style.display = 'block';
+        document.getElementById('reserveSuccessView').style.display = 'none';
+        openModal('reserveModal');
+      } else {
+        const t = state.tickets.find((x) => x.numero === num) || {};
+        document.getElementById('infoTicketBadge').textContent = est === 'vendida' ? 'Boleta Vendida' : 'Boleta Reservada';
+        document.getElementById('infoTicketNums').textContent = labelPair;
+        document.getElementById('infoTicketStatus').textContent = est === 'vendida' ? '🟢 Vendida (Pagada)' : '🟡 Reservada';
+        document.getElementById('infoTicketName').textContent = t.nombre_mask || 'De*****';
+        document.getElementById('infoTicketPhone').textContent = t.celular_mask || '********';
+        openModal('ticketInfoModal');
+      }
+    });
+
+    document.getElementById('reserveForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const num = document.getElementById('reserveTicketInput').value;
+      const nombre = document.getElementById('reserveName').value.trim();
+      const celular = document.getElementById('reservePhone').value.trim();
+      const target = state.tickets.find((x) => x.numero === num);
+      if (target) {
+        target.estado = 'reservada';
+        target.nombre_mask = maskName(nombre);
+        target.celular_mask = maskPhone(celular);
+      }
+      document.getElementById('successTicketNum').textContent = target ? (target.numero + ' / ' + target.numero2) : num;
+      document.getElementById('reserveFormView').style.display = 'none';
+      document.getElementById('reserveSuccessView').style.display = 'block';
+      renderStats();
+      renderTickets();
+      showToast('¡Reserva simulada en memoria local (Demo)!');
+    });
+
+    document.getElementById('btnDemoCopyNequi').addEventListener('click', () => {
+      showToast('Nequi de demostración: 300 000 0000 (ficticio)');
+    });
+    document.getElementById('btnDemoCopyBreb').addEventListener('click', () => {
+      showToast('Bre-B de demostración: 0000000000 (ficticio)');
+    });
+
+    function openDonationDemo(amount, cat) {
+      document.getElementById('donationForm').reset();
+      document.getElementById('donCategory').value = cat;
+      if (amount) document.getElementById('donAmount').value = amount;
+      document.getElementById('donationFormView').style.display = 'block';
+      document.getElementById('donationSuccessView').style.display = 'none';
+      openModal('donationModal');
+    }
+
+    document.getElementById('tiersGrid').addEventListener('click', (e) => {
+      const btn = e.target.closest('.btn-tier');
+      if (!btn) return;
+      openDonationDemo(btn.dataset.amount, btn.dataset.cat);
+    });
+
+    document.getElementById('btnCustomDonation').addEventListener('click', () => {
+      openDonationDemo('', 'Aporte Libre');
+    });
+
+    document.getElementById('donationForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      document.getElementById('donationFormView').style.display = 'none';
+      document.getElementById('donationSuccessView').style.display = 'block';
+      showToast('Simulación completada (sin guardar en base de datos).');
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const coupleEl = document.getElementById('demoCouplePhoto');
+    if (coupleEl && demoCouplePhoto) coupleEl.src = demoCouplePhoto;
+    const posterEl = document.getElementById('demoPosterImg');
+    if (posterEl && demoPosterImg) posterEl.src = demoPosterImg;
+
+    flightMap = new window.PanamaFlightMap.FlightMap('flightMapCanvas', {
+      planeImageUrl: demoConfig.DEFAULT_PLANE_IMAGE || 'img/avion-pareja.png',
+      colombiaImageUrl: demoConfig.DEFAULT_COLOMBIA_IMAGE || 'img/colombia.png',
+      panamaImageUrl: demoConfig.DEFAULT_PANAMA_IMAGE || 'img/panama.png',
+      demoClickEnabled: true,
+      onDemoStateChange: (demoPct, label) => {
+        document.getElementById('progressPct').textContent = demoPct + '%';
+        document.getElementById('progressBarFill').style.width = demoPct + '%';
+        showToast(label);
+      }
+    });
+
+    renderStats();
+    renderTickets();
+    renderTiers();
+    renderWinners();
+    renderGallery();
+    initEvents();
+  });
+})();

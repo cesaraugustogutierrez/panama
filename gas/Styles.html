@@ -1378,6 +1378,10 @@ footer {
   margin-bottom: 24px;
 }
 
+.admin-saas-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .fin-card {
   background: #FFFFFF;
   border: 1px solid var(--border);
@@ -1730,7 +1734,7 @@ footer {
 }
 
 @media (max-width: 720px) {
-  .finance-grid, .form-grid-2, .form-grid-3, .plane-upload-grid, .toggle-grid, .map-states-grid, .media-upload-grid-2 {
+  .finance-grid, .admin-saas-grid, .form-grid-2, .form-grid-3, .plane-upload-grid, .toggle-grid, .map-states-grid, .media-upload-grid-2 {
     grid-template-columns: 1fr;
   }
   .plane-preview-box { margin: 0 auto; }
@@ -1782,7 +1786,8 @@ footer {
 
 .role-badge-master { background: #FEF3C7; color: #92400E; }
 .role-badge-profesor { background: #DBEAFE; color: #1E40AF; }
-.role-badge-personal { background: #DCFCE7; color: #166534; }
+.role-badge-personal,
+.role-badge-independiente { background: #DCFCE7; color: #166534; }
 .role-badge-estudiante { background: #EDE9FE; color: #5B21B6; }
 
 .tpl-section-box {

@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rifity · Demostración Interactiva en Vivo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    .demo-top-ribbon {
+      background: linear-gradient(90deg, #F59E0B, #FBBF24);
+      color: #0F172A;
+      padding: 10px 0;
+      font-size: 0.86rem;
+      font-weight: 700;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.14);
+    }
+    .demo-top-ribbon-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .demo-ribbon-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .demo-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      text-decoration: none;
+      background: #0A2E7A;
+      color: #FFFFFF;
+    }
+    .demo-pill-btn.secondary {
+      background: rgba(255, 255, 255, 0.78);
+      color: #0F172A;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Banner superior de Demostración -->
+  <div class="demo-top-ribbon">
+    <div class="container demo-top-ribbon-inner">
+      <span>✨ <strong>MODO DEMOSTRACIÓN INTERACTIVO</strong> · Desconectado de la base de datos. Haz clic en el mapa o prueba reservar una boleta gris.</span>
+      <div class="demo-ribbon-actions">
+        <a href="./" class="demo-pill-btn secondary">← Volver a Rifity</a>
+        <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Vi%20la%20p%C3%A1gina%20Demo%20de%20Rifity%20y%20quiero%20solicitar%20la%20m%C3%ADa." target="_blank" rel="noopener noreferrer" class="demo-pill-btn">💬 Quiero Rifity</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navbar -->
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="#vuelo" class="brand">
+        <span>🎟️ Rifity</span>
+        <span class="brand-badge">Demo · Panamá 2027</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#vuelo">El Vuelo</a>
+        <a href="#boletas">Boletas</a>
+        <a href="#ganadores">🏆 Ganadores</a>
+        <a href="#terminos">Términos</a>
+        <a href="#aportes">Aportes</a>
+        <a href="#nosotros">Nuestra Historia</a>
+        <a href="#universidad">UNIAJC</a>
+        <a href="./" class="btn-nav-admin">← Volver a Rifity</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero + Mapa Interactivo -->
+  <section id="vuelo" class="hero">
+    <div class="container">
+      <div class="hero-header">
+        <div class="hero-pill">🎓 Movilidad Académica y Empresarial Internacional · Mayo 2027 (Demo)</div>
+        <h1>¡Ayúdanos a volar a Panamá!</h1>
+        <p class="hero-sub">Misión Académica y Empresarial Internacional UNIAJC 2027-1</p>
+        <div class="hero-actions">
+          <a href="#boletas" class="btn btn-gold">🎟️ Elegir mi boleta</a>
+          <a href="#aportes" class="btn btn-outline-white">💜 Aportar (Nequi / Bre-B)</a>
+        </div>
+      </div>
+
+      <div class="map-card">
+        <div class="map-toolbar">
+          <div class="map-title-group">
+            <span>🌎 Ruta Cali (Colombia) → Ciudad de Panamá</span>
+          </div>
+          <span style="font-size:0.82rem;color:#FDE68A;font-weight:700;">👆 Haz clic en el mapa para probar los 3 estados del vuelo</span>
+        </div>
+
+        <div class="map-canvas-wrap">
+          <canvas id="flightMapCanvas"></canvas>
+        </div>
+
+        <div class="progress-strip">
+          <div class="progress-header">
+            <span><strong>Progreso del vuelo</strong> (el avión avanza con cada boleta vendida)</span>
+            <span id="progressPct" class="progress-pct">45%</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div id="progressBarFill" class="progress-bar-fill" style="width:45%;"></div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-mini">
+              <span id="statVendidas" class="kpi-val">18</span>
+              <span class="kpi-lbl">🟢 Vendidas</span>
+            </div>
+            <div class="kpi-mini">
+              <span id="statReservadas" class="kpi-val">7</span>
+              <span class="kpi-lbl">🟡 Reservadas</span>
+            </div>
+            <div class="kpi-mini">
+              <span id="statDisponibles" class="kpi-val">15</span>
+              <span class="kpi-lbl">⚪ Disponibles</span>
+            </div>
+            <div class="kpi-mini">
+              <span id="statTotal" class="kpi-val">40</span>
+              <span class="kpi-lbl">🎟️ Total Boletas</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tablero de Boletas (Simulación local en memoria) -->
+  <section id="boletas" class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Apóyanos con tu boleta (Demo)</span>
+        <h2>Elige tu boleta de la suerte</h2>
+        <p>Cada boleta cuenta con <strong>2 oportunidades de números de 4 cifras</strong>. Haz clic en una boleta <strong>gris (disponible)</strong> para simular una reserva, o en una <strong>amarilla/verde</strong> para ver el titular protegido.</p>
+      </div>
+
+      <div class="ticket-price-banner">
+        <div>
+          <span>Valor de cada boleta: </span>
+          <span class="ticket-price-value">$50.000 COP</span>
+        </div>
+        <div style="color:#334155;">
+          Cada boleta incluye 2 oportunidades de números de 4 cifras + acceso al grupo exclusivo del día a día en Panamá.
+        </div>
+      </div>
+
+      <div class="ticket-controls">
+        <div class="legend">
+          <span class="legend-item"><span class="dot dot-disponible"></span> Disponible</span>
+          <span class="legend-item"><span class="dot dot-reservada"></span> Reservada</span>
+          <span class="legend-item"><span class="dot dot-vendida"></span> Vendida</span>
+        </div>
+        <div class="ticket-filters">
+          <button class="filter-pill active" data-filter="all">Todas</button>
+          <button class="filter-pill" data-filter="disponible">Disponibles</button>
+          <button class="filter-pill" data-filter="reservada">Reservadas</button>
+          <button class="filter-pill" data-filter="vendida">Vendidas</button>
+          <input id="ticketSearch" class="search-input" type="text" placeholder="Buscar número..." />
+        </div>
+      </div>
+
+      <div id="ticketGrid" class="ticket-grid"></div>
+      <div id="ticketEmpty" class="empty-state" style="display:none;">
+        <h3>Sin coincidencias</h3>
+        <p>Ninguna boleta coincide con ese filtro.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ganadores del Sorteo (Ejemplo Demo) -->
+  <section id="ganadores" class="section section-winners">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">🏆 Transparencia y Entrega de Premios (Ejemplo)</span>
+        <h2>Ganadores del Sorteo</h2>
+        <p>Así ven tus clientes la reseña y el registro fotográfico de cada premio entregado para total transparencia.</p>
+      </div>
+      <div id="winnersList" class="winners-list"></div>
+    </div>
+  </section>
+
+  <!-- Aportes Voluntarios Nequi y Bre-B (Datos ficticios de muestra) -->
+  <section id="aportes" class="section section-alt">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Aportes Voluntarios (Demo)</span>
+        <h2>¿Quieres apoyarnos sin comprar boleta?</h2>
+        <p>Puedes mostrar tu <strong>Nequi</strong>, <strong>llave Bre-B</strong> y planes de recompensas personalizados.</p>
+      </div>
+
+      <div class="nequi-box">
+        <div style="flex:1 1 420px;">
+          <div class="payment-methods-row">
+            <div class="payment-method-item">
+              <div style="font-size:0.82rem;opacity:0.88;margin-bottom:2px;">💜 Nequi de Demostración</div>
+              <div class="nequi-number">300 000 0000</div>
+            </div>
+            <div class="payment-method-item">
+              <div style="font-size:0.82rem;opacity:0.88;margin-bottom:2px;">⚡ Llave Bre-B de Demostración</div>
+              <div class="nequi-number">0000000000</div>
+            </div>
+          </div>
+          <div style="font-size:0.9rem;opacity:0.92;margin-top:8px;">Titular: Ejemplo Demostración Rifity (los datos reales van en cada cuenta)</div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="btnDemoCopyNequi" type="button" class="btn btn-gold">📋 Copiar Nequi demo</button>
+          <button id="btnDemoCopyBreb" type="button" class="btn btn-gold">⚡ Copiar Bre-B demo</button>
+          <button id="btnCustomDonation" type="button" class="btn btn-outline-white">✨ Probar aporte libre</button>
+        </div>
+      </div>
+
+      <div id="tiersGrid" class="tiers-grid"></div>
+    </div>
+  </section>
+
+  <!-- Nuestra Historia + Carrusel Costa Caribe 2.0 -->
+  <section id="nosotros" class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Nuestra Historia (Ejemplo)</span>
+        <h2>César &amp; Nathaly</h2>
+        <p>Estudiantes de 10mo semestre — Facultad de Ingenierías, UNIAJC</p>
+      </div>
+
+      <div class="couple-layout">
+        <div class="couple-photo-card">
+          <img id="demoCouplePhoto" src="img/cesar-nathaly-caribe.jpg" alt="César y Nathaly" />
+          <div class="couple-photo-caption">🇨🇴 César &amp; Nathaly · Costa Caribe 2.0 (2026-1)</div>
+        </div>
+        <div class="story-stack">
+          <div class="story-card">
+            <span class="story-meta">👫 Quiénes somos y qué estudiamos</span>
+            <h3>Un sueño compartido</h3>
+            <p>Somos una pareja apasionada por la ingeniería, el aprendizaje continuo y los sueños en equipo. Esta movilidad académica a Ciudad de Panamá representa el cierre con broche de oro de nuestra formación profesional en la Institución Universitaria Antonio José Camacho.</p>
+          </div>
+          <div class="story-card">
+            <span class="story-meta">✈️ Qué significa para nosotros</span>
+            <h3>Por qué ir a Panamá</h3>
+            <p>Participar en la Misión Académica y Empresarial Internacional nos permitirá conocer de cerca el ecosistema logístico, tecnológico y empresarial del Canal de Panamá, fortalecer nuestra visión global y traer nuevos conocimientos para aplicar en nuestra región.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Slider Demostración Costa Caribe 2.0 -->
+      <div class="gallery-wrapper">
+        <div class="gallery-head">
+          <div>
+            <span class="section-tag" style="margin-bottom:6px;">📸 Fotos y Videos</span>
+            <h3 style="margin:0;color:var(--uniajc-navy);font-size:1.25rem;">Nuestra Movilidad Académica Costa Caribe 2.0 (2026-1)</h3>
+          </div>
+          <span id="galleryCounter" style="font-size:0.86rem;font-weight:700;color:var(--text-muted);">1 / 2</span>
+        </div>
+
+        <div class="gallery-stage">
+          <button id="galleryPrev" class="gallery-nav-btn gallery-prev" type="button" aria-label="Anterior">&#8249;</button>
+          <div id="galleryMediaMount" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;"></div>
+          <button id="galleryNext" class="gallery-nav-btn gallery-next" type="button" aria-label="Siguiente">&#8250;</button>
+        </div>
+
+        <div class="gallery-caption-bar">
+          <div>
+            <strong id="galleryTitle" style="color:var(--uniajc-navy);display:block;"></strong>
+            <span id="galleryDesc" style="color:var(--text-muted);font-size:0.9rem;"></span>
+          </div>
+        </div>
+
+        <div id="galleryDots" class="gallery-dots"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sección Universidad Antonio José Camacho -->
+  <section id="universidad" class="section section-alt">
+    <div class="container">
+      <div class="uniajc-grid">
+        <div class="poster-frame">
+          <img id="demoPosterImg" src="img/mision-panama-uniajc.jpg" alt="Misión Académica UNIAJC" />
+        </div>
+        <div>
+          <span class="section-tag">Institución Universitaria Antonio José Camacho</span>
+          <h2 style="color:var(--uniajc-navy);margin:0 0 8px;font-size:clamp(1.5rem,2.8vw,2.1rem);">
+            Misión Académica y Empresarial Internacional: Panamá 2027 - 1
+          </h2>
+          <p style="color:var(--text-muted);margin-top:0;">
+            <em>"Tu punto de encuentro con la innovación global."</em> Una experiencia internacional organizada por la <strong>UNIAJC</strong> para conectar a futuros ingenieros y egresados con la infraestructura logística y empresarial más importante de la región.
+          </p>
+
+          <div class="uniajc-facts">
+            <div class="fact-item">
+              <div class="fact-icon">📅</div>
+              <div>
+                <strong>Fecha oficial</strong>
+                <span>Martes 25 al domingo 30 de mayo de 2027</span>
+              </div>
+            </div>
+            <div class="fact-item">
+              <div class="fact-icon">🎓</div>
+              <div>
+                <strong>Dirigido a</strong>
+                <span>Estudiantes de 10mo semestre de la Facultad de Ingenierías y Egresados de la UNIAJC</span>
+              </div>
+            </div>
+            <div class="fact-item">
+              <div class="fact-icon">🏨</div>
+              <div>
+                <strong>Duración</strong>
+                <span>6 días — 5 noches en Ciudad de Panamá</span>
+              </div>
+            </div>
+            <div class="fact-item">
+              <div class="fact-icon">🚢</div>
+              <div>
+                <strong>Enfoque académico</strong>
+                <span>Innovación global, logística internacional, Canal de Panamá y visitas empresariales</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Términos y Condiciones -->
+  <section id="terminos" class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Información del Sorteo</span>
+        <h2>Términos y Condiciones</h2>
+        <p>Conoce los premios que puedes ganar, los días de sorteo y cómo reclamar tu premio con total transparencia.</p>
+      </div>
+
+      <div class="terms-grid">
+        <div class="terms-card">
+          <h3>🏆 Premios que puedes ganar</h3>
+          <p>Premio mayor y premios secos según el plan oficial de premios definido por el organizador o docente de la campaña.</p>
+        </div>
+        <div class="terms-card">
+          <h3>🗓️ Días y modalidad de los sorteos</h3>
+          <p>Cada boleta participa con dos (2) oportunidades de números de 4 cifras con la lotería de referencia publicada en la campaña.</p>
+        </div>
+        <div class="terms-card">
+          <h3>🎁 Cómo se reclaman los premios</h3>
+          <p>Para reclamar cualquier premio, la boleta debe estar pagada al 100% antes del sorteo presentando documento de identidad y comprobante.</p>
+        </div>
+        <div class="terms-card">
+          <h3>📋 Condiciones de reserva y pago</h3>
+          <p>Al reservar una boleta en la página queda en estado Amarillo (Reservada). Una vez confirmado el pago total, pasa a Verde (Vendida).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <p style="margin:0 0 6px;">🎟️ <strong>Rifity</strong> · Demostración Interactiva (sin conexión a base de datos)</p>
+      <p style="margin:10px 0 0;font-size:0.84rem;opacity:0.9;">
+        ¿Te gustó esta página para tu campaña, universidad o rifa personal?
+        <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Vi%20la%20Demo%20de%20Rifity%20y%20quiero%20contratar%20mi%20p%C3%A1gina." target="_blank" rel="noopener noreferrer" style="color:var(--uniajc-gold);text-decoration:underline;font-weight:700;">Solicita tu cuenta por WhatsApp</a>
+        · <a href="./" style="color:var(--uniajc-gold);text-decoration:underline;">Volver a Rifity</a>
+      </p>
+    </div>
+  </footer>
+
+  <!-- Modal Transparencia de Boleta -->
+  <div id="ticketInfoModal" class="modal-backdrop">
+    <div class="modal-box">
+      <button class="modal-close" data-close="ticketInfoModal">&times;</button>
+      <span id="infoTicketBadge" class="section-tag">Estado</span>
+      <h3 style="margin:6px 0 4px;color:var(--uniajc-navy);">Boleta <span id="infoTicketNums"></span></h3>
+      <p style="margin:0;color:var(--text-muted);font-size:0.88rem;">
+        Simulación de registro público verificado. Por privacidad mostramos los datos parcialmente ocultos.
+      </p>
+      <div class="transparency-box">
+        <div class="transparency-row">
+          <span>Estado actual</span>
+          <strong id="infoTicketStatus"></strong>
+        </div>
+        <div class="transparency-row">
+          <span>Titular</span>
+          <strong id="infoTicketName"></strong>
+        </div>
+        <div class="transparency-row">
+          <span>Celular</span>
+          <strong id="infoTicketPhone"></strong>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary" style="width:100%;" data-close="ticketInfoModal">Entendido</button>
+    </div>
+  </div>
+
+  <!-- Modal Reservar Boleta (Demo en memoria) -->
+  <div id="reserveModal" class="modal-backdrop">
+    <div class="modal-box">
+      <button class="modal-close" data-close="reserveModal">&times;</button>
+      <div id="reserveFormView">
+        <span class="section-tag">Simular Reserva (Demo)</span>
+        <h3 style="margin:6px 0 4px;color:var(--uniajc-navy);">Boleta #<span id="modalTicketNum"></span></h3>
+        <p style="margin:0 0 18px;color:var(--text-muted);font-size:0.9rem;">
+          Esta es una prueba local: al confirmar verás cómo la boleta cambia a <strong>amarillo (reservada)</strong> sin guardar datos reales.
+        </p>
+        <form id="reserveForm">
+          <input type="hidden" id="reserveTicketInput" />
+          <div class="form-group">
+            <label for="reserveName">Nombre completo (prueba)</label>
+            <input id="reserveName" class="form-control" type="text" required placeholder="Ej. María Gómez" />
+          </div>
+          <div class="form-group">
+            <label for="reservePhone">Celular / WhatsApp (prueba)</label>
+            <input id="reservePhone" class="form-control" type="tel" required placeholder="Ej. 310 555 1234" />
+          </div>
+          <button type="submit" class="btn btn-gold" style="width:100%;">
+            ✅ Simular Reserva
+          </button>
+        </form>
+      </div>
+
+      <div id="reserveSuccessView" style="display:none;text-align:center;">
+        <div style="font-size:2.8rem;margin-bottom:8px;">🎉</div>
+        <h3 style="margin:0 0 8px;color:var(--uniajc-navy);">¡Reserva simulada para boleta #<span id="successTicketNum"></span>!</h3>
+        <p style="color:var(--text-muted);font-size:0.92rem;">
+          En una campaña real, el comprador recibe aquí los botones de Nequi, Bre-B y envío automático por WhatsApp. (Esta simulación no se guarda en ninguna base de datos).
+        </p>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Acabo%20de%20probar%20la%20Demo%20de%20Rifity%20y%20quiero%20activar%20mi%20cuenta." target="_blank" rel="noopener noreferrer" class="btn btn-success">💬 Quiero Rifity para mi campaña</a>
+          <button type="button" class="btn btn-ghost" data-close="reserveModal">Volver al tablero</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Simular Aporte Voluntario -->
+  <div id="donationModal" class="modal-backdrop">
+    <div class="modal-box">
+      <button class="modal-close" data-close="donationModal">&times;</button>
+      <div id="donationFormView">
+        <span class="section-tag">Aporte Voluntario (Demo)</span>
+        <h3 style="margin:6px 0 4px;color:var(--uniajc-navy);">Simular aporte</h3>
+        <p style="margin:0 0 16px;color:var(--text-muted);font-size:0.9rem;">
+          Prueba cómo funciona el registro de aportes voluntarios hacia Nequi o llave Bre-B. (Modo demostración: no se guarda ni se cobra nada).
+        </p>
+        <form id="donationForm">
+          <div class="form-group">
+            <label for="donCategory">Categoría</label>
+            <select id="donCategory" class="form-control"></select>
+          </div>
+          <div class="form-group">
+            <label for="donMethod">Método de transferencia</label>
+            <select id="donMethod" class="form-control">
+              <option value="Nequi">Nequi (300 000 0000 - Demo)</option>
+              <option value="Bre-B">Llave Bre-B (0000000000 - Demo)</option>
+              <option value="Transferencia">Otra transferencia</option>
+              <option value="Efectivo">Efectivo</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="donAmount">Monto (COP)</label>
+            <input id="donAmount" class="form-control" type="number" min="1000" step="1000" required />
+          </div>
+          <div class="form-group">
+            <label for="donName">Nombre de prueba</label>
+            <input id="donName" class="form-control" type="text" required placeholder="Ej. Carlos Pérez" />
+          </div>
+          <div class="form-group">
+            <label for="donPhone">Celular de prueba</label>
+            <input id="donPhone" class="form-control" type="tel" required placeholder="Ej. 300 123 4567" />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">
+            💜 Simular registro de aporte
+          </button>
+        </form>
+      </div>
+
+      <div id="donationSuccessView" style="display:none;text-align:center;">
+        <div style="font-size:2.8rem;margin-bottom:8px;">🙏✨</div>
+        <h3 style="margin:0 0 8px;color:var(--uniajc-navy);">¡Aporte simulado con éxito!</h3>
+        <p style="color:var(--text-muted);font-size:0.92rem;">
+          Así ven tus simpatizantes la confirmación inmediata. (Esta demostración es local y no está conectada a ninguna hoja real).
+        </p>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Prob%C3%A9%20el%20Demo%20de%20Rifity%20y%20quiero%20mi%20propia%20p%C3%A1gina." target="_blank" rel="noopener noreferrer" class="btn btn-success">💬 Contratar Rifity por WhatsApp</a>
+          <button type="button" class="btn btn-ghost" data-close="donationModal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/demo.js"></script>
+</body>
+</html>

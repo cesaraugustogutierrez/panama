@@ -18,7 +18,7 @@
       <div style="font-size:2.4rem;">🔐</div>
       <h1>Rifity · Panel Admin</h1>
       <p style="color:var(--text-muted);font-size:0.9rem;margin:0 0 20px;">
-        Inicia sesión según tu rol: Super Admin, Profesor, Organizador o Estudiante.
+        Inicia sesión según tu rol: Super Admin, Profesor, Independiente o Estudiante.
       </p>
       <form id="loginForm">
         <div class="form-group" style="text-align:left;">
@@ -86,6 +86,25 @@
           <div class="fin-label">🎯 Falta para Meta</div>
           <div id="finFalta" class="fin-value">$0</div>
           <div id="finBoletasSub" class="fin-sub">0 / 0 boletas vendidas</div>
+        </div>
+      </div>
+
+      <!-- Dashboard Ejecutivo Rifity (solo Super Admin 'admin') -->
+      <div id="adminSaaSGrid" class="finance-grid admin-saas-grid" style="display:none;">
+        <div class="fin-card fin-highlight">
+          <div class="fin-label">🚀 Campañas Activas</div>
+          <div id="saasCampanasActivas" class="fin-value">0</div>
+          <div id="saasCampanasSub" class="fin-sub">Universidades y grupos</div>
+        </div>
+        <div class="fin-card">
+          <div class="fin-label">👩‍🏫 Profesores Activos</div>
+          <div id="saasProfesores" class="fin-value">0</div>
+          <div id="saasProfesoresSub" class="fin-sub">Coordinadores con plantilla</div>
+        </div>
+        <div class="fin-card">
+          <div class="fin-label">👤 Independientes Activos</div>
+          <div id="saasIndependientes" class="fin-value">0</div>
+          <div id="saasIndepSub" class="fin-sub">Rifas personales activas</div>
         </div>
       </div>
 
@@ -188,9 +207,9 @@
         <div id="masterCampaignsCard" class="card-panel">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
             <div>
-              <h3 id="campaignFormTitle" style="margin:0;">🚀 Crear y Administrar Campañas (Universidad / Rifa Personal)</h3>
+              <h3 id="campaignFormTitle" style="margin:0;">🚀 Crear y Administrar Campañas Grupales (Universidades / Organizaciones)</h3>
               <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.88rem;">
-                Crea campañas por universidad (con Profesor y estudiantes) o rifas personales (1 solo organizador). Al vencer la fecha de cierre queda 1 mes para consulta y luego se purgan <strong>solo los estudiantes</strong>, conservando la campaña.
+                Crea campañas para universidades o grupos (con Profesor y estudiantes). Para cuentas <strong>Independientes</strong> (1 sola persona vendiendo su rifa personal), créalas directamente desde la pestaña <strong>Clientes</strong>.
               </p>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -293,9 +312,9 @@
               <div id="usrRolGroup" class="form-group">
                 <label for="usrRol">Rol en la plataforma</label>
                 <select id="usrRol" class="form-control">
-                  <option value="estudiante">🎓 Estudiante (vendedor en campaña)</option>
-                  <option value="profesor">👩‍🏫 Profesor (gestiona grupo, plantilla y ganadores)</option>
-                  <option value="personal">👤 Rifa Personal (dueño y vendedor único)</option>
+                  <option value="profesor">👩‍🏫 Profesor / Coordinador (gestiona campaña grupal)</option>
+                  <option value="independiente">👤 Independiente (crea y vende su propia rifa personal)</option>
+                  <option value="estudiante">🎓 Estudiante (soporte — asignar a una campaña)</option>
                 </select>
               </div>
             </div>
@@ -329,13 +348,33 @@
                 <input id="usrNotas" class="form-control" type="text" placeholder="Ej. Grupo 10mo semestre / Licencia activa" />
               </div>
             </div>
+            <div id="usrIndepExtraFields" class="form-grid-2" style="display:none;">
+              <div class="form-group">
+                <label for="usrIndepCampName">Nombre de la rifa del independiente (opcional)</label>
+                <input id="usrIndepCampName" class="form-control" type="text" placeholder="Ej. Gran Rifa Moto 2027" />
+              </div>
+              <div class="form-group">
+                <label for="usrIndepFechaFin">Fecha límite / cierre de licencia (opcional)</label>
+                <input id="usrIndepFechaFin" class="form-control" type="date" />
+              </div>
+            </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <button id="btnSaveUser" type="submit" class="btn btn-primary">💾 Crear usuario</button>
               <button id="btnCancelUserEdit" type="button" class="btn btn-ghost" style="display:none;">Cancelar edición</button>
             </div>
           </form>
 
-          <div class="table-wrap" style="margin-top:20px;">
+          <div id="usrRoleFilterWrap" class="toolbar" data-master-only="true" style="margin-top:20px;">
+            <select id="usrRoleFilter" class="form-control" style="max-width:320px;">
+              <option value="clients">👥 Clientes directos (Profesores e Independientes)</option>
+              <option value="profesor">👩‍🏫 Solo Profesores</option>
+              <option value="independiente">👤 Solo Independientes</option>
+              <option value="estudiante">🎓 Estudiantes (soporte)</option>
+              <option value="all">🌐 Todos los usuarios</option>
+            </select>
+          </div>
+
+          <div class="table-wrap" style="margin-top:12px;">
             <table class="data-table">
               <thead>
                 <tr>

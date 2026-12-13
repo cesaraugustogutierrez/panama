@@ -524,6 +524,11 @@ function inicializarHojas() {
   };
 }
 
+function isIndependentRole(rol) {
+  var r = String(rol || '').toLowerCase();
+  return r === 'independiente' || r === 'personal';
+}
+
 function normalizeUserId(raw) {
   var s = String(raw || '').trim().toLowerCase();
   if (!s) return '';
@@ -544,6 +549,7 @@ function getAllUsers(shUsuarios) {
     var uid = normalizeUserId(row[0]);
     if (!uid) continue;
     var rol = String(row[2] || 'estudiante').toLowerCase();
+    if (rol === 'personal') rol = 'independiente';
     var uCid = '';
     if (colCount >= 9) {
       uCid = (uid === SUPER_ADMIN_ID || rol === 'master') ? normalizeUserId(row[8]) : (normalizeUserId(row[8]) || DEFAULT_CAMPAIGN_ID);
@@ -1192,7 +1198,7 @@ function buildConfigForUser(sheets, masterCfg, userRecord, campaign) {
     planes_aportes_json: sanitizePlansListJson(campCfg.planes_aportes_json || DEFAULT_PLANS_JSON, 0),
     historia_tag: '¿Quién soy?',
     nombres_pareja: sellerNombre,
-    carrera_pareja: instLabel ? ('Participante · ' + instLabel) : (sellerRol === 'personal' ? 'Organizador' : 'Estudiante participante'),
+    carrera_pareja: instLabel ? ('Participante · ' + instLabel) : (isIndependentRole(sellerRol) ? 'Organizador Independiente' : 'Estudiante participante'),
     historia_meta1: '🎓 Quién soy y cuál es mi meta',
     historia_titulo1: 'Mi objetivo en esta campaña',
     historia_pareja: isCustomCamp
@@ -1421,6 +1427,15 @@ function doGet(e) {
         .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
     }
 
+    if (params.page === 'demo') {
+      const tplDemo = HtmlService.createTemplateFromFile('Demo');
+      tplDemo.appUrl = ScriptApp.getService().getUrl();
+      return tplDemo.evaluate()
+        .setTitle('Rifity · Demostración Interactiva')
+        .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+        .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+    }
+
     if (params.u || params.c) {
       const tplIndex = HtmlService.createTemplateFromFile('Index');
       tplIndex.appUrl = ScriptApp.getService().getUrl();
@@ -1642,7 +1657,7 @@ function doPost(e) {
     const activeUser = auth.user;
     const isMaster = activeUser.rol === 'master';
     const isProfessor = activeUser.rol === 'profesor';
-    const isPersonal = activeUser.rol === 'personal';
+    const isPersonal = isIndependentRole(activeUser.rol);
     const isStudent = activeUser.rol === 'estudiante';
 
     if (action === 'getAdminData') {
@@ -1651,7 +1666,7 @@ function doPost(e) {
       const publicUser = {
         user_id: activeUser.user_id,
         nombre: activeUser.nombre,
-        rol: activeUser.rol,
+        rol: isPersonal ? 'independiente' : activeUser.rol,
         whatsapp: activeUser.whatsapp,
         campaign_id: isMaster ? '' : (activeUser.campaign_id || DEFAULT_CAMPAIGN_ID)
       };
@@ -1663,8 +1678,6 @@ function doPost(e) {
           currentUser: publicUser,
           campaigns: campaigns,
           users: getAllUsers(sheets.shUsuarios),
-          overview: buildMasterOverview(sheets, cfg, null),
-          winners: getAllWinners(sheets.shGanadores),
           hasPurgeTrigger: hasPurgeTriggerInstalled(),
           config: {
             creator_whatsapp: cfg.creator_whatsapp || OFFICIAL_WHATSAPP_NUMBER
@@ -2422,14 +2435,15 @@ function handleCreateUser(sheets, body, activeUser) {
   const isProf = activeUser && activeUser.rol === 'profesor';
   const uid = normalizeUserId(body.user_id);
   const nombre = String(body.nombre || '').trim();
-  const rol = isProf ? 'estudiante' : String(body.rol || 'estudiante').toLowerCase();
+  var rol = isProf ? 'estudiante' : String(body.rol || 'estudiante').toLowerCase();
+  if (rol === 'personal') rol = 'independiente';
   const password = String(body.password || '').trim();
   const activo = body.activo === false || String(body.activo).toLowerCase() === 'false' ? 'false' : 'true';
   const whatsapp = String(body.whatsapp || '').trim();
   const notas = String(body.notas || '').trim();
-  const campaignId = isProf
+  var campaignId = isProf
     ? ((activeUser && activeUser.campaign_id) || DEFAULT_CAMPAIGN_ID)
-    : (normalizeUserId(body.campaign_id) || DEFAULT_CAMPAIGN_ID);
+    : (normalizeUserId(body.campaign_id) || '');
 
   if (!uid || uid.length < 3) {
     return jsonResponse({ ok: false, error: 'El usuario debe tener al menos 3 caracteres (solo letras minúsculas, números, - o _).' });
@@ -2437,8 +2451,8 @@ function handleCreateUser(sheets, body, activeUser) {
   if (!nombre || !password) {
     return jsonResponse({ ok: false, error: 'Ingresa el nombre completo y una contraseña.' });
   }
-  if (rol !== 'estudiante' && rol !== 'profesor' && rol !== 'personal') {
-    return jsonResponse({ ok: false, error: 'Rol inválido. Usa "estudiante", "profesor" o "personal".' });
+  if (rol !== 'estudiante' && rol !== 'profesor' && rol !== 'independiente') {
+    return jsonResponse({ ok: false, error: 'Rol inválido. Usa "estudiante", "profesor" o "independiente".' });
   }
 
   const users = getAllUsers(sheets.shUsuarios);
@@ -2447,8 +2461,51 @@ function handleCreateUser(sheets, body, activeUser) {
   }
 
   const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
+  if (!isProf && rol === 'independiente') {
+    if (!campaignId || campaignId === '__auto__' || campaignId === 'auto') {
+      campaignId = normalizeUserId('ind-' + uid) || ('ind-' + uid);
+    }
+    const campaigns = getAllCampaigns(sheets.shCampanas);
+    if (!findCampaign(campaigns, campaignId)) {
+      const campTitle = String(body.campana_nombre || ('Rifa de ' + nombre)).trim();
+      const fechaFin = String(body.fecha_fin || '').trim();
+      const indepTpl = {
+        tipo_campana: 'personal',
+        cantidad_boletas: '50',
+        precio_boleta: '20000',
+        titulo_hero: '¡Participa en ' + campTitle + '!',
+        subtitulo_hero: 'Elige tu número de la suerte y apóyame en tiempo real',
+        sec_boletas: 'true',
+        sec_aportes: 'true',
+        sec_ganadores: 'true',
+        sec_historia: 'true',
+        sec_mision: 'false',
+        sec_terminos: 'true',
+        modo_demo_mapa: 'false'
+      };
+      sheets.shCampanas.appendRow([
+        campaignId,
+        campTitle,
+        'Rifa Independiente',
+        'activa',
+        getBogotaTodayYmd(),
+        fechaFin,
+        PURGE_GRACE_DAYS,
+        'rifa',
+        '',
+        '🎟️ ' + campTitle,
+        '🎟️ Gran Sorteo · ' + nombre,
+        JSON.stringify(indepTpl),
+        '',
+        now
+      ]);
+    }
+  } else if (!campaignId) {
+    campaignId = DEFAULT_CAMPAIGN_ID;
+  }
+
   sheets.shUsuarios.appendRow([uid, nombre, rol, password, activo, whatsapp, notas, now, campaignId]);
-  return jsonResponse({ ok: true, user_id: uid, message: 'Usuario "' + uid + '" creado correctamente.' });
+  return jsonResponse({ ok: true, user_id: uid, campaign_id: campaignId, message: 'Usuario "' + uid + '" creado correctamente.' });
 }
 
 function handleUpdateUser(sheets, body, activeUser) {
@@ -2470,9 +2527,10 @@ function handleUpdateUser(sheets, body, activeUser) {
   const isSuperAdminRow = uid === SUPER_ADMIN_ID;
   const nombre = body.nombre !== undefined ? String(body.nombre).trim() : target.nombre;
   var rol = body.rol !== undefined ? String(body.rol).toLowerCase() : target.rol;
+  if (rol === 'personal') rol = 'independiente';
   if (isSuperAdminRow) rol = 'master';
   else if (isProf) rol = 'estudiante';
-  else if (rol !== 'estudiante' && rol !== 'profesor' && rol !== 'personal') rol = target.rol;
+  else if (rol !== 'estudiante' && rol !== 'profesor' && rol !== 'independiente') rol = target.rol;
 
   const password = body.password !== undefined && String(body.password).trim() !== ''
     ? String(body.password).trim()

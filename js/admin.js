@@ -49,12 +49,12 @@
     return currentUser && currentUser.rol === 'profesor';
   }
 
-  function isPersonalRole() {
-    return currentUser && currentUser.rol === 'personal';
+  function isIndependentRole() {
+    return currentUser && (currentUser.rol === 'independiente' || currentUser.rol === 'personal');
   }
 
   function isSellerRole() {
-    return currentUser && (currentUser.rol === 'estudiante' || currentUser.rol === 'personal');
+    return currentUser && (currentUser.rol === 'estudiante' || isIndependentRole());
   }
 
   function getPublicBaseHref() {
@@ -163,14 +163,14 @@
     currentUser = user || { user_id: 'admin', nombre: 'Administrador Rifity', rol: 'master' };
     const isMaster = isMasterRole();
     const isProf = isProfRole();
-    const isPersonal = isPersonalRole();
+    const isIndep = isIndependentRole();
     const isSeller = isSellerRole();
-    const isStudent = isSeller && !isPersonal;
+    const isStudent = isSeller && !isIndep;
 
     const badge = document.getElementById('adminUserBadge');
     if (badge) {
-      const icon = isMaster ? '👑 ' : (isProf ? '👩‍🏫 ' : (isPersonal ? '👤 ' : '🎓 '));
-      const roleTag = isMaster ? 'Super Admin' : (isProf ? 'Profesor' : (isPersonal ? 'Rifa Personal' : 'Estudiante'));
+      const icon = isMaster ? '👑 ' : (isProf ? '👩‍🏫 ' : (isIndep ? '👤 ' : '🎓 '));
+      const roleTag = isMaster ? 'Super Admin' : (isProf ? 'Profesor' : (isIndep ? 'Independiente' : 'Estudiante'));
       badge.textContent = icon + (currentUser.nombre || currentUser.user_id) + ' · ' + roleTag;
     }
 
@@ -194,6 +194,9 @@
       copyBtn.textContent = isProf ? '🔗 Copiar enlace campaña' : '🔗 Copiar mi enlace';
     }
 
+    const saasGrid = document.getElementById('adminSaaSGrid');
+    if (saasGrid) saasGrid.style.display = isMaster ? 'grid' : 'none';
+
     const finGrid = document.getElementById('financeGrid');
     if (finGrid) finGrid.style.display = isSeller ? 'grid' : 'none';
 
@@ -205,11 +208,11 @@
     const campIsPersonal = Boolean(adminData.campaign && adminData.campaign.tipo_campana === 'personal');
     const canManageUsers = isMaster || (isProf && !campIsPersonal);
 
-    setDisplay('tabBtnMaestro', isMaster || isProf);
+    setDisplay('tabBtnMaestro', isProf);
     setDisplay('tabBtnCampanas', isMaster);
     setDisplay('tabBtnUsuarios', canManageUsers);
-    setDisplay('tabBtnPlantilla', isMaster || isProf || isPersonal);
-    setDisplay('tabBtnGanadores', isMaster || isProf || isPersonal);
+    setDisplay('tabBtnPlantilla', isProf || isIndep);
+    setDisplay('tabBtnGanadores', isProf || isIndep);
     setDisplay('tabBtnBoletas', isSeller);
     setDisplay('tabBtnAportes', isSeller);
     setDisplay('tabBtnConfig', true);
@@ -220,14 +223,14 @@
     }
     const tplBtn = document.getElementById('tabBtnPlantilla');
     if (tplBtn) {
-      tplBtn.textContent = isPersonal ? '🎨 Diseño de mi Rifa' : '🎨 Plantilla Campaña';
+      tplBtn.textContent = isIndep ? '🎨 Mi Rifa (Plantilla)' : '🎨 Plantilla del Grupo';
     }
     const usrBtn = document.getElementById('tabBtnUsuarios');
     if (usrBtn) {
-      usrBtn.textContent = isProf ? '🎓 Estudiantes' : '👥 Usuarios';
+      usrBtn.textContent = isProf ? '🎓 Estudiantes' : '👥 Clientes';
     }
 
-    setDisplay('masterOverviewCard', isMaster || isProf, 'block');
+    setDisplay('masterOverviewCard', isProf, 'block');
     setDisplay('masterCampaignsCard', isMaster, 'block');
     setDisplay('masterUsersCard', canManageUsers, 'block');
     setDisplay('profCampaignBanner', isProf, 'block');
@@ -248,13 +251,14 @@
     if (uFormTitle && document.getElementById('usrEditMode').value === 'create') {
       uFormTitle.textContent = isProf
         ? '🎓 Crear / Administrar Estudiantes de mi Campaña'
-        : '👥 Crear / Administrar Usuarios';
+        : '👥 Crear / Administrar Clientes (Profesores e Independientes)';
     }
     if (uFormSub) {
       uFormSub.textContent = isProf
         ? 'Crea las cuentas de los estudiantes de tu grupo, genera sus contraseñas y envíales su enlace por WhatsApp.'
-        : 'Crea cuentas para profesores, organizadores de rifas personales o estudiantes, y envía los accesos listos por WhatsApp.';
+        : 'Crea cuentas de Profesor (para campañas grupales) o Independientes (se les crea automáticamente su rifa personal), y envía los accesos por WhatsApp.';
     }
+    syncUserRoleFormFields();
 
     // Bloqueo de precios de boleta para estudiantes (definidos en la plantilla del profesor)
     const lockPrice = isStudent;
@@ -267,7 +271,7 @@
       inp.style.cursor = lockPrice ? 'not-allowed' : '';
     });
 
-    const defaultTab = (isMaster || isProf) ? 'tabMaestro' : 'tabBoletas';
+    const defaultTab = isMaster ? 'tabCampanas' : (isProf ? 'tabMaestro' : 'tabBoletas');
     if (!hasSetInitialTab) {
       hasSetInitialTab = true;
       switchTab(defaultTab);
@@ -306,7 +310,7 @@
       '<div>🎟️ <strong>' + escapeHtml(campName) + ':</strong> Llevas <strong>' + loaded + '</strong>' +
       (qtyMeta > 0 ? (' / ' + qtyMeta + ' boletas meta') : ' boletas cargadas') + '</div>' +
       '<div>💵 Valor oficial por boleta: <strong>' + formatCOP(precio) + ' COP</strong>' +
-      (isPersonalRole() ? ' (editable)' : ' (fijo por plantilla)') + '</div>';
+      (isIndependentRole() ? ' (editable en Mi Rifa)' : ' (fijo por plantilla)') + '</div>';
     banner.style.display = 'flex';
   }
 
@@ -692,14 +696,47 @@
           '<td><div style="font-size:0.82rem;">' + escapeHtml(datesText) + '</div><div style="font-size:0.74rem;color:var(--text-muted);">+' + Number(c.dias_gracia != null ? c.dias_gracia : 30) + ' días post-cierre</div></td>' +
           '<td>' + stBadge + purgeNote + '</td>' +
           '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-            '<button type="button" class="btn btn-gold btn-sm btn-tpl-camp" data-id="' + escapeHtml(c.campaign_id) + '" title="Editar plantilla oficial de la campaña">🎨 Plantilla</button>' +
             '<a href="' + escapeHtml(campUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Abrir campaña">🌎</a>' +
-            '<button type="button" class="btn btn-ghost btn-sm btn-edit-camp" data-id="' + escapeHtml(c.campaign_id) + '" title="Editar datos de vigencia">✏️</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm btn-edit-camp" data-id="' + escapeHtml(c.campaign_id) + '" title="Editar vigencia y datos">✏️</button>' +
             '<button type="button" class="btn btn-danger btn-sm btn-purge-camp" data-id="' + escapeHtml(c.campaign_id) + '" title="Purgar estudiantes y bases de datos (conserva la campaña)">🧹</button>' +
           '</div></td>' +
         '</tr>'
       );
     }).join('');
+  }
+
+  function renderAdminSaaSKpis() {
+    const camps = Array.isArray(adminData.campaigns) ? adminData.campaigns : [];
+    const users = Array.isArray(adminData.users) ? adminData.users : [];
+    const activeGroupCamps = camps.filter((c) => (c.effective_estado || c.estado) === 'activa' && c.tipo_campana !== 'personal');
+    const totalGroupCamps = camps.filter((c) => c.tipo_campana !== 'personal');
+    const activeProfs = users.filter((u) => u.rol === 'profesor' && u.activo === 'true');
+    const activeIndep = users.filter((u) => (u.rol === 'independiente' || u.rol === 'personal') && u.activo === 'true');
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('saasCampanasActivas', activeGroupCamps.length);
+    setTxt('saasCampanasSub', totalGroupCamps.length + ' campañas grupales registradas');
+    setTxt('saasProfesores', activeProfs.length);
+    setTxt('saasProfesoresSub', 'Coordinadores de grupo activos');
+    setTxt('saasIndependientes', activeIndep.length);
+    setTxt('saasIndepSub', 'Rifas personales activas');
+  }
+
+  function syncUserRoleFormFields() {
+    const rolEl = document.getElementById('usrRol');
+    const modeEl = document.getElementById('usrEditMode');
+    const extraBox = document.getElementById('usrIndepExtraFields');
+    const campBox = document.getElementById('usrCampaignGroup');
+    if (!rolEl || !extraBox || !campBox) return;
+    if (!isMasterRole()) {
+      extraBox.style.display = 'none';
+      campBox.style.display = 'none';
+      return;
+    }
+    const isInd = rolEl.value === 'independiente';
+    const isCreate = !modeEl || modeEl.value === 'create';
+    extraBox.style.display = (isInd && isCreate) ? 'grid' : 'none';
+    campBox.style.display = (isInd && isCreate) ? 'none' : 'block';
   }
 
   function renderMasterOverview() {
@@ -759,7 +796,7 @@
     tbody.innerHTML = filtered.map((u) => {
       const pct = Math.min(100, Math.max(0, Number(u.porcentajeAvance || 0)));
       const fillCls = pct >= 70 ? 'ov-fill-high' : (pct >= 30 ? 'ov-fill-mid' : 'ov-fill-low');
-      const roleLabel = u.rol === 'personal' ? 'Rifa Personal' : 'Estudiante';
+      const roleLabel = (u.rol === 'personal' || u.rol === 'independiente') ? 'Independiente' : 'Estudiante';
       const roleCls = 'role-badge role-badge-' + escapeHtml(u.rol || 'estudiante');
       const statusHtml = u.activo
         ? '<span class="badge badge-vendida">Activo</span>'
@@ -804,22 +841,37 @@
   function renderMasterUsersTable() {
     const tbody = document.getElementById('masterUsersBody');
     if (!tbody) return;
-    const list = Array.isArray(adminData.users) ? adminData.users : [];
+    const rawList = Array.isArray(adminData.users) ? adminData.users : [];
+    let list = rawList;
+    if (isMasterRole()) {
+      const fEl = document.getElementById('usrRoleFilter');
+      const rFilter = fEl ? fEl.value : 'clients';
+      list = rawList.filter((u) => {
+        if (u.rol === 'master') return false;
+        const isInd = u.rol === 'independiente' || u.rol === 'personal';
+        if (rFilter === 'clients') return u.rol === 'profesor' || isInd;
+        if (rFilter === 'profesor') return u.rol === 'profesor';
+        if (rFilter === 'independiente') return isInd;
+        if (rFilter === 'estudiante') return u.rol === 'estudiante';
+        return true;
+      });
+    }
     if (list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:20px;">No hay usuarios registrados.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:20px;">No hay usuarios que coincidan con este filtro.</td></tr>';
       return;
     }
 
     tbody.innerHTML = list.map((u) => {
+      const isInd = u.rol === 'personal' || u.rol === 'independiente';
       const roleCls = 'role-badge role-badge-' + escapeHtml(u.rol || 'estudiante');
       const roleLabel = u.rol === 'master'
         ? '👑 Super Admin'
-        : (u.rol === 'profesor' ? '👩‍🏫 Profesor' : (u.rol === 'personal' ? '👤 Rifa Personal' : '🎓 Estudiante'));
+        : (u.rol === 'profesor' ? '👩‍🏫 Profesor' : (isInd ? '👤 Independiente' : '🎓 Estudiante'));
       const statusHtml = u.activo === 'true'
         ? '<span class="badge badge-vendida">Activa</span>'
         : '<span class="badge badge-disponible">Inactiva</span>';
       const isSuperAdmin = u.user_id === 'admin' || u.rol === 'master';
-      const hasPublicPage = u.rol === 'estudiante' || u.rol === 'personal';
+      const hasPublicPage = u.rol === 'estudiante' || isInd;
       const waDigits = String(u.whatsapp || '').replace(/\D/g, '');
       const knownPwd = recentPasswords[u.user_id] || '';
       const pubUrl = getPublicPageUrl(u.user_id);
@@ -855,13 +907,16 @@
     document.getElementById('usrId').readOnly = false;
     document.getElementById('usrId').style.background = '';
     document.getElementById('usrActivo').value = 'true';
+    const usrRolEl = document.getElementById('usrRol');
+    if (usrRolEl && isMasterRole()) usrRolEl.value = 'profesor';
     const campSel = document.getElementById('usrCampaign');
     if (campSel && campSel.options.length > 0) campSel.value = 'panama-uniajc-2027';
     document.getElementById('userFormTitle').textContent = isProfRole()
       ? '🎓 Crear / Administrar Estudiantes de mi Campaña'
-      : '👥 Crear / Administrar Usuarios';
+      : '👥 Crear / Administrar Clientes (Profesores e Independientes)';
     document.getElementById('btnSaveUser').textContent = '💾 Crear usuario';
     document.getElementById('btnCancelUserEdit').style.display = 'none';
+    syncUserRoleFormFields();
   }
 
   function renderPlansTable() {
@@ -1082,8 +1137,10 @@
       }
 
       if (isMasterRole()) {
+        renderAdminSaaSKpis();
         populateCampaignSelects();
         renderMasterCampaignsTable();
+        renderMasterUsersTable();
         const trigEl = document.getElementById('purgeTriggerStatus');
         const trigBtn = document.getElementById('btnActivatePurgeTrigger');
         if (trigEl) {
@@ -1096,11 +1153,11 @@
         }
       }
 
-      if (isMasterRole() || isProfRole()) {
+      if (isProfRole()) {
         renderMasterOverview();
         renderMasterUsersTable();
       }
-      if (isMasterRole() || isProfRole() || isPersonalRole()) {
+      if (isProfRole() || isIndependentRole()) {
         fillTemplateForm(getEditableCampaign());
         renderWinnersTable();
       }
@@ -1292,6 +1349,11 @@
 
     document.getElementById('btnCancelUserEdit').addEventListener('click', resetUserForm);
 
+    const usrRolEl = document.getElementById('usrRol');
+    if (usrRolEl) usrRolEl.addEventListener('change', syncUserRoleFormFields);
+    const usrRoleFilterEl = document.getElementById('usrRoleFilter');
+    if (usrRoleFilterEl) usrRoleFilterEl.addEventListener('change', renderMasterUsersTable);
+
     document.getElementById('userForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const mode = document.getElementById('usrEditMode').value;
@@ -1302,9 +1364,10 @@
       const whatsapp = document.getElementById('usrWhatsapp').value.trim();
       const activo = document.getElementById('usrActivo').value;
       const notas = document.getElementById('usrNotas').value.trim();
+      const isNewIndep = !isProfRole() && rol === 'independiente' && mode === 'create';
       const campaignId = isProfRole()
         ? ((currentUser && currentUser.campaign_id) || 'panama-uniajc-2027')
-        : (document.getElementById('usrCampaign').value || 'panama-uniajc-2027');
+        : (isNewIndep ? '__auto__' : (document.getElementById('usrCampaign').value || 'panama-uniajc-2027'));
       const btn = document.getElementById('btnSaveUser');
 
       if (!userId || !nombre) return showToast('Ingresa usuario y nombre.');
@@ -1314,6 +1377,10 @@
       btn.textContent = 'Guardando...';
       try {
         const payload = { user_id: userId, nombre, rol, whatsapp, activo, notas, campaign_id: campaignId };
+        if (isNewIndep) {
+          payload.campana_nombre = document.getElementById('usrIndepCampName').value.trim();
+          payload.fecha_fin = document.getElementById('usrIndepFechaFin').value;
+        }
         if (password) payload.password = password;
 
         const res = mode === 'edit'
@@ -1361,11 +1428,17 @@
              'Panel Admin: ' + adminUrl + '\n' +
              'Usuario: ' + u.user_id + '\n' +
              (pwd ? ('Contraseña: ' + pwd + '\n') : ''))
-          : ('Hola ' + (u.nombre || '') + '! Ya está lista tu página en Rifity:\n' +
-             'Tu página pública para vender: ' + pubUrl + '\n' +
-             'Tu panel para administrar: ' + adminUrl + '\n' +
-             'Usuario: ' + u.user_id + '\n' +
-             (pwd ? ('Contraseña: ' + pwd + '\n') : ''));
+          : ((u.rol === 'independiente' || u.rol === 'personal')
+            ? ('Hola ' + (u.nombre || '') + '! Ya está lista tu cuenta Independiente en Rifity para tu rifa:\n' +
+               'Tu página pública de boletas: ' + pubUrl + '\n' +
+               'Tu panel para diseñar tu rifa y gestionar boletas: ' + adminUrl + '\n' +
+               'Usuario: ' + u.user_id + '\n' +
+               (pwd ? ('Contraseña: ' + pwd + '\n') : ''))
+            : ('Hola ' + (u.nombre || '') + '! Ya está lista tu página en Rifity:\n' +
+               'Tu página pública para vender: ' + pubUrl + '\n' +
+               'Tu panel para administrar: ' + adminUrl + '\n' +
+               'Usuario: ' + u.user_id + '\n' +
+               (pwd ? ('Contraseña: ' + pwd + '\n') : '')));
         window.open('https://wa.me/' + waDigits + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
         return;
       }
@@ -1379,7 +1452,7 @@
         document.getElementById('usrId').readOnly = true;
         document.getElementById('usrId').style.background = '#F1F5F9';
         document.getElementById('usrNombre').value = u.nombre || '';
-        document.getElementById('usrRol').value = u.rol || 'estudiante';
+        document.getElementById('usrRol').value = (u.rol === 'personal') ? 'independiente' : (u.rol || 'estudiante');
         document.getElementById('usrPassword').value = '';
         document.getElementById('usrWhatsapp').value = u.whatsapp || '';
         document.getElementById('usrActivo').value = u.activo === 'false' ? 'false' : 'true';
@@ -1388,6 +1461,7 @@
         document.getElementById('userFormTitle').textContent = '✏️ Editando usuario: ' + u.user_id + ' (deja contraseña vacía para no cambiarla)';
         document.getElementById('btnSaveUser').textContent = '💾 Actualizar usuario';
         document.getElementById('btnCancelUserEdit').style.display = 'inline-flex';
+        syncUserRoleFormFields();
         document.getElementById('usrNombre').focus();
         return;
       }
@@ -1888,7 +1962,7 @@
         document.getElementById('etNumero').value = t.numero;
         document.getElementById('etNumero2').value = t.numero2 || '';
         document.getElementById('etEstado').value = t.estado || 'disponible';
-        document.getElementById('etPrecio').value = isPersonalRole() ? (t.precio || fixedPrice) : fixedPrice;
+        document.getElementById('etPrecio').value = isIndependentRole() ? (t.precio || fixedPrice) : fixedPrice;
         document.getElementById('etNombre').value = t.nombre || '';
         document.getElementById('etCelular').value = t.celular || '';
         document.getElementById('etMetodo').value = t.metodo_pago || '';

@@ -328,9 +328,35 @@ window.PanamaAPI = (function () {
     if (action === 'createUser') {
       const uid = String(body.user_id || '').trim().toLowerCase();
       if (!uid || store.users.some((u) => u.user_id === uid)) return Promise.resolve({ ok: false, error: 'Usuario ya existe.' });
-      store.users.push({ user_id: uid, nombre: body.nombre, rol: body.rol || 'estudiante', password: body.password, activo: body.activo || 'true', whatsapp: body.whatsapp || '', notas: body.notas || '', campaign_id: body.campaign_id || 'panama-uniajc-2027', created_at: now });
+      let rol = String(body.rol || 'estudiante').toLowerCase();
+      if (rol === 'personal') rol = 'independiente';
+      let cid = body.campaign_id || 'panama-uniajc-2027';
+      if (rol === 'independiente' && (!body.campaign_id || body.campaign_id === '__auto__')) {
+        cid = 'ind-' + uid;
+        if (!store.campaigns.some((c) => c.campaign_id === cid)) {
+          store.campaigns.push({
+            campaign_id: cid,
+            nombre: body.campana_nombre || ('Rifa de ' + (body.nombre || uid)),
+            institucion: 'Rifa Independiente',
+            tipo_campana: 'personal',
+            estado: 'activa',
+            effective_estado: 'activa',
+            fecha_inicio: now.slice(0, 10),
+            fecha_fin: body.fecha_fin || '',
+            dias_gracia: 30,
+            visual_mode: 'rifa',
+            banner_imagen_url: '',
+            ruta_titulo: '',
+            hero_pill: '🎟️ Gran Sorteo · ' + (body.nombre || uid),
+            config: { tipo_campana: 'personal', cantidad_boletas: '50', precio_boleta: '20000' },
+            ultima_purga: '',
+            created_at: now
+          });
+        }
+      }
+      store.users.push({ user_id: uid, nombre: body.nombre, rol, password: body.password, activo: body.activo || 'true', whatsapp: body.whatsapp || '', notas: body.notas || '', campaign_id: cid, created_at: now });
       saveDemoStore(store);
-      return Promise.resolve({ ok: true, user_id: uid });
+      return Promise.resolve({ ok: true, user_id: uid, campaign_id: cid });
     }
 
     if (action === 'updateUser') {
