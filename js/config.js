@@ -8,6 +8,8 @@ window.PANAMA_CONFIG = {
 
   // Imagen 1000x1000 px por defecto (pareja sobre el avión, PNG transparente)
   DEFAULT_PLANE_IMAGE: 'img/avion-pareja.png',
+  DEFAULT_COLOMBIA_IMAGE: 'img/colombia.png',
+  DEFAULT_PANAMA_IMAGE: 'img/panama.png',
 
   // Valores por defecto mientras carga o en modo demo local
   DEFAULTS: {

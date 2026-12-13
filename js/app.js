@@ -525,7 +525,15 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    flightMap = new window.PanamaFlightMap.FlightMap('flightMapCanvas');
+    flightMap = new window.PanamaFlightMap.FlightMap('flightMapCanvas', {
+      // [TEMPORAL MUESTRA UNIVERSIDAD] Alternar los 3 estados haciendo clic en el mapa
+      demoClickEnabled: true,
+      onDemoStateChange: (demoPct, label) => {
+        document.getElementById('progressPct').textContent = demoPct + '%';
+        document.getElementById('progressBarFill').style.width = demoPct + '%';
+        showToast(label);
+      }
+    });
     initEvents();
     loadData();
   });

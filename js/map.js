@@ -17,6 +17,20 @@ window.PanamaFlightMap = (function () {
       this.planeImg = new Image();
       this.planeLoaded = false;
       this.planeSrc = options.planeImageUrl || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
+      this.colombiaImg = new Image();
+      this.colombiaLoaded = false;
+      this.colombiaSrc = options.colombiaImageUrl || window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE;
+      this.panamaImg = new Image();
+      this.panamaLoaded = false;
+      this.panamaSrc = options.panamaImageUrl || window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE;
+      this.lastFlightState = 'colombia';
+      this.panamaPopTime = 0;
+      this.confetti = [];
+      this._confettiTimer = null;
+      // [TEMPORAL MUESTRA UNIVERSIDAD] Alternar estados con clic sobre el mapa
+      this.demoClickEnabled = options.demoClickEnabled !== false;
+      this.onDemoStateChange = typeof options.onDemoStateChange === 'function' ? options.onDemoStateChange : null;
+      this.demoStateIndex = null;
       this.hoverTarget = null;
       this.animTime = 0;
 
@@ -37,6 +51,8 @@ window.PanamaFlightMap = (function () {
       }));
 
       this.loadPlaneImage(this.planeSrc);
+      this.loadColombiaImage(this.colombiaSrc);
+      this.loadPanamaImage(this.panamaSrc);
       this.bindEvents();
       this.resize();
       // Observa cambios de tamaño (clave dentro del iframe de Google Apps Script)
@@ -72,24 +88,172 @@ window.PanamaFlightMap = (function () {
       this.themeMode = mode;
     }
 
-    loadPlaneImage(src) {
-      const targetSrc = src && src.trim() ? src.trim() : window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
-      this.planeSrc = targetSrc;
-      this.planeLoaded = false;
+    loadImageAsset(targetSrc, fallbackSrc, onReady) {
       const img = new Image();
       if (!targetSrc.startsWith('data:')) {
         img.crossOrigin = 'anonymous';
       }
-      img.onload = () => {
-        this.planeImg = img;
-        this.planeLoaded = true;
-      };
+      img.onload = () => onReady(img);
       img.onerror = () => {
-        if (targetSrc !== window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE) {
-          this.loadPlaneImage(window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE);
+        if (fallbackSrc && targetSrc !== fallbackSrc) {
+          this.loadImageAsset(fallbackSrc, null, onReady);
         }
       };
       img.src = targetSrc;
+    }
+
+    loadPlaneImage(src) {
+      const targetSrc = src && src.trim() ? src.trim() : window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
+      this.planeSrc = targetSrc;
+      this.planeLoaded = false;
+      this.loadImageAsset(targetSrc, window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE, (img) => {
+        this.planeImg = img;
+        this.planeLoaded = true;
+      });
+    }
+
+    loadColombiaImage(src) {
+      const targetSrc = src && src.trim() ? src.trim() : window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE;
+      if (!targetSrc) return;
+      this.colombiaSrc = targetSrc;
+      this.colombiaLoaded = false;
+      this.loadImageAsset(targetSrc, window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE, (img) => {
+        this.colombiaImg = img;
+        this.colombiaLoaded = true;
+      });
+    }
+
+    loadPanamaImage(src) {
+      const targetSrc = src && src.trim() ? src.trim() : window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE;
+      if (!targetSrc) return;
+      this.panamaSrc = targetSrc;
+      this.panamaLoaded = false;
+      this.loadImageAsset(targetSrc, window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE, (img) => {
+        this.panamaImg = img;
+        this.panamaLoaded = true;
+      });
+    }
+
+    getFlightState() {
+      if (this.progress <= 0.001 && this.displayProgress < 0.03) return 'colombia';
+      if (this.progress >= 0.999 && this.displayProgress > 0.96) return 'panama';
+      return 'flying';
+    }
+
+    // [TEMPORAL MUESTRA UNIVERSIDAD] Alterna manualmente entre los 3 estados haciendo clic en el mapa
+    cycleDemoState() {
+      if (this.demoStateIndex === null) {
+        this.demoStateIndex = this.progress > 0.001 ? 0 : 1;
+      } else {
+        this.demoStateIndex = (this.demoStateIndex + 1) % 3;
+      }
+      const states = [
+        { pct: 0, label: 'Estado 1/3 · Inicio en Cali, Colombia (0%)' },
+        { pct: 50, label: 'Estado 2/3 · En vuelo hacia Panamá (50%)' },
+        { pct: 100, label: 'Estado 3/3 · ¡Llegamos a Panamá! (100%)' }
+      ];
+      const chosen = states[this.demoStateIndex];
+      this.progress = chosen.pct / 100;
+      if (chosen.pct === 0) {
+        this.displayProgress = 0;
+      }
+      if (this.onDemoStateChange) {
+        this.onDemoStateChange(chosen.pct, chosen.label);
+      }
+    }
+
+    triggerConfettiBurst(cx, cy, count = 75) {
+      const colors = ['#F5B800', '#EF4444', '#2563EB', '#22C55E', '#EC4899', '#FFFFFF', '#38BDF8', '#A855F7'];
+      const shapes = ['rect', 'circle', 'ribbon'];
+      for (let i = 0; i < count; i++) {
+        const angle = -Math.PI + Math.random() * Math.PI * 2;
+        const speed = 2.4 + Math.random() * 6.2;
+        this.confetti.push({
+          x: cx + (Math.random() - 0.5) * 28,
+          y: cy + (Math.random() - 0.5) * 20,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 2.6,
+          w: 5 + Math.random() * 6,
+          h: 4 + Math.random() * 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          shape: shapes[Math.floor(Math.random() * shapes.length)],
+          rotation: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 0.28,
+          life: 0,
+          maxLife: 85 + Math.random() * 65
+        });
+      }
+    }
+
+    updateAndDrawConfetti() {
+      if (!this.confetti || this.confetti.length === 0) return;
+      const ctx = this.ctx;
+      const alive = [];
+      for (let i = 0; i < this.confetti.length; i++) {
+        const p = this.confetti[i];
+        p.life += 1;
+        if (p.life >= p.maxLife) continue;
+        p.vx *= 0.988;
+        p.vy = p.vy * 0.992 + 0.14;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rotation += p.rotSpeed;
+
+        const lifeRatio = p.life / p.maxLife;
+        const alpha = lifeRatio > 0.7 ? Math.max(0, (1 - lifeRatio) / 0.3) : 1;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.scale(1, Math.cos(p.rotation * 1.6));
+        ctx.fillStyle = p.color;
+
+        if (p.shape === 'circle') {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.w * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.shape === 'ribbon') {
+          ctx.fillRect(-p.w * 0.75, -p.h * 0.25, p.w * 1.5, p.h * 0.5);
+        } else {
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        }
+        ctx.restore();
+        alive.push(p);
+      }
+      this.confetti = alive;
+    }
+
+    getColombiaCharacterPos(cali, w, h) {
+      const size = w < 520 ? 118 : 156;
+      const pad = size * 0.52 + 8;
+      return {
+        size,
+        x: Math.max(pad, Math.min(w - pad, cali.x)),
+        y: Math.max(pad, Math.min(h - pad, cali.y - size * 0.30))
+      };
+    }
+
+    getPanamaCharacterPos(panama, w, h) {
+      const size = w < 520 ? 128 : 170;
+      const pad = size * 0.52 + 8;
+      return {
+        size,
+        x: Math.max(pad, Math.min(w - pad, panama.x)),
+        y: Math.max(pad, Math.min(h - pad, panama.y - size * 0.08))
+      };
+    }
+
+    drawImageContain(img, cx, cy, maxSize) {
+      const ratio = img.width && img.height ? img.width / img.height : 1;
+      let dw = maxSize;
+      let dh = maxSize;
+      if (ratio >= 1) {
+        dh = maxSize / ratio;
+      } else {
+        dw = maxSize * ratio;
+      }
+      this.ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
     }
 
     setProgress(pct, stats) {
@@ -109,6 +273,12 @@ window.PanamaFlightMap = (function () {
       this.canvas.addEventListener('mouseleave', () => {
         this.hoverTarget = null;
         this.canvas.style.cursor = 'default';
+      });
+      // [TEMPORAL MUESTRA UNIVERSIDAD] Clic sobre el mapa alterna los 3 estados
+      this.canvas.addEventListener('click', () => {
+        if (this.demoClickEnabled) {
+          this.cycleDemoState();
+        }
       });
     }
 
@@ -171,11 +341,17 @@ window.PanamaFlightMap = (function () {
 
     checkHover(mx, my) {
       const { cali, panama, ctrl } = this.getRoutePoints();
-      const planePos = this.pointOnCurve(this.displayProgress, cali, ctrl, panama);
+      const flightState = this.getFlightState();
+      let activePos = this.pointOnCurve(this.displayProgress, cali, ctrl, panama);
+      if (flightState === 'colombia') {
+        activePos = this.getColombiaCharacterPos(cali, this.width, this.height);
+      } else if (flightState === 'panama') {
+        activePos = this.getPanamaCharacterPos(panama, this.width, this.height);
+      }
       const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
       const mouse = { x: mx, y: my };
 
-      if (dist(mouse, planePos) < 48) {
+      if (dist(mouse, activePos) < 62) {
         this.hoverTarget = 'plane';
         this.canvas.style.cursor = 'pointer';
       } else if (dist(mouse, cali) < 26) {
@@ -186,7 +362,7 @@ window.PanamaFlightMap = (function () {
         this.canvas.style.cursor = 'pointer';
       } else {
         this.hoverTarget = null;
-        this.canvas.style.cursor = 'default';
+        this.canvas.style.cursor = this.demoClickEnabled ? 'pointer' : 'default';
       }
     }
 
@@ -210,7 +386,10 @@ window.PanamaFlightMap = (function () {
       const night = this.isNight();
 
       // Animación suave del progreso del avión
-      this.displayProgress += (this.progress - this.displayProgress) * 0.06;
+      this.displayProgress += (this.progress - this.displayProgress) * 0.085;
+      if (Math.abs(this.progress - this.displayProgress) < 0.003) {
+        this.displayProgress = this.progress;
+      }
 
       // 1. Océano (Mar Caribe + Océano Pacífico)
       const oceanGrad = ctx.createLinearGradient(0, 0, w, h);
@@ -399,36 +578,109 @@ window.PanamaFlightMap = (function () {
       this.drawPin(cali.x, cali.y, 'Cali (UNIAJC)', '#F5B800', night, 'right');
       this.drawPin(panama.x, panama.y, 'Ciudad de Panamá', '#22C55E', night, 'left');
 
-      // 5. Avión personalizable (1000x1000 px escalado) con vuelo y rotación muy suave
-      const planePos = this.pointOnCurve(this.displayProgress, cali, ctrl, panama);
-      const bobY = Math.sin(this.animTime * 2.1) * 4.5;
-      const tiltRad = Math.sin(this.animTime * 1.35) * 0.06; // Rotación sutil de vuelo (~±3.4°)
-      const planeSize = w < 520 ? 112 : 148;
-
-      ctx.save();
-      ctx.translate(planePos.x, planePos.y + bobY);
-      ctx.rotate(tiltRad);
-
-      // Halo suave debajo del avión
-      const halo = ctx.createRadialGradient(0, 0, 10, 0, 0, planeSize * 0.52);
-      halo.addColorStop(0, night ? 'rgba(255, 213, 79, 0.30)' : 'rgba(255, 255, 255, 0.38)');
-      halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(0, 0, planeSize * 0.52, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (this.planeLoaded) {
-        ctx.drawImage(this.planeImg, -planeSize / 2, -planeSize / 2, planeSize, planeSize);
-      } else {
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+      // 5. Renderizado según los 3 estados del vuelo (Colombia 0% | En vuelo 1-99% | Panamá 100%)
+      const flightState = this.getFlightState();
+      if (flightState === 'panama' && this.lastFlightState !== 'panama') {
+        this.panamaPopTime = 0;
+        const pAnchor = this.getPanamaCharacterPos(panama, w, h);
+        this.triggerConfettiBurst(pAnchor.x, pAnchor.y - 10, 80);
+        clearTimeout(this._confettiTimer);
+        this._confettiTimer = setTimeout(() => {
+          if (this.getFlightState() === 'panama') {
+            const pts = this.getRoutePoints();
+            const a2 = this.getPanamaCharacterPos(pts.panama, this.width, this.height);
+            this.triggerConfettiBurst(a2.x, a2.y - 18, 55);
+          }
+        }, 420);
+      } else if (flightState !== 'panama' && this.lastFlightState === 'panama') {
+        clearTimeout(this._confettiTimer);
+        this.confetti = [];
       }
-      ctx.restore();
+      this.lastFlightState = flightState;
+
+      let activeAnchor = this.pointOnCurve(this.displayProgress, cali, ctrl, panama);
+
+      if (flightState === 'colombia') {
+        const cPos = this.getColombiaCharacterPos(cali, w, h);
+        const idleY = Math.sin(this.animTime * 2.2) * 2.5;
+        activeAnchor = { x: cPos.x, y: cPos.y + idleY };
+
+        ctx.save();
+        ctx.translate(cPos.x, cPos.y + idleY);
+        const halo = ctx.createRadialGradient(0, 0, 10, 0, 0, cPos.size * 0.56);
+        halo.addColorStop(0, night ? 'rgba(245, 184, 0, 0.34)' : 'rgba(255, 255, 255, 0.45)');
+        halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, cPos.size * 0.56, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (this.colombiaLoaded) {
+          this.drawImageContain(this.colombiaImg, 0, 0, cPos.size);
+        } else if (this.planeLoaded) {
+          this.drawImageContain(this.planeImg, 0, 0, cPos.size * 0.85);
+        }
+        ctx.restore();
+      } else if (flightState === 'panama') {
+        const pPos = this.getPanamaCharacterPos(panama, w, h);
+        this.panamaPopTime = Math.min(1, this.panamaPopTime + 0.045);
+        const t = this.panamaPopTime;
+        const ease = 1 - Math.pow(1 - t, 3);
+        const popScale = 0.65 + 0.35 * ease + Math.sin(t * Math.PI) * 0.10;
+        const idleY = Math.sin(this.animTime * 2.4) * 2.5;
+        activeAnchor = { x: pPos.x, y: pPos.y + idleY };
+
+        ctx.save();
+        ctx.translate(pPos.x, pPos.y + idleY);
+        const halo = ctx.createRadialGradient(0, 0, 12, 0, 0, pPos.size * 0.62);
+        halo.addColorStop(0, 'rgba(34, 197, 94, 0.36)');
+        halo.addColorStop(0.55, 'rgba(245, 184, 0, 0.22)');
+        halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, pPos.size * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (this.panamaLoaded) {
+          this.drawImageContain(this.panamaImg, 0, 0, pPos.size * popScale);
+        } else if (this.planeLoaded) {
+          this.drawImageContain(this.planeImg, 0, 0, pPos.size * 0.85 * popScale);
+        }
+        ctx.restore();
+      } else {
+        const bobY = Math.sin(this.animTime * 2.1) * 4.5;
+        const tiltRad = Math.sin(this.animTime * 1.35) * 0.06; // Rotación sutil de vuelo (~±3.4°)
+        const planeSize = w < 520 ? 112 : 148;
+        activeAnchor = { x: activeAnchor.x, y: activeAnchor.y + bobY };
+
+        ctx.save();
+        ctx.translate(activeAnchor.x, activeAnchor.y);
+        ctx.rotate(tiltRad);
+
+        // Halo suave debajo del avión
+        const halo = ctx.createRadialGradient(0, 0, 10, 0, 0, planeSize * 0.52);
+        halo.addColorStop(0, night ? 'rgba(255, 213, 79, 0.30)' : 'rgba(255, 255, 255, 0.38)');
+        halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, planeSize * 0.52, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (this.planeLoaded) {
+          this.drawImageContain(this.planeImg, 0, 0, planeSize);
+        } else {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Explosión de confeti al llegar a Panamá
+      this.updateAndDrawConfetti();
 
       // 6. Tooltip interactivo al pasar el mouse
       if (this.hoverTarget) {
-        this.drawTooltip(cali, panama, planePos, night);
+        this.drawTooltip(cali, panama, activeAnchor, night, flightState);
       }
     }
 
@@ -490,16 +742,25 @@ window.PanamaFlightMap = (function () {
       ctx.restore();
     }
 
-    drawTooltip(cali, panama, planePos, night) {
+    drawTooltip(cali, panama, planePos, night, flightState) {
       const ctx = this.ctx;
       let anchor = planePos;
       let title = '';
       let sub = '';
 
       if (this.hoverTarget === 'plane') {
-        const km = Math.round(this.displayProgress * 690);
-        title = `Avance del vuelo: ${this.stats.porcentajeAvance || 0}%`;
-        sub = `${this.stats.vendidas || 0} de ${this.stats.totalBoletas || 0} boletas vendidas · ${km} / 690 km`;
+        if (flightState === 'colombia') {
+          title = 'Salida desde Cali, Colombia (0%)';
+          sub = '¡Elige tu boleta para iniciar el vuelo hacia Panamá!';
+        } else if (flightState === 'panama') {
+          title = '🎉 ¡Meta cumplida! ¡Llegamos a Panamá!';
+          sub = '100% del vuelo completado · ¡Gracias por tu apoyo!';
+        } else {
+          const pctShown = Math.round(this.displayProgress * 100);
+          const km = Math.round(this.displayProgress * 690);
+          title = `Avance del vuelo: ${this.stats.porcentajeAvance || pctShown}%`;
+          sub = `${this.stats.vendidas || 0} de ${this.stats.totalBoletas || 0} boletas vendidas · ${km} / 690 km`;
+        }
       } else if (this.hoverTarget === 'cali') {
         anchor = cali;
         title = 'Origen: Cali, Colombia';
