@@ -917,13 +917,13 @@
           <div class="form-grid-2">
             <form id="addListForm">
               <div class="form-group">
-                <label for="bulkNumbers">Pegar boletas asignadas (una por línea, con sus 2 oportunidades separadas por / o -)</label>
-                <textarea id="bulkNumbers" class="form-control" rows="4" placeholder="Ejemplo:&#10;1428 / 6791&#10;0539 / 8214&#10;2940 / 7365"></textarea>
+                <label for="bulkNumbers">Pegar boletas asignadas (una por línea, con sus 3 oportunidades separadas por / o -)</label>
+                <textarea id="bulkNumbers" class="form-control" rows="4" placeholder="Ejemplo:&#10;1428 / 6791 / 3804&#10;0539 / 8214 / 4917&#10;2940 / 7365 / 5028"></textarea>
               </div>
               <div class="form-grid-2">
                 <div class="form-group">
                   <label for="bulkPrice">Valor oficial por boleta (COP)</label>
-                  <input id="bulkPrice" class="form-control" type="number" value="50000" min="0" step="1000" />
+                  <input id="bulkPrice" class="form-control" type="number" value="40000" min="0" step="1000" />
                 </div>
                 <div class="form-group" style="display:flex;align-items:flex-end;">
                   <button type="submit" class="btn btn-primary" style="width:100%;">Agregar lista</button>
@@ -943,7 +943,7 @@
               <div class="form-grid-2">
                 <div class="form-group">
                   <label for="rangePrice">Valor oficial por boleta (COP)</label>
-                  <input id="rangePrice" class="form-control" type="number" value="50000" min="0" step="1000" />
+                  <input id="rangePrice" class="form-control" type="number" value="40000" min="0" step="1000" />
                 </div>
                 <div class="form-group" style="display:flex;align-items:flex-end;">
                   <button type="submit" class="btn btn-gold" style="width:100%;">Generar rango</button>
@@ -1209,17 +1209,23 @@
       <h3 style="margin:6px 0 14px;color:var(--uniajc-navy);">Boleta #<span id="editTicketTitle"></span></h3>
       <form id="editTicketForm">
         <input type="hidden" id="etNumero" />
-        <div class="form-grid-3">
+        <div class="form-grid-2">
           <div class="form-group">
             <label for="etNumero2">2da oportunidad (4 cifras)</label>
             <input id="etNumero2" class="form-control" type="text" placeholder="Ej. 6791" />
           </div>
           <div class="form-group">
-            <label for="etEstado">Estado (Semáforo)</label>
+            <label for="etNumero3">3ra oportunidad (4 cifras)</label>
+            <input id="etNumero3" class="form-control" type="text" placeholder="Ej. 3804" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="etEstado">Estado (Semáforo · Debe / Pagó)</label>
             <select id="etEstado" class="form-control">
               <option value="disponible">⚪ Gris — Disponible</option>
-              <option value="reservada">🟡 Amarillo — Reservada</option>
-              <option value="vendida">🟢 Verde — Vendida</option>
+              <option value="reservada">🟡 Amarillo — Reservada (Debe)</option>
+              <option value="vendida">🟢 Verde — Vendida (Pagó)</option>
             </select>
           </div>
           <div class="form-group">
@@ -1237,6 +1243,11 @@
             <label for="etCelular">Celular</label>
             <input id="etCelular" class="form-control" type="tel" placeholder="300..." />
           </div>
+        </div>
+
+        <div class="form-group">
+          <label for="etDireccion">Dirección (talonario interno)</label>
+          <input id="etDireccion" class="form-control" type="text" placeholder="Ej. Calle 10 # 25-30, Barrio..." />
         </div>
 
         <div class="form-grid-3">

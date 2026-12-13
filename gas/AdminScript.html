@@ -320,7 +320,7 @@
     if (!tbody) return;
     const filter = document.getElementById('adminTicketFilter').value;
     const q = document.getElementById('adminTicketSearch').value.trim().toLowerCase();
-    const precioBase = Number(adminData.config.precio_boleta || 50000);
+    const precioBase = Number(adminData.config.precio_boleta || 40000);
 
     const rows = (adminData.tickets || []).filter((t) => {
       const precio = Number(t.precio || precioBase);
@@ -334,7 +334,7 @@
       }
 
       if (q) {
-        const hay = (t.numero + ' ' + (t.numero2 || '') + ' ' + t.nombre + ' ' + t.celular).toLowerCase();
+        const hay = (t.numero + ' ' + (t.numero2 || '') + ' ' + (t.numero3 || '') + ' ' + t.nombre + ' ' + t.celular + ' ' + (t.direccion || '')).toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -352,15 +352,21 @@
       const modText = t.modalidad_pago
         ? (t.modalidad_pago + (t.num_cuotas ? ' (' + t.num_cuotas + 'c)' : ''))
         : '—';
+      const statusLabel = t.estado === 'reservada'
+        ? 'Reservada · Debe'
+        : (t.estado === 'vendida' ? 'Vendida · Pagó' : 'Disponible');
 
       return (
         '<tr>' +
           '<td><strong>' + escapeHtml(t.numero) + '</strong>' +
             (t.numero2 ? '<div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(t.numero2) + '</div>' : '') +
+            (t.numero3 ? '<div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(t.numero3) + '</div>' : '') +
           '</td>' +
-          '<td><span class="badge badge-' + escapeHtml(t.estado) + '">' + escapeHtml(t.estado) + '</span></td>' +
+          '<td><span class="badge badge-' + escapeHtml(t.estado) + '">' + escapeHtml(statusLabel) + '</span></td>' +
           '<td><div><strong>' + escapeHtml(t.nombre || '—') + '</strong></div>' +
-            '<div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(t.celular || '') + '</div></td>' +
+            '<div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(t.celular || '') + '</div>' +
+            (t.direccion ? '<div style="font-size:0.75rem;color:var(--text-muted);">📍 ' + escapeHtml(t.direccion) + '</div>' : '') +
+          '</td>' +
           '<td>' + escapeHtml(t.metodo_pago || '—') + '</td>' +
           '<td>' + escapeHtml(modText) + '</td>' +
           '<td><div style="font-weight:700;color:#15803D;">' + formatCOP(pagado) + '</div>' +
@@ -1958,14 +1964,16 @@
       if (editBtn) {
         const t = adminData.tickets.find((x) => x.numero === editBtn.dataset.num);
         if (!t) return;
-        const fixedPrice = Number(adminData.config.precio_boleta || 50000);
-        document.getElementById('editTicketTitle').textContent = t.numero2 ? (t.numero + ' / ' + t.numero2) : t.numero;
+        const fixedPrice = Number(adminData.config.precio_boleta || 40000);
+        document.getElementById('editTicketTitle').textContent = [t.numero, t.numero2, t.numero3].filter(Boolean).join(' / ');
         document.getElementById('etNumero').value = t.numero;
         document.getElementById('etNumero2').value = t.numero2 || '';
+        document.getElementById('etNumero3').value = t.numero3 || '';
         document.getElementById('etEstado').value = t.estado || 'disponible';
         document.getElementById('etPrecio').value = isIndependentRole() ? (t.precio || fixedPrice) : fixedPrice;
         document.getElementById('etNombre').value = t.nombre || '';
         document.getElementById('etCelular').value = t.celular || '';
+        document.getElementById('etDireccion').value = t.direccion || '';
         document.getElementById('etMetodo').value = t.metodo_pago || '';
         document.getElementById('etModalidad').value = t.modalidad_pago || '';
         document.getElementById('etCuotas').value = t.num_cuotas || '';
@@ -2009,10 +2017,12 @@
       const payload = {
         numero: document.getElementById('etNumero').value,
         numero2: document.getElementById('etNumero2').value.trim(),
+        numero3: document.getElementById('etNumero3').value.trim(),
         estado: document.getElementById('etEstado').value,
         precio: Number(document.getElementById('etPrecio').value || 0),
         nombre: document.getElementById('etNombre').value.trim(),
         celular: document.getElementById('etCelular').value.trim(),
+        direccion: document.getElementById('etDireccion').value.trim(),
         metodo_pago: document.getElementById('etMetodo').value,
         modalidad_pago: document.getElementById('etModalidad').value,
         num_cuotas: document.getElementById('etCuotas').value,
@@ -2304,4 +2314,5 @@
     }
   });
 })();
+
 </script>

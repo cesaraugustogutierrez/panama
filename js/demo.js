@@ -4,14 +4,14 @@
  */
 (function () {
   const SAMPLE_PAIRS = [
-    ['1428', '6791'], ['0539', '8214'], ['2940', '7365'], ['4182', '9057'], ['3615', '8492'],
-    ['0874', '5231'], ['6193', '1748'], ['7520', '3906'], ['8341', '2689'], ['9104', '4572'],
-    ['1267', '6830'], ['2495', '7153'], ['3801', '8624'], ['4952', '9318'], ['5076', '0429'],
-    ['6318', '1945'], ['7482', '2817'], ['8609', '3594'], ['9723', '4160'], ['0185', '5742'],
-    ['1590', '6283'], ['2734', '7901'], ['3146', '8537'], ['4629', '9804'], ['5812', '0365'],
-    ['6947', '1208'], ['7053', '2479'], ['8196', '3612'], ['9248', '4753'], ['0671', '5986'],
-    ['1835', '6419'], ['2064', '7582'], ['3498', '8120'], ['4710', '9643'], ['5326', '0891'],
-    ['6581', '1374'], ['7904', '2658'], ['8427', '3915'], ['9560', '4287'], ['0943', '5176']
+    ['1428', '6791', '3804'], ['0539', '8214', '4917'], ['2940', '7365', '5028'], ['4182', '9057', '6139'], ['3615', '8492', '7240'],
+    ['0874', '5231', '8351'], ['6193', '1748', '9462'], ['7520', '3906', '0573'], ['8341', '2689', '1684'], ['9104', '4572', '2795'],
+    ['1267', '6830', '3806'], ['2495', '7153', '4918'], ['3801', '8624', '5029'], ['4952', '9318', '6140'], ['5076', '0429', '7251'],
+    ['6318', '1945', '8362'], ['7482', '2817', '9473'], ['8609', '3594', '0584'], ['9723', '4160', '1695'], ['0185', '5742', '2706'],
+    ['1590', '6283', '3817'], ['2734', '7901', '4928'], ['3146', '8537', '5039'], ['4629', '9804', '6150'], ['5812', '0365', '7261'],
+    ['6947', '1208', '8372'], ['7053', '2479', '9483'], ['8196', '3612', '0594'], ['9248', '4753', '1605'], ['0671', '5986', '2716'],
+    ['1835', '6419', '3827'], ['2064', '7582', '4938'], ['3498', '8120', '5049'], ['4710', '9643', '6160'], ['5326', '0891', '7271'],
+    ['6581', '1374', '8382'], ['7904', '2658', '9493'], ['8427', '3915', '0504'], ['9560', '4287', '1615'], ['0943', '5176', '2726']
   ];
 
   const demoPlans = [
@@ -65,9 +65,9 @@
     {
       id: 'GAN-DEMO-1',
       nombre: 'Laura Martínez (Ejemplo Demo)',
-      boleta: '1428 / 6791',
-      premio: 'Premio Mayor · Demostración',
-      fecha_sorteo: '2027-05-15',
+      boleta: '1428 / 6791 / 3804',
+      premio: 'Gran Rifa: Tiquetes a San Andrés · Demo',
+      fecha_sorteo: '2027-03-16',
       resena: 'Ejemplo de publicación transparente: el ganador recibe su premio con verificación de boleta pagada al 100% y evidencia fotográfica.',
       fotos: [demoCouplePhoto]
     }
@@ -79,6 +79,7 @@
         return {
           numero: pair[0],
           numero2: pair[1],
+          numero3: pair[2] || '',
           estado: 'vendida',
           nombre_mask: 'Co*********',
           celular_mask: '********' + String(10 + idx)
@@ -88,6 +89,7 @@
         return {
           numero: pair[0],
           numero2: pair[1],
+          numero3: pair[2] || '',
           estado: 'reservada',
           nombre_mask: 'Re*********',
           celular_mask: '********' + String(40 + idx)
@@ -96,6 +98,7 @@
       return {
         numero: pair[0],
         numero2: pair[1],
+        numero3: pair[2] || '',
         estado: 'disponible',
         nombre_mask: '',
         celular_mask: ''
@@ -168,7 +171,7 @@
     const q = state.search.trim().toLowerCase();
     const filtered = state.tickets.filter((t) => {
       if (state.filter !== 'all' && t.estado !== state.filter) return false;
-      if (q && (t.numero + ' ' + t.numero2).toLowerCase().indexOf(q) === -1) return false;
+      if (q && (t.numero + ' ' + t.numero2 + ' ' + (t.numero3 || '')).toLowerCase().indexOf(q) === -1) return false;
       return true;
     });
 
@@ -180,8 +183,8 @@
     empty.style.display = 'none';
     const labels = { disponible: 'Disponible', reservada: 'Reservada', vendida: 'Vendida' };
     grid.innerHTML = filtered.map((t) =>
-      '<button class="ticket-btn ' + t.estado + '" data-num="' + escapeHtml(t.numero) + '" data-num2="' + escapeHtml(t.numero2) + '" data-estado="' + escapeHtml(t.estado) + '">' +
-        '<span class="ticket-nums"><span>' + escapeHtml(t.numero) + '</span><span class="ticket-num-divider"></span><span>' + escapeHtml(t.numero2) + '</span></span>' +
+      '<button class="ticket-btn ' + t.estado + '" data-num="' + escapeHtml(t.numero) + '" data-num2="' + escapeHtml(t.numero2) + '" data-num3="' + escapeHtml(t.numero3 || '') + '" data-estado="' + escapeHtml(t.estado) + '">' +
+        '<span class="ticket-nums"><span>' + escapeHtml(t.numero) + '</span><span class="ticket-num-divider"></span><span>' + escapeHtml(t.numero2) + '</span>' + (t.numero3 ? '<span class="ticket-num-divider"></span><span>' + escapeHtml(t.numero3) + '</span>' : '') + '</span>' +
         '<span class="ticket-sub">' + (labels[t.estado] || t.estado) + '</span>' +
       '</button>'
     ).join('');
@@ -291,8 +294,9 @@
       if (!btn) return;
       const num = btn.dataset.num;
       const num2 = btn.dataset.num2;
+      const num3 = btn.dataset.num3;
       const est = btn.dataset.estado;
-      const labelPair = num + ' / ' + num2;
+      const labelPair = [num, num2, num3].filter(Boolean).join(' / ');
 
       if (est === 'disponible') {
         document.getElementById('modalTicketNum').textContent = labelPair;
@@ -323,7 +327,7 @@
         target.nombre_mask = maskName(nombre);
         target.celular_mask = maskPhone(celular);
       }
-      document.getElementById('successTicketNum').textContent = target ? (target.numero + ' / ' + target.numero2) : num;
+      document.getElementById('successTicketNum').textContent = target ? [target.numero, target.numero2, target.numero3].filter(Boolean).join(' / ') : num;
       document.getElementById('reserveFormView').style.display = 'none';
       document.getElementById('reserveSuccessView').style.display = 'block';
       renderStats();

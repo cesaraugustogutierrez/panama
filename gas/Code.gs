@@ -113,7 +113,9 @@ const BOLETAS_HEADERS = [
   'notas',
   'updated_at',
   'numero2',          // 2da oportunidad (4 cifras)
-  'user_id'           // Propietario de la boleta (ej. cesar, juanperez)
+  'user_id',          // Propietario de la boleta (ej. cesar, juanperez)
+  'numero3',          // 3ra oportunidad (4 cifras)
+  'direccion'         // Dirección del comprador (control interno del talonario)
 ];
 
 const APORTES_HEADERS = [
@@ -168,7 +170,7 @@ const DEFAULT_CONFIG = {
   admin_pin: 'panama2027',
   tipo_campana: 'universidad',
   cantidad_boletas: '40',
-  precio_boleta: '50000',
+  precio_boleta: '40000',
   meta_dinero: '5000000',
   nequi_numero: OFFICIAL_NEQUI_NUMBER,
   breb_llave: OFFICIAL_BREB_KEY,
@@ -191,7 +193,7 @@ const DEFAULT_CONFIG = {
   carrera_pareja: 'Estudiantes de 10mo semestre — Facultad de Ingenierías, UNIAJC',
   historia_pareja: 'Somos una pareja apasionada por la ingeniería, el aprendizaje continuo y los sueños en equipo. Esta movilidad académica a Ciudad de Panamá representa el cierre con broche de oro de nuestra formación profesional en la Institución Universitaria Antonio José Camacho.',
   significado_viaje: 'Participar en la Misión Académica y Empresarial Internacional nos permitirá conocer de cerca el ecosistema logístico, tecnológico y empresarial del Canal de Panamá, fortalecer nuestra visión global y traer nuevos conocimientos para aplicar en nuestra región.',
-  info_sorteo: 'Cada boleta incluye 2 oportunidades de números de 4 cifras + acceso al grupo exclusivo del día a día en Panamá.',
+  info_sorteo: 'Gran Rifa: Tiquetes a San Andrés (temporada baja) · 3 oportunidades de ganar · Martes 16 de marzo de 2027 (Premio Mayor Lotería de Cruz Roja).',
   colombia_imagen_url: '',
   avion_imagen_url: '',
   panama_imagen_url: '',
@@ -228,23 +230,23 @@ const DEFAULT_CONFIG = {
   mision_dirigido: 'Estudiantes de 10mo semestre de la Facultad de Ingenierías y Egresados de la UNIAJC',
   mision_duracion: '6 días — 5 noches en Ciudad de Panamá',
   mision_enfoque: 'Innovación global, logística internacional, Canal de Panamá y visitas empresariales',
-  terminos_titulo: 'Términos y Condiciones',
-  terminos_subtitulo: 'Conoce los premios que puedes ganar, los días de sorteo y cómo reclamar tu premio con total transparencia.',
-  terminos_premios: 'Premio mayor y premios secos por confirmar según el plan oficial de premios de la rifa de movilidad académica (se actualizarán los montos y detalles exactos al recibir la boletería oficial).',
-  terminos_sorteos: 'Cada boleta participa con dos (2) oportunidades de números de 4 cifras. Las fechas exactas, lotería de referencia y horarios de los sorteos se publicarán aquí mismo apenas se confirme la programación oficial.',
-  terminos_reclamo: 'Para reclamar cualquier premio, la boleta debe estar pagada al 100% antes del sorteo. El ganador se contactará al celular registrado y deberá presentar su documento de identidad y comprobante de pago.',
-  terminos_generales: 'Al reservar una boleta en la página, esta queda apartada en estado Amarillo (Reservada). Una vez confirmado el pago total (efectivo, transferencia o Nequi), pasa a estado Verde (Vendida) y queda habilitada para participar en los sorteos.'
+  terminos_titulo: 'Términos y Condiciones — Gran Rifa: Tiquetes a San Andrés',
+  terminos_subtitulo: 'Tiquetes a San Andrés (Para escoger en temporada baja) · Valor del bono: $40.000 COP · 3 oportunidades de ganar.',
+  terminos_premios: 'Gran Rifa: Tiquetes a San Andrés (Para escoger en temporada baja).\n\n¿Qué incluye el premio?\n• Dos tiquetes aéreos Cali–San Andrés–Cali (ida y regreso para dos personas).\n• Traslados Hotel–Aeropuerto–Hotel en San Andrés.\n• 4 días y 3 noches de alojamiento.\n• Desayuno y cena diaria.\n• Recorrido a la isla y vuelta en pontón.\n\nNo incluye: Costo de impuesto de ingreso a la isla ni el costo en el muelle.',
+  terminos_sorteos: 'Valor del bono: $40.000 COP.\nNúmeros de esta boleta: 3 oportunidades de ganar.\nFecha y modalidad del sorteo: Martes 16 de marzo de 2027, con el Premio Mayor de la Lotería de Cruz Roja.',
+  terminos_reclamo: 'Condición: Boleta sin cancelar no participa en el sorteo. Para reclamar el premio, la boleta debe estar pagada al 100% antes del sorteo y presentar documento de identidad y comprobante.\n\nResponsables: Estudiantes que viajan a la Visita Técnica Académica y Carlos Patricio Quiñones (Cel.: 315 447 9776).',
+  terminos_generales: 'Al reservar una boleta queda apartada en estado Amarillo (Reservada / Debe). Una vez confirmado el pago total ($40.000 COP), pasa a estado Verde (Vendida / Pagó) y queda habilitada para participar en el sorteo. Campos internos del talonario: Nombre, Dirección y estado Debe / Pagó.'
 };
 
 const SAMPLE_40_PAIRS = [
-  ['1428', '6791'], ['0539', '8214'], ['2940', '7365'], ['4182', '9057'], ['3615', '8492'],
-  ['0874', '5231'], ['6193', '1748'], ['7520', '3906'], ['8341', '2689'], ['9104', '4572'],
-  ['1267', '6830'], ['2495', '7153'], ['3801', '8624'], ['4952', '9318'], ['5076', '0429'],
-  ['6318', '1945'], ['7482', '2817'], ['8609', '3594'], ['9723', '4160'], ['0185', '5742'],
-  ['1590', '6283'], ['2734', '7901'], ['3146', '8537'], ['4629', '9804'], ['5812', '0365'],
-  ['6947', '1208'], ['7053', '2479'], ['8196', '3612'], ['9248', '4753'], ['0671', '5986'],
-  ['1835', '6419'], ['2064', '7582'], ['3498', '8120'], ['4710', '9643'], ['5326', '0891'],
-  ['6581', '1374'], ['7904', '2658'], ['8427', '3915'], ['9560', '4287'], ['0943', '5176']
+  ['1428', '6791', '3804'], ['0539', '8214', '4917'], ['2940', '7365', '5028'], ['4182', '9057', '6139'], ['3615', '8492', '7240'],
+  ['0874', '5231', '1359'], ['6193', '1748', '8460'], ['7520', '3906', '2571'], ['8341', '2689', '9682'], ['9104', '4572', '3793'],
+  ['1267', '6830', '4805'], ['2495', '7153', '5916'], ['3801', '8624', '6027'], ['4952', '9318', '7138'], ['5076', '0429', '8249'],
+  ['6318', '1945', '9350'], ['7482', '2817', '0461'], ['8609', '3594', '1572'], ['9723', '4160', '2683'], ['0185', '5742', '3794'],
+  ['1590', '6283', '4806'], ['2734', '7901', '5917'], ['3146', '8537', '6028'], ['4629', '9804', '7139'], ['5812', '0365', '8240'],
+  ['6947', '1208', '9351'], ['7053', '2479', '0462'], ['8196', '3612', '1573'], ['9248', '4753', '2684'], ['0671', '5986', '3795'],
+  ['1835', '6419', '4807'], ['2064', '7582', '5918'], ['3498', '8120', '6029'], ['4710', '9643', '7130'], ['5326', '0891', '8241'],
+  ['6581', '1374', '9352'], ['7904', '2658', '0463'], ['8427', '3915', '1574'], ['9560', '4287', '2685'], ['0943', '5176', '3796']
 ];
 
 /**
@@ -265,6 +267,7 @@ function inicializarHojas() {
       .setFontColor('#FFFFFF');
     shBoletas.getRange('A:A').setNumberFormat('@');
     shBoletas.getRange('O:O').setNumberFormat('@');
+    shBoletas.getRange('Q:Q').setNumberFormat('@');
   } else {
     if (shBoletas.getLastColumn() < 15) {
       shBoletas.getRange(1, 15).setValue('numero2')
@@ -273,8 +276,21 @@ function inicializarHojas() {
         .setFontColor('#FFFFFF');
       shBoletas.getRange('O:O').setNumberFormat('@');
     }
-    if (shBoletas.getLastColumn() < BOLETAS_HEADERS.length) {
+    if (shBoletas.getLastColumn() < 16) {
       shBoletas.getRange(1, 16).setValue('user_id')
+        .setFontWeight('bold')
+        .setBackground('#0A2E7A')
+        .setFontColor('#FFFFFF');
+    }
+    if (shBoletas.getLastColumn() < 17) {
+      shBoletas.getRange(1, 17).setValue('numero3')
+        .setFontWeight('bold')
+        .setBackground('#0A2E7A')
+        .setFontColor('#FFFFFF');
+      shBoletas.getRange('Q:Q').setNumberFormat('@');
+    }
+    if (shBoletas.getLastColumn() < BOLETAS_HEADERS.length) {
+      shBoletas.getRange(1, 18).setValue('direccion')
         .setFontWeight('bold')
         .setBackground('#0A2E7A')
         .setFontColor('#FFFFFF');
@@ -510,6 +526,52 @@ function inicializarHojas() {
     shUsuarios.getRange(legacyCesar.rowIndex, 3).setValue('estudiante');
     shUsuarios.getRange(legacyCesar.rowIndex, 7).setValue('Vendedor Panamá 2027');
     shUsuarios.getRange(legacyCesar.rowIndex, 9).setValue(DEFAULT_CAMPAIGN_ID);
+  }
+
+  // Seed idempotente: cargar términos oficiales Gran Rifa San Andrés ($40.000, 3 oportunidades)
+  // en la campaña Panamá 2027 y asegurar cuenta de Profesor para Marco Sinisterra si no existe
+  if (masterCfgNow.seed_panama_sanandres_v1 !== 'true') {
+    const campsNow = getAllCampaigns(shCampanas);
+    const panCamp = findCampaign(campsNow, DEFAULT_CAMPAIGN_ID);
+    if (panCamp) {
+      const sanAndresPatch = {
+        precio_boleta: DEFAULT_CONFIG.precio_boleta,
+        info_sorteo: DEFAULT_CONFIG.info_sorteo,
+        terminos_titulo: DEFAULT_CONFIG.terminos_titulo,
+        terminos_subtitulo: DEFAULT_CONFIG.terminos_subtitulo,
+        terminos_premios: DEFAULT_CONFIG.terminos_premios,
+        terminos_sorteos: DEFAULT_CONFIG.terminos_sorteos,
+        terminos_reclamo: DEFAULT_CONFIG.terminos_reclamo,
+        terminos_generales: DEFAULT_CONFIG.terminos_generales
+      };
+      const mergedPanCfg = Object.assign({}, panCamp.config || {}, sanAndresPatch);
+      shCampanas.getRange(panCamp.rowIndex, 12).setValue(JSON.stringify(mergedPanCfg));
+    }
+
+    const usersAfter = getAllUsers(shUsuarios);
+    var hasPanamaProf = false;
+    for (var pu = 0; pu < usersAfter.length; pu++) {
+      var usrCheck = usersAfter[pu];
+      if ((usrCheck.rol === 'profesor' && usrCheck.campaign_id === DEFAULT_CAMPAIGN_ID) ||
+          usrCheck.nombre.toLowerCase().indexOf('marco') !== -1) {
+        hasPanamaProf = true;
+        break;
+      }
+    }
+    if (!hasPanamaProf) {
+      shUsuarios.appendRow([
+        'marcosinisterra',
+        'Marco Sinisterra',
+        'profesor',
+        'MARCO-2027',
+        'true',
+        '',
+        'Profesor y líder campaña Panamá',
+        nowU,
+        DEFAULT_CAMPAIGN_ID
+      ]);
+    }
+    saveConfigMap(shConfig, { seed_panama_sanandres_v1: 'true' });
   }
 
   return {
@@ -920,7 +982,7 @@ function getAllGallery(shGaleria) {
 }
 
 function seedSample40Tickets(shBoletas, cfg) {
-  const precio = Number(cfg.precio_boleta || 50000);
+  const precio = Number(cfg.precio_boleta || 40000);
   const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
   const today = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd');
   const rows = SAMPLE_40_PAIRS.map(function (pair, idx) {
@@ -953,12 +1015,14 @@ function seedSample40Tickets(shBoletas, cfg) {
 
     return [
       pair[0], estado, nombre, celular, precio, metodo, modalidad, cuotas,
-      pagado, '', estado !== 'disponible' ? now : '', fechaPago, notas, now, pair[1], LEGACY_MASTER_ID
+      pagado, '', estado !== 'disponible' ? now : '', fechaPago, notas, now,
+      pair[1] || '', LEGACY_MASTER_ID, pair[2] || '', ''
     ];
   });
 
   shBoletas.getRange(2, 1, rows.length, 1).setNumberFormat('@');
   shBoletas.getRange(2, 15, rows.length, 1).setNumberFormat('@');
+  shBoletas.getRange(2, 17, rows.length, 1).setNumberFormat('@');
   shBoletas.getRange(2, 1, rows.length, BOLETAS_HEADERS.length).setValues(rows);
 }
 
@@ -1020,10 +1084,12 @@ function getAllTickets(shBoletas, filterUserId) {
       rowIndex: i + 2,
       numero: numero,
       numero2: String(row[14] !== undefined && row[14] !== null ? row[14] : '').trim(),
+      numero3: colCount >= 17 ? String(row[16] !== undefined && row[16] !== null ? row[16] : '').trim() : '',
       user_id: rowUid,
       estado: String(row[1] || 'disponible').toLowerCase(),
       nombre: String(row[2] || ''),
       celular: String(row[3] || ''),
+      direccion: colCount >= 18 ? String(row[17] || '') : '',
       precio: Number(row[4] || 0),
       metodo_pago: String(row[5] || ''),
       modalidad_pago: String(row[6] || ''),
@@ -1570,6 +1636,7 @@ function apiGetPublicData(uParam, cParam) {
       return {
         numero: t.numero,
         numero2: t.numero2,
+        numero3: t.numero3 || '',
         estado: t.estado,
         nombre_mask: occupied ? maskName(t.nombre) : '',
         celular_mask: occupied ? maskPhone(t.celular) : ''
@@ -1849,6 +1916,7 @@ function handleReserveTicket(sheets, cfg, body) {
   const numero = String(body.numero || '').trim();
   const nombre = String(body.nombre || '').trim();
   const celular = String(body.celular || '').trim();
+  const direccion = String(body.direccion || '').trim();
   const uid = normalizeUserId(body.u) || LEGACY_MASTER_ID;
 
   if (!numero || !nombre || !celular) {
@@ -1886,7 +1954,7 @@ function handleReserveTicket(sheets, cfg, body) {
     }
 
     const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
-    const precio = target.precio > 0 ? target.precio : Number(ownerCfg.precio_boleta || 50000);
+    const precio = target.precio > 0 ? target.precio : Number(ownerCfg.precio_boleta || 40000);
     const rowValues = [
       target.numero,
       'reservada',
@@ -1903,14 +1971,17 @@ function handleReserveTicket(sheets, cfg, body) {
       target.notas || 'Reservada desde la web',
       now,
       target.numero2 || '',
-      uid
+      uid,
+      target.numero3 || '',
+      direccion || target.direccion || ''
     ];
     sheets.shBoletas.getRange(target.rowIndex, 1, 1, BOLETAS_HEADERS.length).setValues([rowValues]);
 
+    const labelParts = [numero, target.numero2, target.numero3].filter(Boolean).join(' / ');
     return jsonResponse({
       ok: true,
-      message: '¡Boleta ' + numero + (target.numero2 ? ' / ' + target.numero2 : '') + ' reservada con éxito!',
-      ticket: { numero: numero, numero2: target.numero2 || '', estado: 'reservada' }
+      message: '¡Boleta ' + labelParts + ' reservada con éxito!',
+      ticket: { numero: numero, numero2: target.numero2 || '', numero3: target.numero3 || '', estado: 'reservada' }
     });
   } finally {
     lock.releaseLock();
@@ -1983,13 +2054,16 @@ function handleAddTickets(sheets, cfg, body, activeUser) {
   rawList.forEach(function (item) {
     var num1 = '';
     var num2 = '';
+    var num3 = '';
     if (typeof item === 'object' && item !== null) {
       num1 = String(item.numero || '').trim();
       num2 = String(item.numero2 || '').trim();
+      num3 = String(item.numero3 || '').trim();
     } else {
       var parts = String(item || '').trim().split(/[\/\-|]+/).map(function (s) { return s.trim(); }).filter(Boolean);
       num1 = parts[0] || '';
       num2 = parts[1] || '';
+      num3 = parts[2] || '';
     }
     if (!num1) return;
     if (existingSet[num1]) {
@@ -2013,7 +2087,9 @@ function handleAddTickets(sheets, cfg, body, activeUser) {
       '',
       now,
       num2,
-      uid
+      uid,
+      num3,
+      ''
     ]);
   });
 
@@ -2022,6 +2098,7 @@ function handleAddTickets(sheets, cfg, body, activeUser) {
     const range = sheets.shBoletas.getRange(startRow, 1, toInsert.length, BOLETAS_HEADERS.length);
     sheets.shBoletas.getRange(startRow, 1, toInsert.length, 1).setNumberFormat('@');
     sheets.shBoletas.getRange(startRow, 15, toInsert.length, 1).setNumberFormat('@');
+    sheets.shBoletas.getRange(startRow, 17, toInsert.length, 1).setNumberFormat('@');
     range.setValues(toInsert);
   }
 
@@ -2058,6 +2135,7 @@ function handleUpdateTicket(sheets, cfg, body, activeUser) {
 
   var nombre = body.nombre !== undefined ? String(body.nombre) : target.nombre;
   var celular = body.celular !== undefined ? String(body.celular) : target.celular;
+  var direccion = body.direccion !== undefined ? String(body.direccion) : (target.direccion || '');
   var metodo = body.metodo_pago !== undefined ? String(body.metodo_pago) : target.metodo_pago;
   var modalidad = body.modalidad_pago !== undefined ? String(body.modalidad_pago) : target.modalidad_pago;
   var numCuotas = body.num_cuotas !== undefined ? String(body.num_cuotas) : target.num_cuotas;
@@ -2067,10 +2145,12 @@ function handleUpdateTicket(sheets, cfg, body, activeUser) {
   var fechaPago = body.fecha_pago !== undefined ? String(body.fecha_pago) : target.fecha_pago;
   var notas = body.notas !== undefined ? String(body.notas) : target.notas;
   var numero2 = body.numero2 !== undefined ? String(body.numero2).trim() : (target.numero2 || '');
+  var numero3 = body.numero3 !== undefined ? String(body.numero3).trim() : (target.numero3 || '');
 
   if (estado === 'disponible' && body.clearBuyer) {
     nombre = '';
     celular = '';
+    direccion = '';
     metodo = '';
     modalidad = '';
     numCuotas = '';
@@ -2099,7 +2179,9 @@ function handleUpdateTicket(sheets, cfg, body, activeUser) {
     notas,
     now,
     numero2,
-    uid
+    uid,
+    numero3,
+    direccion
   ];
 
   sheets.shBoletas.getRange(target.rowIndex, 1, 1, BOLETAS_HEADERS.length).setValues([rowValues]);

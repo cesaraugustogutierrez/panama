@@ -218,7 +218,7 @@ window.PanamaAPI = (function () {
       campaign: camp,
       config: cfg,
       winners: store.winners.filter((w) => (w.campaign_id || 'panama-uniajc-2027') === cfg.campaign_id),
-      tickets: tickets.map((t) => ({ numero: t.numero, numero2: t.numero2 || '', estado: t.estado })),
+      tickets: tickets.map((t) => ({ numero: t.numero, numero2: t.numero2 || '', numero3: t.numero3 || '', estado: t.estado })),
       stats
     });
   }
@@ -240,6 +240,7 @@ window.PanamaAPI = (function () {
       t.estado = 'reservada';
       t.nombre = body.nombre;
       t.celular = body.celular;
+      t.direccion = body.direccion || t.direccion || '';
       t.fecha_reserva = now;
       t.updated_at = now;
       saveDemoStore(store);
@@ -444,14 +445,17 @@ window.PanamaAPI = (function () {
     }
 
     if (action === 'addTickets') {
-      const precio = Number(body.precio || store.config.precio_boleta || 50000);
+      const precio = Number(body.precio || store.config.precio_boleta || 40000);
       let added = 0, skipped = 0;
       (body.numeros || []).forEach((n) => {
-        const num = String(n).trim();
+        const parts = String(n).trim().split(/[\/\-|]+/).map((s) => s.trim()).filter(Boolean);
+        const num = parts[0] || '';
+        const num2 = parts[1] || '';
+        const num3 = parts[2] || '';
         if (!num) return;
         if (store.tickets.some((x) => x.numero === num)) { skipped++; return; }
         store.tickets.push({
-          numero: num, estado: 'disponible', nombre: '', celular: '', precio,
+          numero: num, numero2: num2, numero3: num3, user_id: reqUser, estado: 'disponible', nombre: '', celular: '', direccion: '', precio,
           metodo_pago: '', modalidad_pago: '', num_cuotas: '', monto_pagado: 0,
           fecha_compromiso: '', fecha_reserva: '', fecha_pago: '', notas: '', updated_at: now
         });
@@ -466,14 +470,17 @@ window.PanamaAPI = (function () {
       if (!t) return Promise.resolve({ ok: false, error: 'Boleta no encontrada' });
       if (body.estado === 'disponible' && body.clearBuyer) {
         Object.assign(t, {
-          estado: 'disponible', nombre: '', celular: '', metodo_pago: '', modalidad_pago: '',
+          estado: 'disponible', nombre: '', celular: '', direccion: '', metodo_pago: '', modalidad_pago: '',
           num_cuotas: '', monto_pagado: 0, fecha_compromiso: '', fecha_reserva: '', fecha_pago: '', notas: '', updated_at: now
         });
       } else {
         Object.assign(t, {
+          numero2: body.numero2 !== undefined ? body.numero2 : (t.numero2 || ''),
+          numero3: body.numero3 !== undefined ? body.numero3 : (t.numero3 || ''),
           estado: body.estado ?? t.estado,
           nombre: body.nombre ?? t.nombre,
           celular: body.celular ?? t.celular,
+          direccion: body.direccion !== undefined ? body.direccion : (t.direccion || ''),
           precio: body.precio !== undefined ? Number(body.precio) : t.precio,
           metodo_pago: body.metodo_pago ?? t.metodo_pago,
           modalidad_pago: body.modalidad_pago ?? t.modalidad_pago,

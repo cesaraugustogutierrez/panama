@@ -22,7 +22,7 @@ window.PANAMA_CONFIG = {
   DEFAULTS: {
     tipo_campana: 'universidad',
     cantidad_boletas: '40',
-    precio_boleta: '50000',
+    precio_boleta: '40000',
     meta_dinero: '5000000',
     nequi_numero: '3188741217',
     breb_llave: '1116243119',
@@ -46,7 +46,7 @@ window.PANAMA_CONFIG = {
     carrera_pareja: 'Estudiantes de 10mo semestre — Facultad de Ingenierías, UNIAJC',
     historia_pareja: 'Somos una pareja apasionada por la ingeniería, el aprendizaje continuo y los sueños en equipo. Esta movilidad académica a Ciudad de Panamá representa el cierre con broche de oro de nuestra formación profesional en la Institución Universitaria Antonio José Camacho.',
     significado_viaje: 'Participar en la Misión Académica y Empresarial Internacional nos permitirá conocer de cerca el ecosistema logístico, tecnológico y empresarial del Canal de Panamá, fortalecer nuestra visión global y traer nuevos conocimientos para aplicar en nuestra región.',
-    info_sorteo: 'Cada boleta incluye 2 oportunidades de números de 4 cifras + acceso al grupo exclusivo del día a día en Panamá.',
+    info_sorteo: 'Gran Rifa: Tiquetes a San Andrés (temporada baja) · 3 oportunidades de ganar · Martes 16 de marzo de 2027 (Premio Mayor Lotería de Cruz Roja).',
     colombia_imagen_url: '',
     avion_imagen_url: '',
     panama_imagen_url: '',
@@ -111,11 +111,11 @@ window.PANAMA_CONFIG = {
     mision_dirigido: 'Estudiantes de 10mo semestre de la Facultad de Ingenierías y Egresados de la UNIAJC',
     mision_duracion: '6 días — 5 noches en Ciudad de Panamá',
     mision_enfoque: 'Innovación global, logística internacional, Canal de Panamá y visitas empresariales',
-    terminos_titulo: 'Términos y Condiciones',
-    terminos_subtitulo: 'Conoce los premios que puedes ganar, los días de sorteo y cómo reclamar tu premio con total transparencia.',
-    terminos_premios: 'Premio mayor y premios secos por confirmar según el plan oficial de premios de la rifa de movilidad académica (se actualizarán los montos y detalles exactos al recibir la boletería oficial).',
-    terminos_sorteos: 'Cada boleta participa con dos (2) oportunidades de números de 4 cifras. Las fechas exactas, lotería de referencia y horarios de los sorteos se publicarán aquí mismo apenas se confirme la programación oficial.',
-    terminos_reclamo: 'Para reclamar cualquier premio, la boleta debe estar pagada al 100% antes del sorteo. El ganador se contactará al celular registrado y deberá presentar su documento de identidad y comprobante de pago.',
-    terminos_generales: 'Al reservar una boleta en la página, esta queda apartada en estado Amarillo (Reservada). Una vez confirmado el pago total (efectivo, transferencia o Nequi), pasa a estado Verde (Vendida) y queda habilitada para participar en los sorteos.'
+    terminos_titulo: 'Términos y Condiciones — Gran Rifa: Tiquetes a San Andrés',
+    terminos_subtitulo: 'Tiquetes a San Andrés (Para escoger en temporada baja) · Valor del bono: $40.000 COP · 3 oportunidades de ganar.',
+    terminos_premios: 'Gran Rifa: Tiquetes a San Andrés (Para escoger en temporada baja).\n\n¿Qué incluye el premio?\n• Dos tiquetes aéreos Cali–San Andrés–Cali (ida y regreso para dos personas).\n• Traslados Hotel–Aeropuerto–Hotel en San Andrés.\n• 4 días y 3 noches de alojamiento.\n• Desayuno y cena diaria.\n• Recorrido a la isla y vuelta en pontón.\n\nNo incluye: Costo de impuesto de ingreso a la isla ni el costo en el muelle.',
+    terminos_sorteos: 'Valor del bono: $40.000 COP.\nNúmeros de esta boleta: 3 oportunidades de ganar.\nFecha y modalidad del sorteo: Martes 16 de marzo de 2027, con el Premio Mayor de la Lotería de Cruz Roja.',
+    terminos_reclamo: 'Condición: Boleta sin cancelar no participa en el sorteo. Para reclamar el premio, la boleta debe estar pagada al 100% antes del sorteo y presentar documento de identidad y comprobante.\n\nResponsables: Estudiantes que viajan a la Visita Técnica Académica y Carlos Patricio Quiñones (Cel.: 315 447 9776).',
+    terminos_generales: 'Al reservar una boleta queda apartada en estado Amarillo (Reservada / Debe). Una vez confirmado el pago total ($40.000 COP), pasa a estado Verde (Vendida / Pagó) y queda habilitada para participar en el sorteo. Campos internos del talonario: Nombre, Dirección y estado Debe / Pagó.'
   }
 };

@@ -474,6 +474,10 @@
     }
   }
 
+  function formatTicketLabel(num1, num2, num3) {
+    return [num1, num2, num3].map((s) => String(s || '').trim()).filter(Boolean).join(' / ');
+  }
+
   function renderTickets() {
     const grid = document.getElementById('ticketGrid');
     const empty = document.getElementById('ticketEmpty');
@@ -482,7 +486,7 @@
     const filtered = state.tickets.filter((t) => {
       if (state.filter !== 'all' && t.estado !== state.filter) return false;
       if (q) {
-        const hay = `${t.numero} ${t.numero2 || ''}`.toLowerCase();
+        const hay = `${t.numero} ${t.numero2 || ''} ${t.numero3 || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -503,12 +507,13 @@
 
     grid.innerHTML = filtered.map((t) => {
       const est = t.estado || 'disponible';
-      const labelPair = t.numero2 ? `${t.numero} / ${t.numero2}` : t.numero;
+      const labelPair = formatTicketLabel(t.numero, t.numero2, t.numero3);
       return `
-        <button class="ticket-btn ${est}" data-num="${t.numero}" data-num2="${t.numero2 || ''}" data-estado="${est}" title="Boleta ${labelPair} - ${statusLabels[est] || est}">
+        <button class="ticket-btn ${est}" data-num="${t.numero}" data-num2="${t.numero2 || ''}" data-num3="${t.numero3 || ''}" data-estado="${est}" title="Boleta ${labelPair} - ${statusLabels[est] || est}">
           <span class="ticket-nums">
             <span>${t.numero}</span>
             ${t.numero2 ? `<span class="ticket-num-divider"></span><span>${t.numero2}</span>` : ''}
+            ${t.numero3 ? `<span class="ticket-num-divider"></span><span>${t.numero3}</span>` : ''}
           </span>
           <span class="ticket-sub">${statusLabels[est] || est}</span>
         </button>
@@ -757,8 +762,9 @@
       if (!btn) return;
       const num = btn.dataset.num;
       const num2 = btn.dataset.num2;
+      const num3 = btn.dataset.num3;
       const est = btn.dataset.estado || 'disponible';
-      const displayLabel = num2 ? `${num} / ${num2}` : num;
+      const displayLabel = formatTicketLabel(num, num2, num3);
 
       if (est === 'disponible') {
         if (isCampaignReadOnly()) {
@@ -768,6 +774,7 @@
         document.getElementById('modalTicketNum').textContent = displayLabel;
         document.getElementById('reserveTicketInput').value = num;
         document.getElementById('reserveTicketInput').dataset.num2 = num2 || '';
+        document.getElementById('reserveTicketInput').dataset.num3 = num3 || '';
         document.getElementById('reserveForm').reset();
         document.getElementById('reserveFormView').style.display = 'block';
         document.getElementById('reserveSuccessView').style.display = 'none';
@@ -790,16 +797,19 @@
       const inputEl = document.getElementById('reserveTicketInput');
       const numero = inputEl.value;
       const num2 = inputEl.dataset.num2 || '';
-      const displayLabel = num2 ? `${numero} / ${num2}` : numero;
+      const num3 = inputEl.dataset.num3 || '';
+      const displayLabel = formatTicketLabel(numero, num2, num3);
       const nombre = document.getElementById('reserveName').value.trim();
       const celular = document.getElementById('reservePhone').value.trim();
+      const addrEl = document.getElementById('reserveAddress');
+      const direccion = addrEl ? addrEl.value.trim() : '';
       const submitBtn = document.getElementById('btnSubmitReserve');
 
       submitBtn.disabled = true;
       submitBtn.textContent = 'Reservando...';
 
       try {
-        const res = await window.PanamaAPI.reserveTicket({ u: activeSellerUid(), numero, nombre, celular });
+        const res = await window.PanamaAPI.reserveTicket({ u: activeSellerUid(), numero, nombre, celular, direccion });
         if (!res.ok) throw new Error(res.error || 'No se pudo reservar');
 
         document.getElementById('successTicketNum').textContent = displayLabel;
