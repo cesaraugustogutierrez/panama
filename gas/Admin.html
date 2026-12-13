@@ -7,7 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <?!= include('Styles'); ?>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/admin.css" />
 </head>
 <body class="admin-body">
 
@@ -17,12 +18,12 @@
       <div style="font-size:2.4rem;">🔐</div>
       <h1>Rifity · Panel Admin</h1>
       <p style="color:var(--text-muted);font-size:0.9rem;margin:0 0 20px;">
-        Gestiona tus boletas, cobros, aportes y campaña en tiempo real.
+        Inicia sesión según tu rol: Super Admin, Profesor, Organizador o Estudiante.
       </p>
       <form id="loginForm">
         <div class="form-group" style="text-align:left;">
           <label for="userInput">Usuario</label>
-          <input id="userInput" class="form-control" type="text" required placeholder="Ej. cesar, docente, juan..." autocomplete="username" />
+          <input id="userInput" class="form-control" type="text" required placeholder="Ej. admin, profesor, cesar..." autocomplete="username" />
         </div>
         <div class="form-group" style="text-align:left;">
           <label for="pinInput">Contraseña / PIN</label>
@@ -47,7 +48,7 @@
       <div class="container navbar-inner">
         <div class="brand">
           <span>🎟️ Rifity · Admin</span>
-          <span id="adminUserBadge" class="brand-badge">UNIAJC</span>
+          <span id="adminUserBadge" class="brand-badge">Rifity</span>
         </div>
         <div class="nav-links" style="display:flex;">
           <a id="btnViewPublicPage" href="<?= appUrl ?>" target="_top" class="btn-nav-admin" style="display:inline-flex;">🌎 Ver mi página</a>
@@ -59,8 +60,8 @@
     </header>
 
     <main class="container admin-main">
-      <!-- Dashboard Financiero -->
-      <div id="financeGrid" class="finance-grid">
+      <!-- Dashboard Financiero (solo vendedores: estudiante / personal) -->
+      <div id="financeGrid" class="finance-grid" style="display:none;">
         <div class="fin-card fin-highlight">
           <div class="fin-label">Total Recaudado</div>
           <div id="finTotal" class="fin-value">$0</div>
@@ -88,25 +89,26 @@
         </div>
       </div>
 
-      <!-- Pestañas -->
+      <!-- Pestañas por Rol -->
       <div class="admin-tabs">
-        <button id="tabBtnMaestro" class="tab-btn" data-tab="tabMaestro" style="display:none;">👑 Tablero Maestro</button>
-        <button id="tabBtnBoletas" class="tab-btn active" data-tab="tabBoletas">🎟️ Boletas y Cobros</button>
-        <button id="tabBtnAportes" class="tab-btn" data-tab="tabAportes">💜 Aportes y Planes</button>
-        <button id="tabBtnGanadores" class="tab-btn" data-tab="tabGanadores">🏆 Ganadores</button>
-        <button id="tabBtnGaleria" class="tab-btn" data-tab="tabGaleria">📸 Carrusel Fotos/Videos</button>
-        <button id="tabBtnSecciones" class="tab-btn" data-tab="tabSecciones">👁️ Secciones y Mapa</button>
-        <button id="tabBtnConfig" class="tab-btn" data-tab="tabConfig">⚙️ Textos, Fotos y Ajustes</button>
+        <button id="tabBtnMaestro" class="tab-btn" data-tab="tabMaestro" style="display:none;">📊 Seguimiento</button>
+        <button id="tabBtnCampanas" class="tab-btn" data-tab="tabCampanas" style="display:none;">🚀 Campañas</button>
+        <button id="tabBtnUsuarios" class="tab-btn" data-tab="tabUsuarios" style="display:none;">👥 Usuarios</button>
+        <button id="tabBtnPlantilla" class="tab-btn" data-tab="tabPlantilla" style="display:none;">🎨 Plantilla Campaña</button>
+        <button id="tabBtnGanadores" class="tab-btn" data-tab="tabGanadores" style="display:none;">🏆 Ganadores</button>
+        <button id="tabBtnBoletas" class="tab-btn" data-tab="tabBoletas" style="display:none;">🎟️ Mis Boletas y Cobros</button>
+        <button id="tabBtnAportes" class="tab-btn" data-tab="tabAportes" style="display:none;">💜 Mis Aportes</button>
+        <button id="tabBtnConfig" class="tab-btn" data-tab="tabConfig" style="display:none;">⚙️ Mi Perfil y Pagos</button>
       </div>
 
-      <!-- TAB 0: MAESTRO / PROFESOR (SEGUIMIENTO GLOBAL + USUARIOS) -->
+      <!-- TAB: SEGUIMIENTO GLOBAL (MASTER + PROFESOR) -->
       <div id="tabMaestro" class="tab-panel">
         <div id="masterOverviewCard" class="card-panel">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
             <div>
-              <h3 style="margin:0;">📊 Seguimiento Global de Ventas — Rifity</h3>
+              <h3 style="margin:0;">📊 Seguimiento de Ventas — Rifity</h3>
               <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.88rem;">
-                Monitorea el porcentaje de avance y boletas vendidas por cada estudiante en tiempo real.
+                Monitorea en tiempo real el porcentaje de avance, boletas cargadas vs. meta y recaudo de cada vendedor.
               </p>
             </div>
           </div>
@@ -115,14 +117,14 @@
 
           <div class="finance-grid" style="margin-bottom:18px;">
             <div class="fin-card fin-highlight">
-              <div class="fin-label">Estudiantes Activos</div>
+              <div class="fin-label">Vendedores Activos</div>
               <div id="ovEstudiantes" class="fin-value">0</div>
               <div class="fin-sub">Cuentas vendiendo boletas</div>
             </div>
             <div class="fin-card">
-              <div class="fin-label">🎟️ Total Boletas Emitidas</div>
+              <div class="fin-label">🎟️ Boletas Cargadas</div>
               <div id="ovTotalBoletas" class="fin-value">0</div>
-              <div class="fin-sub">Suma de todos los estudiantes</div>
+              <div class="fin-sub">Suma de todos los vendedores</div>
             </div>
             <div class="fin-card">
               <div class="fin-label">🟢 Boletas Vendidas</div>
@@ -135,7 +137,7 @@
               <div class="fin-sub">Avance global de ventas</div>
             </div>
             <div class="fin-card">
-              <div class="fin-label">💰 Total Recaudado Grupo</div>
+              <div class="fin-label">💰 Total Recaudado</div>
               <div id="ovRecaudado" class="fin-value">$0</div>
               <div class="fin-sub">Boletas + aportes confirmados</div>
             </div>
@@ -146,7 +148,7 @@
               <option value="all">Todas las campañas</option>
             </select>
             <select id="ovFilter" class="form-control" style="max-width:210px;">
-              <option value="all">Todos los usuarios</option>
+              <option value="all">Todos los vendedores</option>
               <option value="con_ventas">Con ventas (&gt;0%)</option>
               <option value="sin_ventas">Sin ventas aún (0%)</option>
               <option value="inactivos">Cuentas desactivadas</option>
@@ -157,17 +159,17 @@
               <option value="recaudado_desc">Mayor recaudo COP</option>
               <option value="nombre_asc">Nombre (A-Z)</option>
             </select>
-            <input id="ovSearch" class="form-control" type="search" placeholder="Buscar estudiante o usuario..." style="max-width:260px;" />
+            <input id="ovSearch" class="form-control" type="search" placeholder="Buscar vendedor o usuario..." style="max-width:260px;" />
           </div>
 
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Estudiante / Rol</th>
+                  <th>Vendedor / Rol</th>
                   <th>Usuario</th>
                   <th>Campaña</th>
-                  <th>Boletas</th>
+                  <th>Boletas (Carg. / Meta)</th>
                   <th>Vend. / Res.</th>
                   <th style="min-width:150px;">Progreso %</th>
                   <th>Recaudado</th>
@@ -179,13 +181,16 @@
             </table>
           </div>
         </div>
+      </div>
 
-        <div id="masterCampaignsCard" class="card-panel" data-master-only="true">
+      <!-- TAB: CAMPAÑAS (SOLO SUPER ADMIN) -->
+      <div id="tabCampanas" class="tab-panel">
+        <div id="masterCampaignsCard" class="card-panel">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
             <div>
-              <h3 id="campaignFormTitle" style="margin:0;">🚀 Campañas y Vigencia (Multi-Universidad / Rifas)</h3>
+              <h3 id="campaignFormTitle" style="margin:0;">🚀 Crear y Administrar Campañas (Universidad / Rifa Personal)</h3>
               <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.88rem;">
-                Crea campañas independientes por salida académica o rifa. Al vencer la fecha de cierre queda 1 mes para consulta y luego se purgan <strong>solo los vendedores</strong>, conservando la campaña para reactivarla después.
+                Crea campañas por universidad (con Profesor y estudiantes) o rifas personales (1 solo organizador). Al vencer la fecha de cierre queda 1 mes para consulta y luego se purgan <strong>solo los estudiantes</strong>, conservando la campaña.
               </p>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -203,7 +208,7 @@
               </div>
               <div class="form-group">
                 <label for="campNombre">Nombre de la campaña</label>
-                <input id="campNombre" class="form-control" type="text" required placeholder="Ej. Rifa Pro-Grado ICESI" />
+                <input id="campNombre" class="form-control" type="text" required placeholder="Ej. Movilidad Internacional ICESI" />
               </div>
               <div class="form-group">
                 <label for="campInstitucion">Institución / Organización</label>
@@ -213,18 +218,18 @@
 
             <div class="form-grid-3">
               <div class="form-group">
+                <label for="campTipo">Tipo de campaña</label>
+                <select id="campTipo" class="form-control">
+                  <option value="universidad">🎓 Universidad / Grupo (con Profesor y Estudiantes)</option>
+                  <option value="personal">👤 Rifa Personal (1 vendedor con control total)</option>
+                </select>
+              </div>
+              <div class="form-group">
                 <label for="campEstado">Estado de la campaña</label>
                 <select id="campEstado" class="form-control">
                   <option value="activa">🟢 Activa (recibe ventas y aportes)</option>
                   <option value="finalizada">🏁 Finalizada (solo consulta / transparencia)</option>
                   <option value="archivada">📦 Archivada (oculta / lista para reactivar)</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="campVisualMode">Estilo visual de cabecera</label>
-                <select id="campVisualMode" class="form-control">
-                  <option value="mapa">✈️ Mapa de ruta / vuelo</option>
-                  <option value="rifa">🎟️ Rifa / Meta con banner</option>
                 </select>
               </div>
               <div class="form-group">
@@ -244,152 +249,6 @@
               </div>
             </div>
 
-            <div class="form-grid-3">
-              <div class="form-group">
-                <label for="campRutaTitulo">Título de barra (ruta o evento)</label>
-                <input id="campRutaTitulo" class="form-control" type="text" placeholder="Ej. 🎟️ Gran Sorteo ICESI 2027" />
-              </div>
-              <div class="form-group">
-                <label for="campHeroPill">Etiqueta superior (Hero)</label>
-                <input id="campHeroPill" class="form-control" type="text" placeholder="Ej. 🎓 Campaña Oficial · Mayo 2027" />
-              </div>
-              <div class="form-group">
-                <label for="campInfoSorteo">Nota de boleta (premio / 2da oportunidad)</label>
-                <input id="campInfoSorteo" class="form-control" type="text" placeholder="Ej. Juega 2 veces con Lotería del Valle" />
-              </div>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="campBannerUrl">Banner modo Rifa (URL o subir)</label>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-                  <input id="campBannerFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" style="flex:1;" />
-                  <button id="btnUploadCampBanner" type="button" class="btn btn-gold btn-sm">⬆️ Subir</button>
-                </div>
-                <input id="campBannerUrl" class="form-control" type="url" placeholder="https://..." />
-              </div>
-              <div class="form-group">
-                <label for="campMisionImgUrl">Imagen / Afiche institucional (URL o subir)</label>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-                  <input id="campMisionImgFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" style="flex:1;" />
-                  <button id="btnUploadCampMisionImg" type="button" class="btn btn-gold btn-sm">⬆️ Subir</button>
-                </div>
-                <input id="campMisionImgUrl" class="form-control" type="url" placeholder="https://..." />
-              </div>
-            </div>
-
-            <div class="form-grid-3">
-              <div class="form-group">
-                <label for="campPrecio">Precio boleta sugerido (COP)</label>
-                <input id="campPrecio" class="form-control" type="number" min="0" step="1000" placeholder="Ej. 50000" />
-              </div>
-              <div class="form-group">
-                <label for="campSponsorName">Patrocinador de esta campaña (opcional)</label>
-                <input id="campSponsorName" class="form-control" type="text" placeholder="Nombre del patrocinador" />
-              </div>
-              <div class="form-group">
-                <label for="campSponsorWeb">Web / Instagram patrocinador</label>
-                <input id="campSponsorWeb" class="form-control" type="url" placeholder="https://..." />
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="campSponsorLogoUrl">Logo del patrocinador de esta campaña (URL o subir)</label>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                <input id="campSponsorLogoFile" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="max-width:290px;" />
-                <button id="btnUploadCampSponsorLogo" type="button" class="btn btn-gold btn-sm">⬆️ Subir logo</button>
-                <input id="campSponsorLogoUrl" class="form-control" type="url" placeholder="https://..." style="flex:1;min-width:200px;" />
-              </div>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="campMisionTag">Institución / Etiqueta bloque oficial</label>
-                <input id="campMisionTag" class="form-control" type="text" placeholder="Ej. Universidad ICESI" />
-              </div>
-              <div class="form-group">
-                <label for="campMisionTitulo">Título del bloque institucional / causa</label>
-                <input id="campMisionTitulo" class="form-control" type="text" placeholder="Ej. Movilidad Internacional ICESI 2027" />
-              </div>
-            </div>
-            <div class="form-group">
-              <label for="campMisionDesc">Descripción de la causa / campaña</label>
-              <textarea id="campMisionDesc" class="form-control" rows="2" placeholder="Describe el propósito de esta campaña..."></textarea>
-            </div>
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="campMisionFecha">Fecha oficial del evento / viaje</label>
-                <input id="campMisionFecha" class="form-control" type="text" placeholder="Ej. Mayo 2027" />
-              </div>
-              <div class="form-group">
-                <label for="campMisionDirigido">Dirigido a</label>
-                <input id="campMisionDirigido" class="form-control" type="text" placeholder="Ej. Estudiantes y egresados" />
-              </div>
-              <div class="form-group">
-                <label for="campMisionDuracion">Duración / Lugar</label>
-                <input id="campMisionDuracion" class="form-control" type="text" placeholder="Ej. 5 días / Ciudad de Panamá" />
-              </div>
-              <div class="form-group">
-                <label for="campMisionEnfoque">Enfoque / Propósito</label>
-                <input id="campMisionEnfoque" class="form-control" type="text" placeholder="Ej. Visitas empresariales" />
-              </div>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="campTermsPremios">Premios del sorteo (Términos)</label>
-                <textarea id="campTermsPremios" class="form-control" rows="2" placeholder="Ej. Premio mayor $5.000.000..."></textarea>
-              </div>
-              <div class="form-group">
-                <label for="campTermsSorteos">Modalidad y fecha de sorteos (Términos)</label>
-                <textarea id="campTermsSorteos" class="form-control" rows="2" placeholder="Ej. Juega con la Lotería del Valle el..."></textarea>
-              </div>
-              <div class="form-group">
-                <label for="campTermsReclamo">Cómo se reclaman los premios</label>
-                <textarea id="campTermsReclamo" class="form-control" rows="2" placeholder="Condiciones para reclamar premios..."></textarea>
-              </div>
-              <div class="form-group">
-                <label for="campTermsGenerales">Condiciones de reserva y pago</label>
-                <textarea id="campTermsGenerales" class="form-control" rows="2" placeholder="Reglas de reserva amarilla y boleta paga verde..."></textarea>
-              </div>
-            </div>
-
-            <details style="margin:6px 0 14px;background:#F8FAFC;border:1px solid var(--border);border-radius:12px;padding:12px 14px;">
-              <summary style="cursor:pointer;font-weight:700;color:var(--uniajc-navy);">💜 Plantilla de 3 Planes Oficiales de Aportes de esta Campaña (opcional — heredable)</summary>
-              <p style="color:var(--text-muted);font-size:0.82rem;margin:8px 0 12px;">
-                Si los defines aquí, los vendedores de esta campaña que activen la sincronización recibirán automáticamente estos 3 planes.
-              </p>
-              <div class="form-grid-3">
-                <div class="form-group">
-                  <label for="campPlan1Icon">Plan 1 Ícono &amp; Título</label>
-                  <div style="display:flex;gap:6px;">
-                    <input id="campPlan1Icon" class="form-control" type="text" placeholder="📲" style="max-width:64px;" />
-                    <input id="campPlan1Title" class="form-control" type="text" placeholder="Ej. Grupo VIP" />
-                  </div>
-                  <input id="campPlan1Amount" class="form-control" type="number" min="0" step="1000" placeholder="Monto COP" style="margin-top:6px;" />
-                  <textarea id="campPlan1Desc" class="form-control" rows="2" placeholder="Descripción plan 1..." style="margin-top:6px;"></textarea>
-                </div>
-                <div class="form-group">
-                  <label for="campPlan2Icon">Plan 2 Ícono &amp; Título</label>
-                  <div style="display:flex;gap:6px;">
-                    <input id="campPlan2Icon" class="form-control" type="text" placeholder="🎁" style="max-width:64px;" />
-                    <input id="campPlan2Title" class="form-control" type="text" placeholder="Ej. Recuerdo" />
-                  </div>
-                  <input id="campPlan2Amount" class="form-control" type="number" min="0" step="1000" placeholder="Monto COP" style="margin-top:6px;" />
-                  <textarea id="campPlan2Desc" class="form-control" rows="2" placeholder="Descripción plan 2..." style="margin-top:6px;"></textarea>
-                </div>
-                <div class="form-group">
-                  <label for="campPlan3Icon">Plan 3 Ícono &amp; Título</label>
-                  <div style="display:flex;gap:6px;">
-                    <input id="campPlan3Icon" class="form-control" type="text" placeholder="☕" style="max-width:64px;" />
-                    <input id="campPlan3Title" class="form-control" type="text" placeholder="Ej. Especial" />
-                  </div>
-                  <input id="campPlan3Amount" class="form-control" type="number" min="0" step="1000" placeholder="Monto COP" style="margin-top:6px;" />
-                  <textarea id="campPlan3Desc" class="form-control" rows="2" placeholder="Descripción plan 3..." style="margin-top:6px;"></textarea>
-                </div>
-              </div>
-            </details>
-
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <button id="btnSaveCampaign" type="submit" class="btn btn-primary">💾 Crear campaña</button>
               <button id="btnCancelCampaignEdit" type="button" class="btn btn-ghost" style="display:none;">Cancelar edición</button>
@@ -400,7 +259,7 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>ID / Modo</th>
+                  <th>ID / Tipo</th>
                   <th>Campaña / Institución</th>
                   <th>Vigencia</th>
                   <th>Estado / Purga</th>
@@ -411,11 +270,14 @@
             </table>
           </div>
         </div>
+      </div>
 
+      <!-- TAB: USUARIOS (SUPER ADMIN Y PROFESOR DE UNIVERSIDAD) -->
+      <div id="tabUsuarios" class="tab-panel">
         <div id="masterUsersCard" class="card-panel">
-          <h3 id="userFormTitle">👥 Crear / Administrar Usuarios (Estudiantes y Docentes)</h3>
-          <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
-            Crea cuentas para tus compañeros o profesores, genera contraseñas seguras y envía los accesos listos por WhatsApp.
+          <h3 id="userFormTitle">👥 Crear / Administrar Usuarios</h3>
+          <p id="userFormSubtitle" style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
+            Crea cuentas para profesores, organizadores de rifas personales o estudiantes, genera contraseñas seguras y envía los accesos listos por WhatsApp.
           </p>
           <form id="userForm">
             <input type="hidden" id="usrEditMode" value="create" />
@@ -428,12 +290,12 @@
                 <label for="usrNombre">Nombre completo</label>
                 <input id="usrNombre" class="form-control" type="text" required placeholder="Ej. María Gómez" />
               </div>
-              <div class="form-group">
+              <div id="usrRolGroup" class="form-group">
                 <label for="usrRol">Rol en la plataforma</label>
                 <select id="usrRol" class="form-control">
-                  <option value="estudiante">🎓 Estudiante (su página y boletas)</option>
-                  <option value="profesor">👩‍🏫 Profesor (solo tablero global)</option>
-                  <option value="master">👑 Maestro</option>
+                  <option value="estudiante">🎓 Estudiante (vendedor en campaña)</option>
+                  <option value="profesor">👩‍🏫 Profesor (gestiona grupo, plantilla y ganadores)</option>
+                  <option value="personal">👤 Rifa Personal (dueño y vendedor único)</option>
                 </select>
               </div>
             </div>
@@ -441,7 +303,7 @@
               <div class="form-group">
                 <label for="usrPassword">Contraseña / PIN de acceso</label>
                 <div style="display:flex;gap:8px;">
-                  <input id="usrPassword" class="form-control" type="text" placeholder="Ej. PAN-4821" />
+                  <input id="usrPassword" class="form-control" type="text" placeholder="Ej. RFT-4821" />
                   <button id="btnGenPassword" type="button" class="btn btn-ghost btn-sm" title="Generar código aleatorio" style="white-space:nowrap;">🎲 Generar</button>
                 </div>
               </div>
@@ -458,13 +320,13 @@
               </div>
             </div>
             <div class="form-grid-2">
-              <div class="form-group">
+              <div id="usrCampaignGroup" class="form-group">
                 <label for="usrCampaign">Campaña asignada</label>
                 <select id="usrCampaign" class="form-control"></select>
               </div>
               <div class="form-group">
-                <label for="usrNotas">Notas internas (opcional — pago de licencia, semestre, etc.)</label>
-                <input id="usrNotas" class="form-control" type="text" placeholder="Ej. Pagó suscripción por Nequi el 15 de oct." />
+                <label for="usrNotas">Notas internas (opcional)</label>
+                <input id="usrNotas" class="form-control" type="text" placeholder="Ej. Grupo 10mo semestre / Licencia activa" />
               </div>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
@@ -493,115 +355,382 @@
         </div>
       </div>
 
-      <!-- TAB 1: BOLETAS -->
-      <div id="tabBoletas" class="tab-panel active">
-        <!-- Cargar boletas -->
+      <!-- TAB: PLANTILLA DE CAMPAÑA (MASTER + PROFESOR + RIFA PERSONAL) -->
+      <div id="tabPlantilla" class="tab-panel">
         <div class="card-panel">
-          <h3>➕ Ingresar números de boletas</h3>
-          <div class="form-grid-2">
-            <form id="addListForm">
-              <div class="form-group">
-                <label for="bulkNumbers">Pegar boletas (una por línea, con sus 2 oportunidades de 4 cifras separadas por / o -)</label>
-                <textarea id="bulkNumbers" class="form-control" rows="4" placeholder="Ejemplo:&#10;1428 / 6791&#10;0539 / 8214&#10;2940 / 7365"></textarea>
-              </div>
-              <div class="form-grid-2">
-                <div class="form-group">
-                  <label for="bulkPrice">Precio por boleta (COP)</label>
-                  <input id="bulkPrice" class="form-control" type="number" value="50000" min="0" step="1000" />
-                </div>
-                <div class="form-group" style="display:flex;align-items:flex-end;">
-                  <button type="submit" class="btn btn-primary" style="width:100%;">Agregar lista</button>
-                </div>
-              </div>
-            </form>
-
-            <form id="addRangeForm">
-              <div class="form-group">
-                <label>O generar un rango consecutivo de números</label>
-                <div class="form-grid-3">
-                  <input id="rangeStart" class="form-control" type="number" placeholder="Desde (ej. 1)" min="0" />
-                  <input id="rangeEnd" class="form-control" type="number" placeholder="Hasta (ej. 50)" min="0" />
-                  <input id="rangePad" class="form-control" type="number" value="3" min="1" max="6" title="Dígitos (ej. 3 -> 001)" placeholder="Dígitos" />
-                </div>
-              </div>
-              <div class="form-grid-2">
-                <div class="form-group">
-                  <label for="rangePrice">Precio por boleta (COP)</label>
-                  <input id="rangePrice" class="form-control" type="number" value="50000" min="0" step="1000" />
-                </div>
-                <div class="form-group" style="display:flex;align-items:flex-end;">
-                  <button type="submit" class="btn btn-gold" style="width:100%;">Generar rango</button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        <!-- Listado y filtros -->
-        <div class="card-panel">
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
-            <h3 style="margin:0;">📋 Administración de boletas</h3>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-              <select id="adminTicketFilter" class="form-control" style="width:auto;padding:8px 12px;">
-                <option value="all">Todas</option>
-                <option value="disponible">Gris — Disponibles</option>
-                <option value="reservada">Amarillo — Reservadas</option>
-                <option value="vendida">Verde — Vendidas</option>
-                <option value="saldo">Con saldo pendiente</option>
-              </select>
-              <input id="adminTicketSearch" class="form-control" style="width:200px;padding:8px 12px;" type="text" placeholder="Buscar # o nombre..." />
-              <button id="btnClearAllTickets" type="button" class="btn btn-danger btn-sm">🧹 Borrar todas</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+            <div>
+              <h3 style="margin:0;">🎨 Plantilla Oficial de la Campaña</h3>
+              <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.88rem;">
+                Define el valor y cantidad de boletas, logo de la universidad, títulos, mapa o banner, información del viaje, términos y planes de crowdfunding. Todos los estudiantes del grupo heredan esta configuración.
+              </p>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span id="tplCampaignTypeBadge" class="badge-chip">🎓 Universidad</span>
+              <a id="btnViewCampPublic" href="<?= appUrl ?>" target="_top" rel="noopener noreferrer" class="btn btn-ghost btn-sm">🌎 Ver página de campaña</a>
             </div>
           </div>
 
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Boleta</th>
-                  <th>Estado</th>
-                  <th>Comprador</th>
-                  <th>Método</th>
-                  <th>Modalidad / Cuotas</th>
-                  <th>Pagado / Saldo</th>
-                  <th>Fecha compromiso</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="adminTicketsBody"></tbody>
-            </table>
+          <div id="tplCampaignSelectWrap" class="form-group" data-master-only="true" style="margin-top:14px;max-width:420px;">
+            <label for="tplCampaignSelect">Selecciona la campaña cuya plantilla deseas editar</label>
+            <select id="tplCampaignSelect" class="form-control"></select>
           </div>
         </div>
-      </div>
 
-      <!-- TAB 2: APORTES Y PLANES -->
-      <div id="tabAportes" class="tab-panel">
-        <div class="card-panel">
-          <div id="studentPlanSyncBox" class="sync-box" style="display:none;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <form id="templateForm">
+          <!-- 1. Boletas y Secciones -->
+          <div class="card-panel">
+            <h3>🎟️ 1. Boletería Base y Secciones Visibles</h3>
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="tplCantidadBoletas">Cantidad de boletas por vendedor (Meta)</label>
+                <input id="tplCantidadBoletas" class="form-control" type="number" min="1" step="1" placeholder="Ej. 40" />
+              </div>
+              <div class="form-group">
+                <label for="tplPrecioBoleta">Valor oficial por boleta (COP)</label>
+                <input id="tplPrecioBoleta" class="form-control" type="number" min="1000" step="1000" placeholder="Ej. 50000" />
+              </div>
+              <div class="form-group">
+                <label for="tplInfoSorteo">Nota del sorteo / oportunidades</label>
+                <input id="tplInfoSorteo" class="form-control" type="text" placeholder="Ej. 2 oportunidades de 4 cifras..." />
+              </div>
+            </div>
+
+            <div class="toggle-grid">
+              <label class="toggle-item">
+                <div><strong>🎟️ Mostrar Boletas</strong><span>Tablero público de reserva</span></div>
+                <input id="tplSecBoletas" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>💜 Mostrar Crowdfunding</strong><span>Aportes voluntarios Nequi / Bre-B</span></div>
+                <input id="tplSecAportes" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>🏆 Mostrar Ganadores</strong><span>Visible al publicar al menos 1 ganador</span></div>
+                <input id="tplSecGanadores" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>🙋 Mostrar "¿Quién soy?"</strong><span>Foto y relato del vendedor</span></div>
+                <input id="tplSecHistoria" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>🎓 Mostrar Info Universidad / Causa</strong><span>Afiche y ficha informativa</span></div>
+                <input id="tplSecMision" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>📋 Mostrar Términos y Condiciones</strong><span>Reglas, premios y reclamo</span></div>
+                <input id="tplSecTerminos" type="checkbox" class="toggle-switch" checked />
+              </label>
+            </div>
+          </div>
+
+          <!-- 2. Cabecera y Logo Universidad -->
+          <div class="card-panel">
+            <h3>🏛️ 2. Cabecera Principal (Hero) y Logo de la Universidad</h3>
+            <div class="form-group">
+              <label for="tplHeroPill">Etiqueta superior (ej. Movilidad Académica y Empresarial Internacional · Mayo 2027)</label>
+              <input id="tplHeroPill" class="form-control" type="text" placeholder="Ej. 🎓 Movilidad Académica y Empresarial Internacional" />
+            </div>
+
+            <div class="tpl-section-box">
+              <h4>Logo de la Universidad (aparece entre la etiqueta superior y el título principal)</h4>
+              <div class="plane-upload-grid">
+                <div class="sponsor-logo-preview-box">
+                  <img id="tplUnivLogoPreview" src="" alt="Logo universidad" style="display:none;" />
+                  <span id="tplUnivLogoPlaceholder" style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:10px;">Sin logo cargado</span>
+                </div>
+                <div>
+                  <div class="form-group">
+                    <label for="tplUnivLogoFile">Subir logo de la universidad (PNG / JPG / WebP)</label>
+                    <input id="tplUnivLogoFile" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                    <button id="btnUploadTplUnivLogo" type="button" class="btn btn-gold btn-sm">⬆️ Subir logo universidad</button>
+                    <button id="btnClearTplUnivLogo" type="button" class="btn btn-ghost btn-sm">Quitar logo</button>
+                  </div>
+                  <input id="tplUnivLogoUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="tplHeroTitle">Título principal (Hero)</label>
+                <input id="tplHeroTitle" class="form-control" type="text" placeholder="Ej. ¡Ayúdanos a volar a Panamá!" />
+              </div>
+              <div class="form-group">
+                <label for="tplHeroSubtitle">Subtítulo del Hero</label>
+                <input id="tplHeroSubtitle" class="form-control" type="text" placeholder="Ej. Misión Académica UNIAJC 2027-1" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Visualización: Mapa Dinámico vs Banner -->
+          <div class="card-panel">
+            <h3>🗺️ 3. Visualización Principal (Mapa de Ruta o Banner de Rifa)</h3>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="tplVisualMode">Modo visual de cabecera</label>
+                <select id="tplVisualMode" class="form-control">
+                  <option value="mapa">✈️ Mapa interactivo de vuelo (Ciudad inicio → Ciudad destino)</option>
+                  <option value="rifa">🖼️ Banner / Afiche promocional (sin mapa)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="tplRutaTitulo">Título de la barra superior del mapa / banner</label>
+                <input id="tplRutaTitulo" class="form-control" type="text" placeholder="Se genera automático con la ruta si lo dejas vacío" />
+              </div>
+            </div>
+
+            <div id="tplMapFields" class="tpl-section-box">
+              <h4>✈️ Ciudades del Mapa (Origen y Destino)</h4>
+              <div class="form-grid-2">
+                <div>
+                  <div class="form-group">
+                    <label for="tplOriginCityPreset">Ciudad de inicio (catálogo rápido)</label>
+                    <select id="tplOriginCityPreset" class="form-control"></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="tplOriginCity">Nombre visible ciudad inicio</label>
+                    <input id="tplOriginCity" class="form-control" type="text" placeholder="Ej. Cali, Colombia" />
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="form-group">
+                      <label for="tplOriginLat">Latitud inicio</label>
+                      <input id="tplOriginLat" class="form-control" type="number" step="any" placeholder="3.4516" />
+                    </div>
+                    <div class="form-group">
+                      <label for="tplOriginLng">Longitud inicio</label>
+                      <input id="tplOriginLng" class="form-control" type="number" step="any" placeholder="-76.532" />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="form-group">
+                    <label for="tplDestCityPreset">Ciudad de destino (catálogo rápido)</label>
+                    <select id="tplDestCityPreset" class="form-control"></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="tplDestCity">Nombre visible ciudad destino</label>
+                    <input id="tplDestCity" class="form-control" type="text" placeholder="Ej. Ciudad de Panamá" />
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="form-group">
+                      <label for="tplDestLat">Latitud destino</label>
+                      <input id="tplDestLat" class="form-control" type="number" step="any" placeholder="8.9824" />
+                    </div>
+                    <div class="form-group">
+                      <label for="tplDestLng">Longitud destino</label>
+                      <input id="tplDestLng" class="form-control" type="number" step="any" placeholder="-79.5199" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <label class="toggle-item" style="background:#fff;margin-top:6px;">
+                <div><strong>🖱️ Modo Demo Clic en el Mapa</strong><span>Permite alternar 0% / 50% / 100% al hacer clic en el mapa público</span></div>
+                <input id="tplModoDemoMapa" type="checkbox" class="toggle-switch" />
+              </label>
+
+              <details style="margin-top:12px;">
+                <summary style="cursor:pointer;font-weight:700;color:var(--uniajc-navy);">✈️ Imágenes base del avión para esta campaña (opcional)</summary>
+                <div class="form-grid-3" style="margin-top:12px;">
+                  <div class="form-group">
+                    <label for="tplColImgUrl">Estado Inicio (0%)</label>
+                    <div style="display:flex;gap:6px;margin-bottom:6px;">
+                      <input id="tplColImgFile" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+                      <button id="btnUploadTplColImg" type="button" class="btn btn-gold btn-sm">⬆️</button>
+                    </div>
+                    <input id="tplColImgUrl" class="form-control" type="url" placeholder="URL opcional..." />
+                  </div>
+                  <div class="form-group">
+                    <label for="tplAvionImgUrl">Estado Vuelo (1–99%)</label>
+                    <div style="display:flex;gap:6px;margin-bottom:6px;">
+                      <input id="tplAvionImgFile" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+                      <button id="btnUploadTplAvionImg" type="button" class="btn btn-gold btn-sm">⬆️</button>
+                    </div>
+                    <input id="tplAvionImgUrl" class="form-control" type="url" placeholder="URL opcional..." />
+                  </div>
+                  <div class="form-group">
+                    <label for="tplPanImgUrl">Estado Llegada (100%)</label>
+                    <div style="display:flex;gap:6px;margin-bottom:6px;">
+                      <input id="tplPanImgFile" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+                      <button id="btnUploadTplPanImg" type="button" class="btn btn-gold btn-sm">⬆️</button>
+                    </div>
+                    <input id="tplPanImgUrl" class="form-control" type="url" placeholder="URL opcional..." />
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            <div id="tplBannerFields" class="tpl-section-box" style="display:none;">
+              <h4>🖼️ Imagen Banner de Campaña (Modo sin Mapa)</h4>
+              <div class="plane-upload-grid">
+                <div class="sponsor-logo-preview-box" style="width:260px;height:140px;">
+                  <img id="tplBannerPreview" src="" alt="Banner de campaña" style="display:none;" />
+                  <span id="tplBannerPlaceholder" style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:10px;">Sin banner cargado</span>
+                </div>
+                <div>
+                  <div class="form-group">
+                    <label for="tplBannerFile">Subir imagen banner principal (JPG / PNG / WebP)</label>
+                    <input id="tplBannerFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" />
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                    <button id="btnUploadTplBanner" type="button" class="btn btn-gold btn-sm">⬆️ Subir banner</button>
+                  </div>
+                  <input id="tplBannerUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Textos Crowdfunding (los planes editables van en card separada justo debajo para no anidar forms) -->
+          <div class="card-panel">
+            <h3>💜 4. Encabezado de Crowdfunding y Aportes Voluntarios</h3>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="tplAportesTitulo">Título de sección Aportes</label>
+                <input id="tplAportesTitulo" class="form-control" type="text" placeholder="Ej. ¿Quieres apoyarnos sin comprar boleta?" />
+              </div>
+              <div class="form-group">
+                <label for="tplAportesSubtitulo">Subtítulo de sección Aportes</label>
+                <input id="tplAportesSubtitulo" class="form-control" type="text" placeholder="Describe cómo apoyarte con aportes..." />
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. Información Universidad y Viaje / Causa -->
+          <div class="card-panel">
+            <h3>🎓 5. Información de la Universidad y del Viaje / Causa</h3>
+            <div class="tpl-section-box">
+              <h4>Afiche o Fotografía Institucional</h4>
+              <div class="plane-upload-grid">
+                <div class="sponsor-logo-preview-box" style="width:220px;height:150px;">
+                  <img id="tplMisionImgPreview" src="" alt="Afiche institucional" style="display:none;" />
+                  <span id="tplMisionImgPlaceholder" style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:10px;">Imagen por defecto</span>
+                </div>
+                <div>
+                  <div class="form-group">
+                    <label for="tplMisionImgFile">Subir imagen / afiche del viaje o causa</label>
+                    <input id="tplMisionImgFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" />
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                    <button id="btnUploadTplMisionImg" type="button" class="btn btn-gold btn-sm">⬆️ Subir afiche</button>
+                  </div>
+                  <input id="tplMisionImgUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="tplMisionTag">Nombre Universidad / Institución</label>
+                <input id="tplMisionTag" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="tplMisionTitulo">Título del viaje / misión / causa</label>
+                <input id="tplMisionTitulo" class="form-control" type="text" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="tplMisionDesc">Descripción institucional del proyecto</label>
+              <textarea id="tplMisionDesc" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="tplMisionFecha">Fecha oficial del evento / viaje</label>
+                <input id="tplMisionFecha" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="tplMisionDirigido">Dirigido a</label>
+                <input id="tplMisionDirigido" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="tplMisionDuracion">Duración / Lugar</label>
+                <input id="tplMisionDuracion" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="tplMisionEnfoque">Enfoque académico / propósito</label>
+                <input id="tplMisionEnfoque" class="form-control" type="text" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. Términos y Condiciones -->
+          <div class="card-panel">
+            <h3>📋 6. Términos y Condiciones del Sorteo</h3>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="tplTermsTitle">Título sección términos</label>
+                <input id="tplTermsTitle" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="tplTermsSubtitle">Subtítulo sección términos</label>
+                <input id="tplTermsSubtitle" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="tplTermsPremios">🏆 Plan de premios</label>
+                <textarea id="tplTermsPremios" class="form-control" rows="3"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="tplTermsSorteos">🗓️ Días, lotería y modalidad de sorteos</label>
+                <textarea id="tplTermsSorteos" class="form-control" rows="3"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="tplTermsReclamo">🎁 Condiciones para reclamar premios</label>
+                <textarea id="tplTermsReclamo" class="form-control" rows="3"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="tplTermsGenerales">📋 Reglas de reserva y pago</label>
+                <textarea id="tplTermsGenerales" class="form-control" rows="3"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- 7. Patrocinador de la Campaña (Opcional) -->
+          <div class="card-panel">
+            <h3>🏷️ 7. Patrocinador Oficial de la Campaña (Opcional)</h3>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="tplSponsorName">Nombre del patrocinador</label>
+                <input id="tplSponsorName" class="form-control" type="text" placeholder="Opcional" />
+              </div>
+              <div class="form-group">
+                <label for="tplSponsorWeb">Web / Instagram patrocinador</label>
+                <input id="tplSponsorWeb" class="form-control" type="url" placeholder="https://..." />
+              </div>
+            </div>
+            <div class="plane-upload-grid">
+              <div class="sponsor-logo-preview-box">
+                <img id="tplSponsorLogoPreview" src="" alt="Logo patrocinador" style="display:none;" />
+                <span id="tplSponsorLogoPlaceholder" style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:10px;">Sin patrocinador</span>
+              </div>
               <div>
-                <h4 style="margin:0 0 4px;color:var(--uniajc-navy);">🔄 Sincronización con los 3 Planes Oficiales de César Gutiérrez</h4>
-                <p style="margin:0;color:var(--text-muted);font-size:0.86rem;">
-                  Si mantienes esta opción activa, tus 3 recompensas ($50.000, $100.000, $300.000) se actualizan automáticamente con lo que defina el administrador maestro. Si la desactivas, podrás crear hasta <strong>3 planes propios</strong>.
-                </p>
+                <div class="form-group">
+                  <label for="tplSponsorLogoFile">Subir logo del patrocinador (PNG / JPG / WebP)</label>
+                  <input id="tplSponsorLogoFile" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <button id="btnUploadTplSponsorLogo" type="button" class="btn btn-gold btn-sm">⬆️ Subir logo</button>
+                  <button id="btnClearTplSponsorLogo" type="button" class="btn btn-ghost btn-sm">Quitar logo</button>
+                </div>
+                <input id="tplSponsorLogoUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
               </div>
-              <button id="btnSavePlanSync" type="button" class="btn btn-primary btn-sm">💾 Aplicar modo</button>
             </div>
-            <label class="toggle-item" style="margin-top:12px;background:#fff;">
-              <div><strong>✨ Usar automáticamente los 3 planes de César Gutiérrez</strong><span>Se sincronizan en vivo ($50k, $100k y $300k)</span></div>
-              <input id="togSyncPlanesMaster" type="checkbox" class="toggle-switch" checked />
-            </label>
-            <div id="syncedPlansPreview" class="synced-preview-grid" style="margin-top:12px;"></div>
-          </div>
 
-          <div id="customPlansSection">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-              <h3 id="planFormTitle" style="margin-top:0;">🎁 Crear / Editar Plan de Recompensa</h3>
-              <span id="planLimitBadge" class="badge-chip" style="display:none;">Máximo 3 planes propios</span>
+            <div style="margin-top:20px;">
+              <button id="btnSaveTemplate" type="submit" class="btn btn-primary" style="width:100%;">💾 Guardar toda la Plantilla de Campaña</button>
             </div>
-            <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
-              Crea nuevos montos o modifica los planes existentes (ej. $50.000, $100.000, $300.000) que aparecen en la sección de Aportes Voluntarios.
-            </p>
+          </div>
+        </form>
+
+        <!-- CRUD de Planes de Crowdfunding de la Campaña -->
+        <div class="card-panel">
+          <h3 id="planFormTitle" style="margin-top:0;">🎁 Planes / Recompensas de Crowdfunding de la Campaña</h3>
+          <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
+            Define aquí los aportes y recompensas oficiales que verán todos los visitantes de tu campaña.
+          </p>
           <form id="planForm">
             <input type="hidden" id="planId" />
             <div class="form-grid-3">
@@ -654,92 +783,10 @@
               <tbody id="adminPlansBody"></tbody>
             </table>
           </div>
-          </div>
-        </div>
-
-        <div class="card-panel">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
-            <h3 style="margin:0;">💜 Registro de Aportes Recibidos</h3>
-            <button id="btnNewDonation" class="btn btn-primary btn-sm">+ Registrar aporte manual</button>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Persona</th>
-                  <th>Categoría</th>
-                  <th>Monto</th>
-                  <th>Método</th>
-                  <th>Estado</th>
-                  <th>Notas</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="adminDonationsBody"></tbody>
-            </table>
-          </div>
         </div>
       </div>
 
-      <!-- TAB 3: GALERÍA COSTA CARIBE 2.0 -->
-      <div id="tabGaleria" class="tab-panel">
-        <div class="card-panel">
-          <h3>📸 Agregar foto o video al Slider (Costa Caribe 2.0 · 2026-1)</h3>
-          <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
-            Puedes subir una foto directo desde tu celular/PC (se guarda en Google Drive) o pegar un enlace de video de <strong>YouTube / YouTube Shorts / Google Drive</strong>.
-          </p>
-          <form id="addGalleryForm">
-            <div class="form-grid-3">
-              <div class="form-group">
-                <label for="galTipo">Tipo de contenido</label>
-                <select id="galTipo" class="form-control">
-                  <option value="foto">📷 Foto</option>
-                  <option value="video">🎬 Video (YouTube / Drive)</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="galTitulo">Título del recuerdo</label>
-                <input id="galTitulo" class="form-control" type="text" required placeholder="Ej. Salinas de Manaure · Costa Caribe 2.0" />
-              </div>
-              <div class="form-group">
-                <label for="galDesc">Descripción breve (opcional)</label>
-                <input id="galDesc" class="form-control" type="text" placeholder="Ej. Visita empresarial en Barranquilla" />
-              </div>
-            </div>
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="galFile">Subir foto desde tu dispositivo (si es Foto)</label>
-                <input id="galFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" />
-              </div>
-              <div class="form-group">
-                <label for="galUrl">O pegar URL (Video de YouTube/Drive o URL de foto)</label>
-                <input id="galUrl" class="form-control" type="url" placeholder="https://youtube.com/... o https://drive.google.com/..." />
-              </div>
-            </div>
-            <button id="btnAddGallery" type="submit" class="btn btn-primary">➕ Agregar al slider</button>
-          </form>
-        </div>
-
-        <div class="card-panel">
-          <h3>🖼️ Elementos actuales en el slider</h3>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Vista</th>
-                  <th>Tipo</th>
-                  <th>Título y descripción</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="adminGalleryBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB GANADORES -->
+      <!-- TAB: GANADORES (SUPER ADMIN + PROFESOR + RIFA PERSONAL) -->
       <div id="tabGanadores" class="tab-panel">
         <div class="card-panel">
           <h3 id="winnerFormTitle">🏆 Publicar Ganador del Sorteo</h3>
@@ -768,13 +815,13 @@
                 <input id="winFecha" class="form-control" type="date" />
               </div>
             </div>
-            <div class="form-group">
+            <div id="winCampaignGroup" class="form-group" data-master-only="true">
               <label for="winCampaign">Campaña del ganador</label>
               <select id="winCampaign" class="form-control"></select>
             </div>
             <div class="form-group">
               <label for="winResena">Breve reseña de la entrega</label>
-              <textarea id="winResena" class="form-control" rows="3" placeholder="Ej. Premio entregado en Cali con verificación de boleta pagada y comprobante..."></textarea>
+              <textarea id="winResena" class="form-control" rows="3" placeholder="Ej. Premio entregado con verificación de boleta pagada y comprobante..."></textarea>
             </div>
 
             <div class="form-grid-2">
@@ -822,408 +869,294 @@
         </div>
       </div>
 
-      <!-- TAB 5: SECCIONES Y MAPA (3 ESTADOS) -->
-      <div id="tabSecciones" class="tab-panel">
+      <!-- TAB: BOLETAS Y COBROS (ESTUDIANTE Y RIFA PERSONAL) -->
+      <div id="tabBoletas" class="tab-panel">
+        <div id="studentTicketQuotaBanner" class="ticket-quota-banner" style="display:none;"></div>
+
+        <!-- Cargar boletas -->
         <div class="card-panel">
-          <h3>👁️ Activar / Desactivar Secciones de la Página Pública</h3>
-          <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
-            Enciende o apaga cualquier bloque de tu página pública al instante (también oculta o muestra su enlace en el menú superior).
-          </p>
-          <form id="sectionsToggleForm">
-            <div class="toggle-grid">
-              <label class="toggle-item">
-                <div><strong>🎟️ Venta de Boletas</strong><span>Tablero de números y reservas</span></div>
-                <input id="togSecBoletas" type="checkbox" class="toggle-switch" checked />
-              </label>
-              <label class="toggle-item" data-master-only="true">
-                <div><strong>🏆 Ganadores del Sorteo</strong><span>Solo visible si ya hay ganadores publicados</span></div>
-                <input id="togSecGanadores" type="checkbox" class="toggle-switch" checked />
-              </label>
-              <label class="toggle-item">
-                <div><strong>💜 Aportes Voluntarios</strong><span>Nequi, Bre-B y planes de recompensa</span></div>
-                <input id="togSecAportes" type="checkbox" class="toggle-switch" checked />
-              </label>
-              <label class="toggle-item" data-master-only="true">
-                <div><strong>📱 Plan Patrocinador iPhone Pro</strong><span>Tarjeta de patrocinio dentro de Aportes</span></div>
-                <input id="togSecPatrocinador" type="checkbox" class="toggle-switch" checked />
-              </label>
-              <label class="toggle-item">
-                <div><strong>🙋 ¿Quién soy?</strong><span>Foto principal y relato del organizador</span></div>
-                <input id="togSecHistoria" type="checkbox" class="toggle-switch" checked />
-              </label>
-              <label class="toggle-item" data-master-only="true">
-                <div><strong>📸 Carrusel Fotos y Videos</strong><span>Slider de Costa Caribe 2.0</span></div>
-                <input id="togSecCarrusel" type="checkbox" class="toggle-switch" checked />
-              </label>
-              <label class="toggle-item" data-master-only="true">
-                <div><strong>🎓 Misión Académica UNIAJC</strong><span>Afiche y ficha informativa del viaje</span></div>
-                <input id="togSecMision" type="checkbox" class="toggle-switch" checked />
-              </label>
-              <label class="toggle-item" data-master-only="true">
-                <div><strong>📋 Términos y Condiciones</strong><span>Reglas, premios y reclamos</span></div>
-                <input id="togSecTerminos" type="checkbox" class="toggle-switch" checked />
-              </label>
-              <label class="toggle-item" data-master-only="true">
-                <div><strong>🖱️ Modo Demo Clic en el Mapa</strong><span>Alternar 0% / 50% / 100% al hacer clic</span></div>
-                <input id="togModoDemoMapa" type="checkbox" class="toggle-switch" checked />
-              </label>
-            </div>
-            <div style="margin-top:16px;">
-              <button id="btnSaveSections" type="submit" class="btn btn-primary">💾 Guardar visibilidad y modo demo</button>
-            </div>
-          </form>
-        </div>
+          <h3>➕ Ingresar números de boletas</h3>
+          <div class="form-grid-2">
+            <form id="addListForm">
+              <div class="form-group">
+                <label for="bulkNumbers">Pegar boletas asignadas (una por línea, con sus 2 oportunidades separadas por / o -)</label>
+                <textarea id="bulkNumbers" class="form-control" rows="4" placeholder="Ejemplo:&#10;1428 / 6791&#10;0539 / 8214&#10;2940 / 7365"></textarea>
+              </div>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="bulkPrice">Valor oficial por boleta (COP)</label>
+                  <input id="bulkPrice" class="form-control" type="number" value="50000" min="0" step="1000" />
+                </div>
+                <div class="form-group" style="display:flex;align-items:flex-end;">
+                  <button type="submit" class="btn btn-primary" style="width:100%;">Agregar lista</button>
+                </div>
+              </div>
+            </form>
 
-        <div class="card-panel">
-          <h3>🗺️ Imágenes de los 3 Estados del Vuelo (Mapa)</h3>
-          <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
-            Personaliza la imagen de cada etapa (PNG transparente recomendado). <strong>Regla automática:</strong> si subes o configuras <strong>una sola imagen personalizada</strong> entre los 3 espacios, el sistema la usará para los 3 estados del vuelo.
-          </p>
-          <div class="map-states-grid">
-            <div class="map-state-card">
-              <h4>1️⃣ Inicio · Colombia (0%)</h4>
-              <div class="map-state-preview">
-                <img id="colombiaPreviewImg" src="" alt="Vista previa Colombia" />
+            <form id="addRangeForm">
+              <div class="form-group">
+                <label>O generar un rango consecutivo de números</label>
+                <div class="form-grid-3">
+                  <input id="rangeStart" class="form-control" type="number" placeholder="Desde (ej. 1)" min="0" />
+                  <input id="rangeEnd" class="form-control" type="number" placeholder="Hasta (ej. 50)" min="0" />
+                  <input id="rangePad" class="form-control" type="number" value="3" min="1" max="6" title="Dígitos (ej. 3 -> 001)" placeholder="Dígitos" />
+                </div>
               </div>
-              <div class="form-group" style="margin-top:12px;">
-                <input id="colombiaFileInput" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="rangePrice">Valor oficial por boleta (COP)</label>
+                  <input id="rangePrice" class="form-control" type="number" value="50000" min="0" step="1000" />
+                </div>
+                <div class="form-group" style="display:flex;align-items:flex-end;">
+                  <button type="submit" class="btn btn-gold" style="width:100%;">Generar rango</button>
+                </div>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-                <button id="btnUploadColombia" type="button" class="btn btn-gold btn-sm">⬆️ Subir Colombia</button>
-                <button id="btnResetColombia" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
-              </div>
-              <input id="cfgColombiaUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
-            </div>
-
-            <div class="map-state-card">
-              <h4>2️⃣ En Vuelo · Avión (1% – 99%)</h4>
-              <div class="map-state-preview">
-                <img id="planePreviewImg" src="" alt="Vista previa avión" />
-              </div>
-              <div class="form-group" style="margin-top:12px;">
-                <input id="planeFileInput" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-                <button id="btnUploadPlane" type="button" class="btn btn-gold btn-sm">⬆️ Subir Avión</button>
-                <button id="btnResetPlane" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
-              </div>
-              <input id="cfgPlaneUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
-            </div>
-
-            <div class="map-state-card">
-              <h4>3️⃣ Llegada · Panamá (100%)</h4>
-              <div class="map-state-preview">
-                <img id="panamaPreviewImg" src="" alt="Vista previa Panamá" />
-              </div>
-              <div class="form-group" style="margin-top:12px;">
-                <input id="panamaFileInput" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-                <button id="btnUploadPanama" type="button" class="btn btn-gold btn-sm">⬆️ Subir Panamá</button>
-                <button id="btnResetPanama" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
-              </div>
-              <input id="cfgPanamaUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
-            </div>
+            </form>
           </div>
         </div>
 
-        <div class="card-panel" data-master-only="true">
-          <h3>📱 Patrocinador Oficial (Logo en sección de boletas)</h3>
-          <p style="color:var(--text-muted);font-size:0.9rem;margin-top:0;">
-            Cuando consigas al patrocinador oficial del iPhone Pro, sube su logo aquí para mostrarlo en la página de boletas. Déjalo vacío si aún no hay patrocinador asignado.
-          </p>
-          <div class="plane-upload-grid">
-            <div class="sponsor-logo-preview-box">
-              <img id="sponsorLogoPreview" src="" alt="Vista previa logo patrocinador" style="display:none;" />
-              <span id="sponsorLogoPlaceholder" style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:12px;">Sin logo publicado</span>
+        <!-- Listado y filtros -->
+        <div class="card-panel">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+            <h3 style="margin:0;">📋 Administración de boletas</h3>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <select id="adminTicketFilter" class="form-control" style="width:auto;padding:8px 12px;">
+                <option value="all">Todas</option>
+                <option value="disponible">Gris — Disponibles</option>
+                <option value="reservada">Amarillo — Reservadas</option>
+                <option value="vendida">Verde — Vendidas</option>
+                <option value="saldo">Con saldo pendiente</option>
+              </select>
+              <input id="adminTicketSearch" class="form-control" style="width:200px;padding:8px 12px;" type="text" placeholder="Buscar # o nombre..." />
+              <button id="btnClearAllTickets" type="button" class="btn btn-danger btn-sm">🧹 Borrar todas</button>
             </div>
-            <div>
-              <div class="form-group">
-                <label for="sponsorLogoFile">Subir logo del patrocinador (PNG / JPG / WebP)</label>
-                <input id="sponsorLogoFile" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
-              </div>
-              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-                <button id="btnUploadSponsorLogo" type="button" class="btn btn-gold">⬆️ Subir y publicar logo</button>
-                <button id="btnClearSponsorLogo" type="button" class="btn btn-ghost">Quitar logo</button>
-              </div>
-            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Boleta</th>
+                  <th>Estado</th>
+                  <th>Comprador</th>
+                  <th>Método</th>
+                  <th>Modalidad / Cuotas</th>
+                  <th>Pagado / Saldo</th>
+                  <th>Fecha compromiso</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="adminTicketsBody"></tbody>
+            </table>
           </div>
         </div>
       </div>
 
-      <!-- TAB 6: TEXTOS, FOTOS Y CONFIG -->
-      <div id="tabConfig" class="tab-panel">
-        <div id="studentLockedNotice" class="card-panel" style="display:none;background:#EFF6FF;border:1px solid #BFDBFE;color:#1E3A8A;">
-          ℹ️ <strong>Bloques institucionales globales:</strong> La sección <em>Misión Académica UNIAJC</em>, <em>Términos y Condiciones</em>, <em>Ganadores</em> y el <em>Patrocinador Oficial</em> se muestran automáticamente en tu página y son administrados por el creador de la plataforma.
+      <!-- TAB: MIS APORTES (ESTUDIANTE Y RIFA PERSONAL) -->
+      <div id="tabAportes" class="tab-panel">
+        <div id="campaignPlansSummaryCard" class="card-panel">
+          <h3 style="margin-top:0;">🎁 Planes de Crowdfunding de tu Campaña</h3>
+          <p style="color:var(--text-muted);font-size:0.86rem;margin-top:0;">
+            Estos planes provienen de la plantilla oficial definida para tu campaña.
+          </p>
+          <div id="sellerPlansPreview" class="synced-preview-grid"></div>
         </div>
-        <div class="card-panel">
-          <h3>🖼️ Fotos Principales (¿Quién soy? y Misión Académica)</h3>
-          <div class="media-upload-grid-2">
-            <div class="map-state-card">
-              <h4>🙋 Foto Principal (¿Quién soy?)</h4>
-              <div class="map-state-preview">
-                <img id="couplePhotoPreview" src="" alt="Foto principal" />
-              </div>
-              <div class="form-group" style="margin-top:12px;">
-                <input id="couplePhotoFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" />
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-                <button id="btnUploadCouplePhoto" type="button" class="btn btn-gold btn-sm">⬆️ Subir mi foto</button>
-                <button id="btnResetCouplePhoto" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
-              </div>
-              <input id="cfgCouplePhotoUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
-            </div>
 
-            <div id="missionPhotoCard" class="map-state-card" data-master-only="true">
-              <h4>🎓 Imagen Misión Académica (UNIAJC)</h4>
-              <div class="map-state-preview">
-                <img id="missionPosterPreview" src="" alt="Imagen misión académica" />
-              </div>
-              <div class="form-group" style="margin-top:12px;">
-                <input id="missionPosterFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" />
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-                <button id="btnUploadMissionPoster" type="button" class="btn btn-gold btn-sm">⬆️ Subir imagen misión</button>
-                <button id="btnResetMissionPoster" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
-              </div>
-              <input id="cfgMissionImageUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
-            </div>
+        <div class="card-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+            <h3 style="margin:0;">💜 Registro de Aportes Recibidos</h3>
+            <button id="btnNewDonation" class="btn btn-primary btn-sm">+ Registrar aporte manual</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Persona</th>
+                  <th>Categoría</th>
+                  <th>Monto</th>
+                  <th>Método</th>
+                  <th>Estado</th>
+                  <th>Notas</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="adminDonationsBody"></tbody>
+            </table>
           </div>
         </div>
+      </div>
 
-        <div class="card-panel">
-          <h3>⚙️ Configuración de la campaña y textos</h3>
-          <form id="configForm">
-            <div class="form-grid-3">
-              <div class="form-group">
-                <label for="cfgPrecio">Precio boleta (COP)</label>
-                <input id="cfgPrecio" class="form-control" type="number" min="0" step="1000" />
-              </div>
-              <div class="form-group">
-                <label for="cfgMeta">Meta económica total (COP)</label>
-                <input id="cfgMeta" class="form-control" type="number" min="0" step="10000" />
-              </div>
-              <div class="form-group">
-                <label for="cfgNewPin">Cambiar PIN Admin (dejar vacío para no cambiar)</label>
-                <input id="cfgNewPin" class="form-control" type="password" placeholder="Nuevo PIN opcional" />
-              </div>
-            </div>
+      <!-- TAB: MI PERFIL / PLATAFORMA / MI CUENTA (ADAPTADO POR ROL) -->
+      <div id="tabConfig" class="tab-panel">
+        <!-- Panel Vendedor (Estudiante y Rifa Personal) -->
+        <div id="sellerProfilePanel" style="display:none;">
+          <div id="studentLockedNotice" class="card-panel" style="display:none;background:#EFF6FF;border:1px solid #BFDBFE;color:#1E3A8A;">
+            ℹ️ <strong>Plantilla grupal bloqueada:</strong> El valor de la boleta, cantidad de boletas, mapa o banner, información institucional, términos, ganadores y planes de crowdfunding son definidos por el Profesor de tu campaña. Aquí configuras tus cuentas de pago y tu sección personal <em>"¿Quién soy?"</em>.
+          </div>
 
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="cfgNequi">Número Nequi</label>
-                <input id="cfgNequi" class="form-control" type="text" placeholder="Ej. xxx xxx xxxx" />
+          <div class="card-panel">
+            <h3>🖼️ Mi Foto Principal (¿Quién soy?)</h3>
+            <div class="plane-upload-grid">
+              <div class="map-state-preview" style="width:220px;height:200px;">
+                <img id="couplePhotoPreview" src="" alt="Foto principal" />
               </div>
-              <div class="form-group">
-                <label for="cfgBreb">Llave Bre-B</label>
-                <input id="cfgBreb" class="form-control" type="text" placeholder="Ej. xxxxxxxxxx" />
-              </div>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="cfgNequiTitular">Titular Nequi / Bre-B</label>
-                <input id="cfgNequiTitular" class="form-control" type="text" />
-              </div>
-              <div class="form-group">
-                <label for="cfgWhatsapp">WhatsApp (con indicativo, ej. 573001234567)</label>
-                <input id="cfgWhatsapp" class="form-control" type="text" />
-              </div>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="cfgHeroTitle">Título principal (Hero)</label>
-                <input id="cfgHeroTitle" class="form-control" type="text" />
-              </div>
-              <div class="form-group">
-                <label for="cfgHeroSub">Subtítulo principal (Hero)</label>
-                <input id="cfgHeroSub" class="form-control" type="text" />
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="cfgSorteo">Nota informativa de las boletas (premio / beneficio)</label>
-              <input id="cfgSorteo" class="form-control" type="text" />
-            </div>
-
-            <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
-            <h4 style="margin:0 0 12px;color:var(--uniajc-navy);">💜 Encabezado de Aportes y Patrocinador iPhone Pro</h4>
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="cfgAportesTitulo">Título de Aportes Voluntarios</label>
-                <input id="cfgAportesTitulo" class="form-control" type="text" />
-              </div>
-              <div class="form-group">
-                <label for="cfgAportesSubtitulo">Subtítulo de Aportes Voluntarios</label>
-                <input id="cfgAportesSubtitulo" class="form-control" type="text" />
-              </div>
-            </div>
-
-            <div data-master-only="true">
-              <div class="form-grid-3">
+              <div>
                 <div class="form-group">
-                  <label for="cfgSponsorName">Nombre del Patrocinador (boletas)</label>
-                  <input id="cfgSponsorName" class="form-control" type="text" placeholder="Ej. TechStore Cali" />
+                  <label for="couplePhotoFile">Sube tu foto personal para la sección "¿Quién soy?"</label>
+                  <input id="couplePhotoFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" />
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <button id="btnUploadCouplePhoto" type="button" class="btn btn-gold btn-sm">⬆️ Subir mi foto</button>
+                  <button id="btnResetCouplePhoto" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
+                </div>
+                <input id="cfgCouplePhotoUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card-panel">
+            <h3>💳 Mis Cuentas de Pago y Perfil ("¿Quién soy?")</h3>
+            <form id="configForm">
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="cfgNequi">Mi número Nequi</label>
+                  <input id="cfgNequi" class="form-control" type="text" placeholder="Ej. xxx xxx xxxx" />
                 </div>
                 <div class="form-group">
-                  <label for="cfgSponsorLogoUrl">URL del logo patrocinador</label>
-                  <input id="cfgSponsorLogoUrl" class="form-control" type="url" placeholder="https://..." />
-                </div>
-                <div class="form-group">
-                  <label for="cfgSponsorWeb">Enlace web / Instagram patrocinador</label>
-                  <input id="cfgSponsorWeb" class="form-control" type="url" placeholder="https://..." />
-                </div>
-              </div>
-
-              <div class="form-grid-3">
-                <div class="form-group">
-                  <label for="cfgPatBadge">Etiqueta plan patrocinador</label>
-                  <input id="cfgPatBadge" class="form-control" type="text" />
-                </div>
-                <div class="form-group">
-                  <label for="cfgPatTitulo">Título plan patrocinador</label>
-                  <input id="cfgPatTitulo" class="form-control" type="text" />
-                </div>
-                <div class="form-group">
-                  <label for="cfgPatSubtitulo">Subtítulo plan patrocinador</label>
-                  <input id="cfgPatSubtitulo" class="form-control" type="text" />
+                  <label for="cfgBreb">Mi llave Bre-B</label>
+                  <input id="cfgBreb" class="form-control" type="text" placeholder="Ej. xxxxxxxxxx" />
                 </div>
               </div>
               <div class="form-grid-2">
                 <div class="form-group">
-                  <label for="cfgPatDesc">Descripción plan patrocinador</label>
-                  <textarea id="cfgPatDesc" class="form-control" rows="3"></textarea>
+                  <label for="cfgNequiTitular">Titular de la cuenta</label>
+                  <input id="cfgNequiTitular" class="form-control" type="text" />
                 </div>
                 <div class="form-group">
-                  <label for="cfgPatBeneficios">Beneficios del patrocinador (uno por línea)</label>
-                  <textarea id="cfgPatBeneficios" class="form-control" rows="3"></textarea>
+                  <label for="cfgWhatsapp">Mi WhatsApp (con 57, sin +)</label>
+                  <input id="cfgWhatsapp" class="form-control" type="text" placeholder="57300..." />
                 </div>
               </div>
-            </div>
 
-            <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
-            <h4 style="margin:0 0 12px;color:var(--uniajc-navy);">🙋 ¿Quién soy? y Carrusel</h4>
-            <div class="form-grid-3">
-              <div class="form-group">
-                <label for="cfgHistoriaTag">Etiqueta superior</label>
-                <input id="cfgHistoriaTag" class="form-control" type="text" />
+              <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
+              <h4 style="margin:0 0 12px;color:var(--uniajc-navy);">🙋 Sección "¿Quién soy?"</h4>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="cfgCoupleNames">Mi nombre / título de perfil</label>
+                  <input id="cfgCoupleNames" class="form-control" type="text" />
+                </div>
+                <div class="form-group">
+                  <label for="cfgCoupleCareer">Carrera / Descripción corta</label>
+                  <input id="cfgCoupleCareer" class="form-control" type="text" />
+                </div>
               </div>
-              <div class="form-group">
-                <label for="cfgCoupleNames">Nombres (Título sección)</label>
-                <input id="cfgCoupleNames" class="form-control" type="text" />
-              </div>
-              <div class="form-group">
-                <label for="cfgCoupleCareer">Carrera / Semestre</label>
-                <input id="cfgCoupleCareer" class="form-control" type="text" />
-              </div>
-            </div>
-            <div class="form-grid-2">
               <div class="form-group">
                 <label for="cfgCouplePhotoCaption">Pie de foto principal</label>
                 <input id="cfgCouplePhotoCaption" class="form-control" type="text" />
               </div>
-              <div class="form-group" data-master-only="true">
-                <label for="cfgCarruselTitulo">Título del carrusel de fotos/videos</label>
-                <input id="cfgCarruselTitulo" class="form-control" type="text" />
+              <div class="form-group">
+                <label for="cfgCoupleStory">Texto 1 — Quién soy y cuál es mi meta</label>
+                <textarea id="cfgCoupleStory" class="form-control" rows="3"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="cfgTripMeaning">Texto 2 — Qué significa tu apoyo</label>
+                <textarea id="cfgTripMeaning" class="form-control" rows="3"></textarea>
+              </div>
+
+              <div class="form-group" style="max-width:340px;">
+                <label for="cfgNewPin">Cambiar mi contraseña (opcional)</label>
+                <input id="cfgNewPin" class="form-control" type="password" placeholder="Dejar vacío para no cambiar" />
+              </div>
+
+              <button id="btnSaveConfig" type="submit" class="btn btn-primary">💾 Guardar mi perfil y datos de pago</button>
+            </form>
+          </div>
+
+          <details id="sellerMapImagesDetails" class="card-panel">
+            <summary style="cursor:pointer;font-weight:700;color:var(--uniajc-navy);">✈️ Personalizar imágenes del avión en mi mapa (opcional)</summary>
+            <p style="color:var(--text-muted);font-size:0.86rem;margin:10px 0 14px;">
+              Si subes <strong>una sola imagen</strong> entre los 3 estados, se usará para los 3 momentos del vuelo.
+            </p>
+            <div class="map-states-grid">
+              <div class="map-state-card">
+                <h4>1️⃣ Inicio (0%)</h4>
+                <div class="map-state-preview">
+                  <img id="colombiaPreviewImg" src="" alt="Vista previa inicio" />
+                </div>
+                <div class="form-group" style="margin-top:12px;">
+                  <input id="colombiaFileInput" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <button id="btnUploadColombia" type="button" class="btn btn-gold btn-sm">⬆️ Subir</button>
+                  <button id="btnResetColombia" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
+                </div>
+                <input id="cfgColombiaUrl" class="form-control" type="url" placeholder="URL opcional (https://...)" />
+              </div>
+
+              <div class="map-state-card">
+                <h4>2️⃣ En Vuelo (1% – 99%)</h4>
+                <div class="map-state-preview">
+                  <img id="planePreviewImg" src="" alt="Vista previa vuelo" />
+                </div>
+                <div class="form-group" style="margin-top:12px;">
+                  <input id="planeFileInput" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <button id="btnUploadPlane" type="button" class="btn btn-gold btn-sm">⬆️ Subir</button>
+                  <button id="btnResetPlane" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
+                </div>
+                <input id="cfgPlaneUrl" class="form-control" type="url" placeholder="URL opcional (https://...)" />
+              </div>
+
+              <div class="map-state-card">
+                <h4>3️⃣ Llegada (100%)</h4>
+                <div class="map-state-preview">
+                  <img id="panamaPreviewImg" src="" alt="Vista previa llegada" />
+                </div>
+                <div class="form-group" style="margin-top:12px;">
+                  <input id="panamaFileInput" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <button id="btnUploadPanama" type="button" class="btn btn-gold btn-sm">⬆️ Subir</button>
+                  <button id="btnResetPanama" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
+                </div>
+                <input id="cfgPanamaUrl" class="form-control" type="url" placeholder="URL opcional (https://...)" />
               </div>
             </div>
+          </details>
+        </div>
+
+        <!-- Panel Plataforma (solo Super Admin) -->
+        <div id="platformConfigPanel" class="card-panel" style="display:none;">
+          <h3>👑 Configuración de la Plataforma Rifity (Super Admin)</h3>
+          <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
+            Ajustes globales de tu portal administrativo como creador de Rifity (completamente separados de tu cuenta de venta <code>?u=cesar</code>).
+          </p>
+          <form id="platformConfigForm">
             <div class="form-grid-2">
               <div class="form-group">
-                <label for="cfgHistoriaMeta1">Etiqueta tarjeta 1</label>
-                <input id="cfgHistoriaMeta1" class="form-control" type="text" />
+                <label for="cfgCreatorWhatsapp">WhatsApp comercial oficial de Rifity (con 57)</label>
+                <input id="cfgCreatorWhatsapp" class="form-control" type="text" placeholder="573188741217" />
               </div>
               <div class="form-group">
-                <label for="cfgHistoriaTitulo1">Título tarjeta 1</label>
-                <input id="cfgHistoriaTitulo1" class="form-control" type="text" />
+                <label for="cfgMasterNewPin">Cambiar contraseña del Super Admin (<code>admin</code>)</label>
+                <input id="cfgMasterNewPin" class="form-control" type="password" placeholder="Dejar vacío para no cambiar" />
               </div>
             </div>
+            <button id="btnSavePlatformConfig" type="submit" class="btn btn-primary">💾 Guardar ajustes de plataforma</button>
+          </form>
+        </div>
+
+        <!-- Panel Cuenta Profesor (solo Profesor) -->
+        <div id="profAccountPanel" class="card-panel" style="display:none;">
+          <h3>🔐 Mi Cuenta de Profesor</h3>
+          <form id="profPasswordForm" style="max-width:420px;">
             <div class="form-group">
-              <label for="cfgCoupleStory">Texto tarjeta 1 (¿Quién soy? y qué estudio)</label>
-              <textarea id="cfgCoupleStory" class="form-control" rows="3"></textarea>
+              <label for="cfgProfNewPin">Nueva contraseña de acceso</label>
+              <input id="cfgProfNewPin" class="form-control" type="password" required placeholder="Ingresa nueva contraseña" />
             </div>
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="cfgHistoriaMeta2">Etiqueta tarjeta 2</label>
-                <input id="cfgHistoriaMeta2" class="form-control" type="text" />
-              </div>
-              <div class="form-group">
-                <label for="cfgHistoriaTitulo2">Título tarjeta 2</label>
-                <input id="cfgHistoriaTitulo2" class="form-control" type="text" />
-              </div>
-            </div>
-            <div class="form-group">
-              <label for="cfgTripMeaning">Texto tarjeta 2 (Qué significa el viaje a Panamá)</label>
-              <textarea id="cfgTripMeaning" class="form-control" rows="3"></textarea>
-            </div>
-
-            <div data-master-only="true">
-              <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
-              <h4 style="margin:0 0 12px;color:var(--uniajc-navy);">🎓 Misión Académica / UNIAJC</h4>
-              <div class="form-grid-2">
-                <div class="form-group">
-                  <label for="cfgMisionTag">Etiqueta universidad / institución</label>
-                  <input id="cfgMisionTag" class="form-control" type="text" />
-                </div>
-                <div class="form-group">
-                  <label for="cfgMisionTitulo">Título de la misión académica</label>
-                  <input id="cfgMisionTitulo" class="form-control" type="text" />
-                </div>
-              </div>
-              <div class="form-group">
-                <label for="cfgMisionDesc">Descripción de la misión</label>
-                <textarea id="cfgMisionDesc" class="form-control" rows="2"></textarea>
-              </div>
-              <div class="form-grid-2">
-                <div class="form-group">
-                  <label for="cfgMisionFecha">Fecha oficial</label>
-                  <input id="cfgMisionFecha" class="form-control" type="text" />
-                </div>
-                <div class="form-group">
-                  <label for="cfgMisionDirigido">Dirigido a</label>
-                  <input id="cfgMisionDirigido" class="form-control" type="text" />
-                </div>
-                <div class="form-group">
-                  <label for="cfgMisionDuracion">Duración</label>
-                  <input id="cfgMisionDuracion" class="form-control" type="text" />
-                </div>
-                <div class="form-group">
-                  <label for="cfgMisionEnfoque">Enfoque académico</label>
-                  <input id="cfgMisionEnfoque" class="form-control" type="text" />
-                </div>
-              </div>
-
-              <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
-              <h4 style="margin:0 0 12px;color:var(--uniajc-navy);">📋 Términos y Condiciones del Sorteo</h4>
-              <div class="form-grid-2">
-                <div class="form-group">
-                  <label for="cfgTermsTitulo">Título sección términos</label>
-                  <input id="cfgTermsTitulo" class="form-control" type="text" />
-                </div>
-                <div class="form-group">
-                  <label for="cfgTermsSubtitulo">Subtítulo sección términos</label>
-                  <input id="cfgTermsSubtitulo" class="form-control" type="text" />
-                </div>
-                <div class="form-group">
-                  <label for="cfgTermsPremios">🏆 Premios que pueden ganar</label>
-                  <textarea id="cfgTermsPremios" class="form-control" rows="3"></textarea>
-                </div>
-                <div class="form-group">
-                  <label for="cfgTermsSorteos">🗓️ Días y modalidad de los sorteos</label>
-                  <textarea id="cfgTermsSorteos" class="form-control" rows="3"></textarea>
-                </div>
-                <div class="form-group">
-                  <label for="cfgTermsReclamo">🎁 Cómo se reclaman los premios</label>
-                  <textarea id="cfgTermsReclamo" class="form-control" rows="3"></textarea>
-                </div>
-                <div class="form-group">
-                  <label for="cfgTermsGenerales">📋 Condiciones de reserva y pago</label>
-                  <textarea id="cfgTermsGenerales" class="form-control" rows="3"></textarea>
-                </div>
-              </div>
-            </div>
-
-            <button id="btnSaveConfig" type="submit" class="btn btn-primary">💾 Guardar toda la configuración</button>
+            <button id="btnSaveProfPin" type="submit" class="btn btn-primary">💾 Actualizar contraseña</button>
           </form>
         </div>
       </div>
@@ -1352,9 +1285,6 @@
           <div class="form-group">
             <label for="edCategoria">Categoría</label>
             <select id="edCategoria" class="form-control">
-              <option value="Grupo Día a Día ($50k)">Grupo Día a Día ($50k)</option>
-              <option value="Souvenir Panamá ($100k)">Souvenir Panamá ($100k)</option>
-              <option value="Café Geisha ($300k)">Café Geisha ($300k)</option>
               <option value="Aporte Libre">Aporte Libre</option>
             </select>
           </div>
@@ -1392,7 +1322,9 @@
 
   <div id="toast" class="toast"></div>
 
-  <?!= include('Assets'); ?>
-  <?!= include('AdminScript'); ?>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/admin.js"></script>
 </body>
 </html>

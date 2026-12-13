@@ -26,17 +26,30 @@ window.PanamaAPI = (function () {
       tickets: [],
       donations: [],
       winners: [],
-      users: [{
-        user_id: 'cesar',
-        nombre: 'César Augusto Gutiérrez',
-        rol: 'master',
-        password: 'panama2027',
-        activo: 'true',
-        whatsapp: '573188741217',
-        notas: 'Usuario Maestro (Creador)',
-        created_at: '2026-12-12',
-        campaign_id: 'panama-uniajc-2027'
-      }],
+      users: [
+        {
+          user_id: 'admin',
+          nombre: 'Administrador Rifity',
+          rol: 'master',
+          password: 'panama2027',
+          activo: 'true',
+          whatsapp: '573188741217',
+          notas: 'Super Administrador de Rifity',
+          created_at: '2026-12-12',
+          campaign_id: ''
+        },
+        {
+          user_id: 'cesar',
+          nombre: 'César Augusto Gutiérrez',
+          rol: 'estudiante',
+          password: 'panama2027',
+          activo: 'true',
+          whatsapp: '573188741217',
+          notas: 'Vendedor Panamá 2027',
+          created_at: '2026-12-12',
+          campaign_id: 'panama-uniajc-2027'
+        }
+      ],
       campaigns: [{
         campaign_id: 'panama-uniajc-2027',
         nombre: 'Rumbo a Panamá 2027',
@@ -251,14 +264,14 @@ window.PanamaAPI = (function () {
       return Promise.resolve({ ok: true, id, message: '¡Gracias por tu aporte!' });
     }
 
-    const reqUser = String(body.user || 'cesar').trim().toLowerCase() || 'cesar';
+    const reqUser = String(body.user || 'admin').trim().toLowerCase() || 'admin';
     const userRec = store.users.find((u) => u.user_id === reqUser);
 
     if (action === 'adminLogin') {
       const valid = userRec && userRec.activo !== 'false' && String(body.pin || '').trim() === String(userRec.password || store.pin);
       return Promise.resolve(valid
-        ? { ok: true, user: { user_id: userRec.user_id, nombre: userRec.nombre, rol: userRec.rol, whatsapp: userRec.whatsapp } }
-        : { ok: false, error: 'Usuario o contraseña incorrectos (por defecto: cesar / panama2027)' });
+        ? { ok: true, user: { user_id: userRec.user_id, nombre: userRec.nombre, rol: userRec.rol, whatsapp: userRec.whatsapp, campaign_id: userRec.campaign_id || '' } }
+        : { ok: false, error: 'Usuario o contraseña incorrectos (Super Admin: admin / panama2027)' });
     }
 
     if (!userRec || userRec.activo === 'false' || String(body.pin || '').trim() !== String(userRec.password || store.pin)) {
@@ -307,7 +320,7 @@ window.PanamaAPI = (function () {
         users: userRec.rol === 'master' ? store.users : [],
         overview: overviewRows,
         hasPurgeTrigger: false,
-        config: Object.assign({}, store.config, { tenant_id: reqUser, is_master_page: reqUser === 'cesar', campaign_id: userCampId }),
+        config: Object.assign({}, store.config, (userCamp && userCamp.config) || {}, { tenant_id: reqUser, is_master_page: false, campaign_id: userCampId }),
         stats: computeLocalStats({ tickets: userTickets, donations: userDonations, config: store.config })
       });
     }
@@ -359,6 +372,20 @@ window.PanamaAPI = (function () {
       ensureDemoCampaigns(store);
       saveDemoStore(store);
       return Promise.resolve({ ok: true, campaign_id: cid, message: 'Campaña guardada.' });
+    }
+
+    if (action === 'saveCampaignTemplate') {
+      const cid = String(body.campaign_id || userRec.campaign_id || 'panama-uniajc-2027').trim().toLowerCase();
+      const camp = store.campaigns.find((c) => c.campaign_id === cid);
+      if (!camp) return Promise.resolve({ ok: false, error: 'Campaña no encontrada.' });
+      if (body.visual_mode !== undefined) camp.visual_mode = body.visual_mode;
+      if (body.banner_imagen_url !== undefined) camp.banner_imagen_url = body.banner_imagen_url;
+      if (body.ruta_titulo !== undefined) camp.ruta_titulo = body.ruta_titulo;
+      if (body.hero_pill !== undefined) camp.hero_pill = body.hero_pill;
+      camp.config = Object.assign({}, camp.config || {}, body.config || {});
+      ensureDemoCampaigns(store);
+      saveDemoStore(store);
+      return Promise.resolve({ ok: true, campaign_id: cid, message: 'Plantilla guardada.' });
     }
 
     if (action === 'purgeCampaignData') {
@@ -528,8 +555,8 @@ window.PanamaAPI = (function () {
 
   function withAuth(auth, extra) {
     const authObj = (auth && typeof auth === 'object')
-      ? { user: auth.user || 'cesar', pin: auth.pin || '' }
-      : { user: 'cesar', pin: auth || '' };
+      ? { user: auth.user || 'admin', pin: auth.pin || '' }
+      : { user: 'admin', pin: auth || '' };
     return Object.assign(authObj, extra || {});
   }
 
@@ -539,7 +566,7 @@ window.PanamaAPI = (function () {
     getPublicData: (u, c) => requestGet({ action: 'public', u: u || '', c: c || '' }),
     reserveTicket: (data) => requestPost(Object.assign({ action: 'reserveTicket' }, data)),
     createDonation: (data) => requestPost(Object.assign({ action: 'createDonation' }, data)),
-    adminLogin: (user, pin) => requestPost({ action: 'adminLogin', user: user || 'cesar', pin }),
+    adminLogin: (user, pin) => requestPost({ action: 'adminLogin', user: user || 'admin', pin }),
     getAdminData: (auth) => requestPost(withAuth(auth, { action: 'getAdminData' })),
     addTickets: (auth, numeros, precio) => requestPost(withAuth(auth, { action: 'addTickets', numeros, precio })),
     updateTicket: (auth, ticketData) => requestPost(withAuth(auth, Object.assign({ action: 'updateTicket' }, ticketData))),
@@ -560,6 +587,7 @@ window.PanamaAPI = (function () {
     updateUser: (auth, userData) => requestPost(withAuth(auth, Object.assign({ action: 'updateUser' }, userData))),
     deleteUser: (auth, user_id) => requestPost(withAuth(auth, { action: 'deleteUser', user_id })),
     saveCampaign: (auth, campaignData) => requestPost(withAuth(auth, Object.assign({ action: 'saveCampaign' }, campaignData))),
+    saveCampaignTemplate: (auth, templateData) => requestPost(withAuth(auth, Object.assign({ action: 'saveCampaignTemplate' }, templateData))),
     purgeCampaignData: (auth, campaign_id) => requestPost(withAuth(auth, { action: 'purgeCampaignData', campaign_id })),
     installPurgeTrigger: (auth) => requestPost(withAuth(auth, { action: 'installPurgeTrigger' })),
     uploadCampaignAsset: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadCampaignAsset' }, imgData)))

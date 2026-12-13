@@ -116,7 +116,7 @@
       );
     }).join('');
 
-    if (isMaster && c.sec_patrocinador_plan !== 'false') {
+    if (c.sec_patrocinador_plan === 'true' && c.patrocinador_titulo) {
       const spBadge = c.patrocinador_badge || '📱 Patrocinador Oficial';
       const spTitle = c.patrocinador_titulo || 'Patrocinador de Contenido · iPhone Pro';
       const spSub = c.patrocinador_subtitulo || 'Patrocinio en especie (iPhone de última categoría Pro)';
@@ -266,12 +266,28 @@
     const heroPill = document.getElementById('heroPill');
     if (heroPill) heroPill.textContent = c.campaign_hero_pill || '🎓 Movilidad Académica y Empresarial Internacional · Mayo 2027';
 
+    const univLogoWrap = document.getElementById('heroUniversityLogoWrap');
+    const univLogoImg = document.getElementById('heroUniversityLogo');
+    const univLogoUrl = String(c.universidad_logo_url || '').trim();
+    if (univLogoWrap && univLogoImg) {
+      if (univLogoUrl) {
+        univLogoImg.src = univLogoUrl;
+        univLogoImg.alt = c.campaign_institucion || c.mision_tag || 'Logo institucional';
+        univLogoWrap.style.display = 'flex';
+      } else {
+        univLogoImg.src = '';
+        univLogoWrap.style.display = 'none';
+      }
+    }
+
     const isRifaMode = c.campaign_visual_mode === 'rifa';
+    const originName = c.ciudad_origen || 'Cali, Colombia';
+    const destName = c.ciudad_destino || 'Ciudad de Panamá';
     const mapTitle = document.getElementById('mapCardTitle');
     if (mapTitle) {
       mapTitle.textContent = isRifaMode
         ? (c.campaign_ruta_titulo || ('🎟️ ' + (c.campaign_nombre || 'Campaña Oficial')))
-        : (c.campaign_ruta_titulo || '🌎 Ruta Cali (Colombia) → Ciudad de Panamá');
+        : (c.campaign_ruta_titulo || ('🌎 Ruta ' + originName + ' → ' + destName));
     }
 
     const mapWrap = document.getElementById('mapCanvasWrap');
@@ -411,28 +427,36 @@
     document.getElementById('termsReclamo').textContent = c.terminos_reclamo || d.terminos_reclamo;
     document.getElementById('termsGenerales').textContent = c.terminos_generales || d.terminos_generales;
 
-    // 3 estados del mapa (si solo se sube 1 imagen, se usa para los 3 estados)
+    // 3 estados y ruta dinámica del mapa (si solo se sube 1 imagen, se usa para los 3 estados)
     if (flightMap) {
+      if (typeof flightMap.setRoute === 'function') {
+        flightMap.setRoute({
+          originName: c.ciudad_origen || 'Cali, Colombia',
+          originLat: c.origen_lat,
+          originLng: c.origen_lng,
+          destName: c.ciudad_destino || 'Ciudad de Panamá',
+          destLat: c.destino_lat,
+          destLng: c.destino_lng,
+          subtitleOrigin: c.campaign_institucion || c.mision_tag || '',
+          subtitleDest: c.campaign_nombre || ''
+        });
+      }
       const customCol = String(c.colombia_imagen_url || '').trim();
       const customPlane = String(c.avion_imagen_url || '').trim();
       const customPan = String(c.panama_imagen_url || '').trim();
       const uploaded = [customCol, customPlane, customPan].filter(Boolean);
+      const genericPlane = window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
       if (uploaded.length === 1) {
         const single = uploaded[0];
         flightMap.loadColombiaImage(single);
         flightMap.loadPlaneImage(single);
         flightMap.loadPanamaImage(single);
-      } else if (isMaster) {
-        flightMap.loadColombiaImage(customCol || window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE);
-        flightMap.loadPlaneImage(customPlane || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE);
-        flightMap.loadPanamaImage(customPan || window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE);
       } else {
-        const genericPlane = window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
         flightMap.loadColombiaImage(customCol || genericPlane);
         flightMap.loadPlaneImage(customPlane || genericPlane);
         flightMap.loadPanamaImage(customPan || genericPlane);
       }
-      flightMap.setDemoClickEnabled(!isRifaMode && isMaster && c.modo_demo_mapa !== 'false');
+      flightMap.setDemoClickEnabled(!isRifaMode && c.modo_demo_mapa === 'true');
     }
   }
 
@@ -884,18 +908,15 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    const isDefaultMasterBoot = (!tenantId || tenantId === 'cesar') && (!campaignId || campaignId === 'panama-uniajc-2027');
     flightMap = new window.PanamaFlightMap.FlightMap('flightMapCanvas', {
-      demoClickEnabled: isDefaultMasterBoot,
+      demoClickEnabled: false,
       onDemoStateChange: (demoPct, label) => {
         document.getElementById('progressPct').textContent = demoPct + '%';
         document.getElementById('progressBarFill').style.width = demoPct + '%';
         showToast(label);
       }
     });
-    if (isDefaultMasterBoot) {
-      applyConfig();
-    } else if (flightMap) {
+    if (flightMap) {
       const genericPlane = window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
       flightMap.loadColombiaImage(genericPlane);
       flightMap.loadPlaneImage(genericPlane);

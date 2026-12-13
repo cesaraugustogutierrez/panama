@@ -1,10 +1,69 @@
 /**
- * Mapa Interactivo Tierra: Cali (UNIAJC, Colombia) -> Ciudad de Panamá
+ * Mapa Interactivo Dinámico: Origen configurable -> Destino configurable
  * - Modo Día / Noche automático según la zona horaria de Colombia (America/Bogota).
- * - El avión avanza proporcionalmente al % de boletas vendidas.
+ * - El avión avanza proporcionalmente al % de boletas vendidas y se orienta hacia el destino.
  * - Soporta imagen personalizable de 1000x1000 px escalada limpiamente.
  */
+window.RIFITY_CITIES = [
+  { id: 'cali', name: 'Cali, Colombia', lat: 3.4516, lng: -76.532, group: 'Colombia' },
+  { id: 'bogota', name: 'Bogotá, Colombia', lat: 4.711, lng: -74.0721, group: 'Colombia' },
+  { id: 'medellin', name: 'Medellín, Colombia', lat: 6.2442, lng: -75.5812, group: 'Colombia' },
+  { id: 'barranquilla', name: 'Barranquilla, Colombia', lat: 10.9685, lng: -74.7813, group: 'Colombia' },
+  { id: 'cartagena', name: 'Cartagena, Colombia', lat: 10.391, lng: -75.4794, group: 'Colombia' },
+  { id: 'santa-marta', name: 'Santa Marta, Colombia', lat: 11.2408, lng: -74.199, group: 'Colombia' },
+  { id: 'bucaramanga', name: 'Bucaramanga, Colombia', lat: 7.1193, lng: -73.1227, group: 'Colombia' },
+  { id: 'pereira', name: 'Pereira, Colombia', lat: 4.8133, lng: -75.6961, group: 'Colombia' },
+  { id: 'manizales', name: 'Manizales, Colombia', lat: 5.0703, lng: -75.5138, group: 'Colombia' },
+  { id: 'armenia', name: 'Armenia, Colombia', lat: 4.5339, lng: -75.6811, group: 'Colombia' },
+  { id: 'pasto', name: 'Pasto, Colombia', lat: 1.2136, lng: -77.2811, group: 'Colombia' },
+  { id: 'cucuta', name: 'Cúcuta, Colombia', lat: 7.8939, lng: -72.5078, group: 'Colombia' },
+  { id: 'san-andres', name: 'San Andrés, Colombia', lat: 12.5847, lng: -81.7006, group: 'Colombia' },
+  { id: 'panama', name: 'Ciudad de Panamá', lat: 8.9824, lng: -79.5199, group: 'Centroamérica y Caribe' },
+  { id: 'san-jose', name: 'San José, Costa Rica', lat: 9.9281, lng: -84.0907, group: 'Centroamérica y Caribe' },
+  { id: 'cdmx', name: 'Ciudad de México', lat: 19.4326, lng: -99.1332, group: 'Centroamérica y Caribe' },
+  { id: 'cancun', name: 'Cancún, México', lat: 21.1619, lng: -86.8515, group: 'Centroamérica y Caribe' },
+  { id: 'punta-cana', name: 'Punta Cana, Rep. Dominicana', lat: 18.5601, lng: -68.3725, group: 'Centroamérica y Caribe' },
+  { id: 'la-habana', name: 'La Habana, Cuba', lat: 23.1136, lng: -82.3666, group: 'Centroamérica y Caribe' },
+  { id: 'lima', name: 'Lima, Perú', lat: -12.0464, lng: -77.0428, group: 'Sudamérica' },
+  { id: 'cusco', name: 'Cusco, Perú', lat: -13.5319, lng: -71.9675, group: 'Sudamérica' },
+  { id: 'quito', name: 'Quito, Ecuador', lat: -0.1807, lng: -78.4678, group: 'Sudamérica' },
+  { id: 'guayaquil', name: 'Guayaquil, Ecuador', lat: -2.1709, lng: -79.9224, group: 'Sudamérica' },
+  { id: 'buenos-aires', name: 'Buenos Aires, Argentina', lat: -34.6037, lng: -58.3816, group: 'Sudamérica' },
+  { id: 'santiago', name: 'Santiago, Chile', lat: -33.4489, lng: -70.6693, group: 'Sudamérica' },
+  { id: 'sao-paulo', name: 'São Paulo, Brasil', lat: -23.5505, lng: -46.6333, group: 'Sudamérica' },
+  { id: 'rio', name: 'Río de Janeiro, Brasil', lat: -22.9068, lng: -43.1729, group: 'Sudamérica' },
+  { id: 'montevideo', name: 'Montevideo, Uruguay', lat: -34.9011, lng: -56.1645, group: 'Sudamérica' },
+  { id: 'miami', name: 'Miami, EE. UU.', lat: 25.7617, lng: -80.1918, group: 'Norteamérica y Europa' },
+  { id: 'orlando', name: 'Orlando, EE. UU.', lat: 28.5383, lng: -81.3792, group: 'Norteamérica y Europa' },
+  { id: 'new-york', name: 'Nueva York, EE. UU.', lat: 40.7128, lng: -74.006, group: 'Norteamérica y Europa' },
+  { id: 'toronto', name: 'Toronto, Canadá', lat: 43.6532, lng: -79.3832, group: 'Norteamérica y Europa' },
+  { id: 'madrid', name: 'Madrid, España', lat: 40.4168, lng: -3.7038, group: 'Norteamérica y Europa' },
+  { id: 'barcelona', name: 'Barcelona, España', lat: 41.3874, lng: 2.1686, group: 'Norteamérica y Europa' },
+  { id: 'paris', name: 'París, Francia', lat: 48.8566, lng: 2.3522, group: 'Norteamérica y Europa' },
+  { id: 'londres', name: 'Londres, Reino Unido', lat: 51.5072, lng: -0.1276, group: 'Norteamérica y Europa' },
+  { id: 'roma', name: 'Roma, Italia', lat: 41.9028, lng: 12.4964, group: 'Norteamérica y Europa' },
+  { id: 'amsterdam', name: 'Ámsterdam, Países Bajos', lat: 52.3676, lng: 4.9041, group: 'Norteamérica y Europa' }
+];
+
 window.PanamaFlightMap = (function () {
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const R = 6371;
+    const toRad = (d) => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function findCityByName(name) {
+    const clean = String(name || '').trim().toLowerCase();
+    if (!clean) return null;
+    return window.RIFITY_CITIES.find((c) => c.name.toLowerCase() === clean) ||
+      window.RIFITY_CITIES.find((c) => clean.includes(c.name.split(',')[0].toLowerCase())) ||
+      null;
+  }
+
   class FlightMap {
     constructor(canvasId, options = {}) {
       this.canvas = document.getElementById(canvasId);
@@ -14,6 +73,11 @@ window.PanamaFlightMap = (function () {
       this.displayProgress = 0; // 0..1 animado suavemente
       this.themeMode = 'auto'; // 'auto' | 'day' | 'night'
       this.stats = { vendidas: 0, totalBoletas: 0, porcentajeAvance: 0 };
+      this.origin = { name: 'Cali, Colombia', lat: 3.4516, lng: -76.532, sub: '' };
+      this.dest = { name: 'Ciudad de Panamá', lat: 8.9824, lng: -79.5199, sub: '' };
+      this.distanceKm = 690;
+      this.isRegionalPanama = true;
+      this.bounds = { minLon: -83.5, maxLon: -72.0, minLat: 1.5, maxLat: 11.2 };
       this.planeImg = new Image();
       this.planeLoaded = false;
       this.planeSrc = options.planeImageUrl || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
@@ -55,6 +119,7 @@ window.PanamaFlightMap = (function () {
       this.loadPanamaImage(this.panamaSrc);
       this.bindEvents();
       this.resize();
+      if (options.route) this.setRoute(options.route);
       // Observa cambios de tamaño (clave dentro del iframe de Google Apps Script)
       if (typeof ResizeObserver !== 'undefined' && this.canvas.parentElement) {
         this._ro = new ResizeObserver(() => this.resize());
@@ -86,6 +151,62 @@ window.PanamaFlightMap = (function () {
 
     setThemeMode(mode) {
       this.themeMode = mode;
+    }
+
+    setRoute(route = {}) {
+      const oCity = findCityByName(route.originName);
+      const dCity = findCityByName(route.destName);
+      const rawOLat = Number(route.originLat);
+      const rawOLng = Number(route.originLng);
+      const rawDLat = Number(route.destLat);
+      const rawDLng = Number(route.destLng);
+
+      const oLat = Number.isFinite(rawOLat) && route.originLat !== '' && route.originLat !== undefined
+        ? rawOLat : (oCity ? oCity.lat : 3.4516);
+      const oLng = Number.isFinite(rawOLng) && route.originLng !== '' && route.originLng !== undefined
+        ? rawOLng : (oCity ? oCity.lng : -76.532);
+      const dLat = Number.isFinite(rawDLat) && route.destLat !== '' && route.destLat !== undefined
+        ? rawDLat : (dCity ? dCity.lat : 8.9824);
+      const dLng = Number.isFinite(rawDLng) && route.destLng !== '' && route.destLng !== undefined
+        ? rawDLng : (dCity ? dCity.lng : -79.5199);
+
+      this.origin = {
+        name: String(route.originName || (oCity ? oCity.name : 'Cali, Colombia')).trim() || 'Origen',
+        lat: oLat,
+        lng: oLng,
+        sub: String(route.subtitleOrigin || '').trim()
+      };
+      this.dest = {
+        name: String(route.destName || (dCity ? dCity.name : 'Ciudad de Panamá')).trim() || 'Destino',
+        lat: dLat,
+        lng: dLng,
+        sub: String(route.subtitleDest || '').trim()
+      };
+      this.distanceKm = Math.max(10, Math.round(haversineKm(oLat, oLng, dLat, dLng)));
+      this.isRegionalPanama = (
+        oLng >= -83.2 && oLng <= -72.3 && oLat >= 1.8 && oLat <= 11.0 &&
+        dLng >= -83.2 && dLng <= -72.3 && dLat >= 1.8 && dLat <= 11.0
+      );
+
+      if (this.isRegionalPanama) {
+        this.bounds = { minLon: -83.5, maxLon: -72.0, minLat: 1.5, maxLat: 11.2 };
+      } else {
+        const aspect = (this.width && this.height) ? (this.width / this.height) : 1.7;
+        let lonSpan = Math.max(24, Math.abs(oLng - dLng) * 1.75);
+        let latSpan = Math.max(16, Math.abs(oLat - dLat) * 1.9);
+        if (lonSpan / latSpan < aspect * 0.78) {
+          lonSpan = latSpan * aspect * 0.85;
+        } else if (lonSpan / latSpan > aspect * 1.65) {
+          latSpan = lonSpan / (aspect * 1.35);
+        }
+        const midLon = (oLng + dLng) * 0.5;
+        const midLat = (oLat + dLat) * 0.5;
+        const minLat = Math.max(-68, midLat - latSpan * 0.5);
+        const maxLat = Math.min(78, midLat + latSpan * 0.5);
+        const minLon = Math.max(-175, midLon - lonSpan * 0.5);
+        const maxLon = Math.min(175, midLon + lonSpan * 0.5);
+        this.bounds = { minLon, maxLon, minLat, maxLat };
+      }
     }
 
     setDemoClickEnabled(enabled) {
@@ -155,9 +276,9 @@ window.PanamaFlightMap = (function () {
         this.demoStateIndex = (this.demoStateIndex + 1) % 3;
       }
       const states = [
-        { pct: 0, label: 'Estado 1/3 · Inicio en Cali, Colombia (0%)' },
-        { pct: 50, label: 'Estado 2/3 · En vuelo hacia Panamá (50%)' },
-        { pct: 100, label: 'Estado 3/3 · ¡Llegamos a Panamá! (100%)' }
+        { pct: 0, label: 'Estado 1/3 · Salida desde ' + this.origin.name + ' (0%)' },
+        { pct: 50, label: 'Estado 2/3 · En vuelo hacia ' + this.dest.name + ' (50%)' },
+        { pct: 100, label: 'Estado 3/3 · ¡Llegamos a ' + this.dest.name + '! (100%)' }
       ];
       const chosen = states[this.demoStateIndex];
       this.progress = chosen.pct / 100;
@@ -318,23 +439,32 @@ window.PanamaFlightMap = (function () {
       ctx.closePath();
     }
 
-    // Proyección geográfica aproximada de la región (Lon: -83.5 a -72.0, Lat: 1.5 a 11.5)
+    // Proyección geográfica dinámica según los límites de la ruta activa
     project(lon, lat) {
-      const minLon = -83.5, maxLon = -72.0;
-      const minLat = 1.5, maxLat = 11.2;
-      const x = ((lon - minLon) / (maxLon - minLon)) * this.width;
-      const y = (1 - (lat - minLat) / (maxLat - minLat)) * this.height;
+      const b = this.bounds || { minLon: -83.5, maxLon: -72.0, minLat: 1.5, maxLat: 11.2 };
+      const x = ((lon - b.minLon) / Math.max(1e-6, b.maxLon - b.minLon)) * this.width;
+      const y = (1 - (lat - b.minLat) / Math.max(1e-6, b.maxLat - b.minLat)) * this.height;
       return { x, y };
     }
 
     getRoutePoints() {
-      const cali = this.project(-76.532, 3.4516);
-      const panama = this.project(-79.5199, 8.9824);
-      // Punto de control suave hacia el Pacífico/Golfo de Panamá para una trayectoria aérea realista
-      const ctrl = {
-        x: (cali.x + panama.x) * 0.5 - this.width * 0.06,
-        y: (cali.y + panama.y) * 0.5 - this.height * 0.04
-      };
+      const cali = this.project(this.origin.lng, this.origin.lat);
+      const panama = this.project(this.dest.lng, this.dest.lat);
+      const midX = (cali.x + panama.x) * 0.5;
+      const midY = (cali.y + panama.y) * 0.5;
+      const dx = panama.x - cali.x;
+      const dy = panama.y - cali.y;
+      const len = Math.max(1, Math.hypot(dx, dy));
+      const arcLift = Math.min(72, len * 0.16);
+      const ctrl = this.isRegionalPanama
+        ? {
+            x: midX - this.width * 0.06,
+            y: midY - this.height * 0.04
+          }
+        : {
+            x: midX - (dy / len) * arcLift * (dx >= 0 ? -0.35 : 0.35),
+            y: midY - arcLift
+          };
       return { cali, panama, ctrl };
     }
 
@@ -416,14 +546,17 @@ window.PanamaFlightMap = (function () {
       ctx.save();
       ctx.strokeStyle = night ? 'rgba(120, 175, 255, 0.08)' : 'rgba(255, 255, 255, 0.14)';
       ctx.lineWidth = 1;
-      for (let lon = -83; lon <= -72; lon += 2) {
-        const a = this.project(lon, 1.5);
-        const b = this.project(lon, 11.2);
+      const bnd = this.bounds || { minLon: -83.5, maxLon: -72.0, minLat: 1.5, maxLat: 11.2 };
+      const lonStep = Math.max(2, Math.round((bnd.maxLon - bnd.minLon) / 6));
+      const latStep = Math.max(2, Math.round((bnd.maxLat - bnd.minLat) / 5));
+      for (let lon = Math.ceil(bnd.minLon); lon <= Math.floor(bnd.maxLon); lon += lonStep) {
+        const a = this.project(lon, bnd.minLat);
+        const b = this.project(lon, bnd.maxLat);
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       }
-      for (let lat = 2; lat <= 11; lat += 2) {
-        const a = this.project(-83.5, lat);
-        const b = this.project(-72.0, lat);
+      for (let lat = Math.ceil(bnd.minLat); lat <= Math.floor(bnd.maxLat); lat += latStep) {
+        const a = this.project(bnd.minLon, lat);
+        const b = this.project(bnd.maxLon, lat);
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       }
       ctx.restore();
@@ -461,75 +594,81 @@ window.PanamaFlightMap = (function () {
         ctx.beginPath(); ctx.arc(w - 60, 48, 120, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 2. Masas continentales (Colombia, Panamá y Costa Rica estilizados)
+      // 2. Masas continentales
       const landFill = night ? '#122645' : '#2E9E6B';
       const landFillPanama = night ? '#173259' : '#38B27A';
       const landStroke = night ? 'rgba(96, 165, 250, 0.45)' : 'rgba(255, 255, 255, 0.55)';
 
-      // Colombia (occidente, centro y costa Caribe)
-      const colombiaPoly = [
-        [-77.8, 8.6], [-77.3, 8.2], [-76.8, 7.9], [-76.5, 8.5], [-75.6, 9.5],
-        [-75.5, 10.4], [-74.8, 11.0], [-73.5, 11.2], [-72.0, 11.2], [-72.0, 1.5],
-        [-78.9, 1.5], [-78.7, 2.0], [-77.9, 2.7], [-77.1, 3.8], [-77.4, 4.4],
-        [-77.3, 5.5], [-77.7, 6.4], [-78.0, 7.2]
-      ];
-      this.drawPolygon(colombiaPoly, landFill, landStroke, 1.8);
+      if (this.isRegionalPanama) {
+        const colombiaPoly = [
+          [-77.8, 8.6], [-77.3, 8.2], [-76.8, 7.9], [-76.5, 8.5], [-75.6, 9.5],
+          [-75.5, 10.4], [-74.8, 11.0], [-73.5, 11.2], [-72.0, 11.2], [-72.0, 1.5],
+          [-78.9, 1.5], [-78.7, 2.0], [-77.9, 2.7], [-77.1, 3.8], [-77.4, 4.4],
+          [-77.3, 5.5], [-77.7, 6.4], [-78.0, 7.2]
+        ];
+        this.drawPolygon(colombiaPoly, landFill, landStroke, 1.8);
 
-      // Cordillera de los Andes (relieve decorativo en Colombia)
-      const andesPoly = [
-        [-77.1, 1.5], [-76.2, 3.6], [-75.6, 5.8], [-74.8, 7.5],
-        [-73.5, 6.5], [-74.5, 4.2], [-75.3, 1.5]
-      ];
-      this.drawPolygon(andesPoly, night ? 'rgba(30, 58, 105, 0.5)' : 'rgba(34, 134, 88, 0.55)', null);
+        const andesPoly = [
+          [-77.1, 1.5], [-76.2, 3.6], [-75.6, 5.8], [-74.8, 7.5],
+          [-73.5, 6.5], [-74.5, 4.2], [-75.3, 1.5]
+        ];
+        this.drawPolygon(andesPoly, night ? 'rgba(30, 58, 105, 0.5)' : 'rgba(34, 134, 88, 0.55)', null);
 
-      // Istmo de Panamá + extremo sur de Costa Rica
-      const panamaPoly = [
-        [-83.5, 9.6], [-82.6, 9.5], [-81.7, 9.0], [-80.6, 9.1], [-79.9, 9.35],
-        [-79.1, 9.55], [-78.1, 9.15], [-77.5, 8.65], [-77.8, 8.0], [-78.1, 7.3],
-        [-78.4, 7.8], [-78.6, 8.3], [-79.3, 8.95], [-79.7, 8.7], [-80.1, 8.2],
-        [-80.4, 7.4], [-80.9, 7.3], [-81.1, 7.8], [-81.9, 8.2], [-82.8, 8.2],
-        [-83.5, 8.6]
-      ];
-      this.drawPolygon(panamaPoly, landFillPanama, landStroke, 1.8);
+        const panamaPoly = [
+          [-83.5, 9.6], [-82.6, 9.5], [-81.7, 9.0], [-80.6, 9.1], [-79.9, 9.35],
+          [-79.1, 9.55], [-78.1, 9.15], [-77.5, 8.65], [-77.8, 8.0], [-78.1, 7.3],
+          [-78.4, 7.8], [-78.6, 8.3], [-79.3, 8.95], [-79.7, 8.7], [-80.1, 8.2],
+          [-80.4, 7.4], [-80.9, 7.3], [-81.1, 7.8], [-81.9, 8.2], [-82.8, 8.2],
+          [-83.5, 8.6]
+        ];
+        this.drawPolygon(panamaPoly, landFillPanama, landStroke, 1.8);
 
-      // Canal de Panamá (línea celeste brillante cruzando el istmo)
-      const canalStart = this.project(-79.92, 9.36);
-      const canalEnd = this.project(-79.55, 8.92);
-      ctx.save();
-      ctx.strokeStyle = night ? '#38BDF8' : '#7DD3FC';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(canalStart.x, canalStart.y);
-      ctx.lineTo(canalEnd.x, canalEnd.y);
-      ctx.stroke();
-      ctx.restore();
+        const canalStart = this.project(-79.92, 9.36);
+        const canalEnd = this.project(-79.55, 8.92);
+        ctx.save();
+        ctx.strokeStyle = night ? '#38BDF8' : '#7DD3FC';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(canalStart.x, canalStart.y);
+        ctx.lineTo(canalEnd.x, canalEnd.y);
+        ctx.stroke();
+        ctx.restore();
 
-      // Etiquetas de océanos y países
-      ctx.save();
-      ctx.font = '600 11px Inter, system-ui, sans-serif';
-      ctx.fillStyle = night ? 'rgba(148, 197, 255, 0.45)' : 'rgba(255, 255, 255, 0.6)';
-      const pCaribe = this.project(-77.8, 10.4);
-      ctx.fillText('MAR CARIBE', pCaribe.x, pCaribe.y);
-      const pPac = this.project(-81.8, 5.2);
-      ctx.fillText('OCÉANO PACÍFICO', pPac.x, pPac.y);
+        ctx.save();
+        ctx.font = '600 11px Inter, system-ui, sans-serif';
+        ctx.fillStyle = night ? 'rgba(148, 197, 255, 0.45)' : 'rgba(255, 255, 255, 0.6)';
+        const pCaribe = this.project(-77.8, 10.4);
+        ctx.fillText('MAR CARIBE', pCaribe.x, pCaribe.y);
+        const pPac = this.project(-81.8, 5.2);
+        ctx.fillText('OCÉANO PACÍFICO', pPac.x, pPac.y);
 
-      ctx.font = '700 13px Inter, system-ui, sans-serif';
-      ctx.fillStyle = night ? 'rgba(226, 232, 240, 0.5)' : 'rgba(255, 255, 255, 0.78)';
-      const pColLbl = this.project(-75.2, 4.9);
-      ctx.fillText('COLOMBIA', pColLbl.x, pColLbl.y);
-      const pPanLbl = this.project(-81.6, 8.65);
-      ctx.fillText('PANAMÁ', pPanLbl.x, pPanLbl.y);
-      ctx.restore();
+        ctx.font = '700 13px Inter, system-ui, sans-serif';
+        ctx.fillStyle = night ? 'rgba(226, 232, 240, 0.5)' : 'rgba(255, 255, 255, 0.78)';
+        const pColLbl = this.project(-75.2, 4.9);
+        ctx.fillText('COLOMBIA', pColLbl.x, pColLbl.y);
+        const pPanLbl = this.project(-81.6, 8.65);
+        ctx.fillText('PANAMÁ', pPanLbl.x, pPanLbl.y);
+        ctx.restore();
+      } else {
+        const worldPolys = [
+          [[-168, 65], [-140, 70], [-95, 70], [-60, 46], [-75, 35], [-81, 25], [-95, 18], [-105, 20], [-118, 32], [-125, 49]],
+          [[-92, 16], [-83, 15], [-77, 8], [-79, 7], [-85, 10], [-92, 14]],
+          [[-84, 22], [-75, 20], [-74, 21], [-83, 23]],
+          [[-78, 10], [-72, 12], [-62, 10], [-50, 1], [-35, -6], [-40, -22], [-53, -34], [-66, -54], [-74, -50], [-72, -35], [-81, -5], [-78, 2]],
+          [[-9, 36], [-3, 43], [3, 43], [14, 45], [26, 41], [35, 55], [28, 70], [10, 63], [4, 53], [-5, 48]],
+          [[-17, 15], [-6, 35], [11, 37], [32, 31], [43, 12], [51, 11], [40, -10], [28, -33], [18, -34], [12, -15], [9, 4], [-15, 10]],
+          [[28, 41], [42, 42], [60, 58], [105, 72], [140, 62], [132, 42], [118, 24], [100, 13], [80, 9], [68, 24], [52, 26], [35, 34]]
+        ];
+        worldPolys.forEach((poly, idx) => {
+          this.drawPolygon(poly, idx === 2 ? landFillPanama : landFill, landStroke, 1.5);
+        });
+      }
 
       // Luces de ciudades secundarias en modo noche
       if (night) {
-        const cities = [
-          [-75.56, 6.24], // Medellín
-          [-74.07, 4.71], // Bogotá
-          [-75.51, 10.39], // Cartagena
-          [-77.07, 3.88], // Buenaventura
-          [-79.9, 9.35]   // Colón
-        ];
+        const cities = this.isRegionalPanama
+          ? [[-75.56, 6.24], [-74.07, 4.71], [-75.51, 10.39], [-77.07, 3.88], [-79.9, 9.35]]
+          : [[this.origin.lng, this.origin.lat], [this.dest.lng, this.dest.lat]];
         cities.forEach((c) => {
           const pt = this.project(c[0], c[1]);
           const g = ctx.createRadialGradient(pt.x, pt.y, 1, pt.x, pt.y, 10);
@@ -581,9 +720,11 @@ window.PanamaFlightMap = (function () {
         ctx.restore();
       }
 
-      // 4. Pines de Cali y Ciudad de Panamá
-      this.drawPin(cali.x, cali.y, 'Cali (UNIAJC)', '#F5B800', night, 'right');
-      this.drawPin(panama.x, panama.y, 'Ciudad de Panamá', '#22C55E', night, 'left');
+      // 4. Pines de origen y destino dinámicos
+      const originAlign = cali.x >= panama.x ? 'right' : 'left';
+      const destAlign = panama.x <= cali.x ? 'left' : 'right';
+      this.drawPin(cali.x, cali.y, this.origin.name, '#F5B800', night, originAlign);
+      this.drawPin(panama.x, panama.y, this.dest.name, '#22C55E', night, destAlign);
 
       // 5. Renderizado según los 3 estados del vuelo (Colombia 0% | En vuelo 1-99% | Panamá 100%)
       const flightState = this.getFlightState();
@@ -662,6 +803,9 @@ window.PanamaFlightMap = (function () {
 
         ctx.save();
         ctx.translate(activeAnchor.x, activeAnchor.y);
+        if (panama.x - cali.x > 2) {
+          ctx.scale(-1, 1);
+        }
         ctx.rotate(tiltRad);
 
         // Halo suave debajo del avión
@@ -734,8 +878,9 @@ window.PanamaFlightMap = (function () {
       const padX = 9;
       const boxW = textW + padX * 2;
       const boxH = 24;
-      const bx = align === 'left' ? x - boxW - 12 : x + 12;
-      const by = y - boxH / 2;
+      const bxRaw = align === 'left' ? x - boxW - 12 : x + 12;
+      const bx = Math.max(10, Math.min(this.width - boxW - 10, bxRaw));
+      const by = Math.max(10, Math.min(this.height - boxH - 10, y - boxH / 2));
 
       ctx.fillStyle = night ? 'rgba(10, 25, 55, 0.88)' : 'rgba(10, 46, 122, 0.88)';
       this.roundRectPath(ctx, bx, by, boxW, boxH, 12);
@@ -757,25 +902,25 @@ window.PanamaFlightMap = (function () {
 
       if (this.hoverTarget === 'plane') {
         if (flightState === 'colombia') {
-          title = 'Salida desde Cali, Colombia (0%)';
-          sub = '¡Elige tu boleta para iniciar el vuelo hacia Panamá!';
+          title = 'Salida desde ' + this.origin.name + ' (0%)';
+          sub = '¡Elige tu boleta para iniciar el vuelo hacia ' + this.dest.name + '!';
         } else if (flightState === 'panama') {
-          title = '🎉 ¡Meta cumplida! ¡Llegamos a Panamá!';
+          title = '🎉 ¡Meta cumplida! ¡Llegamos a ' + this.dest.name + '!';
           sub = '100% del vuelo completado · ¡Gracias por tu apoyo!';
         } else {
           const pctShown = Math.round(this.displayProgress * 100);
-          const km = Math.round(this.displayProgress * 690);
-          title = `Avance del vuelo: ${this.stats.porcentajeAvance || pctShown}%`;
-          sub = `${this.stats.vendidas || 0} de ${this.stats.totalBoletas || 0} boletas vendidas · ${km} / 690 km`;
+          const km = Math.round(this.displayProgress * this.distanceKm);
+          title = 'Avance del vuelo: ' + (this.stats.porcentajeAvance || pctShown) + '%';
+          sub = (this.stats.vendidas || 0) + ' de ' + (this.stats.totalBoletas || 0) + ' boletas vendidas · ' + km + ' / ' + this.distanceKm + ' km';
         }
       } else if (this.hoverTarget === 'cali') {
         anchor = cali;
-        title = 'Origen: Cali, Colombia';
-        sub = 'Institución Universitaria Antonio José Camacho';
+        title = 'Origen: ' + this.origin.name;
+        sub = this.origin.sub || 'Punto de partida de la campaña';
       } else if (this.hoverTarget === 'panama') {
         anchor = panama;
-        title = 'Destino: Ciudad de Panamá';
-        sub = 'Misión Académica 25 al 30 de mayo de 2027';
+        title = 'Destino: ' + this.dest.name;
+        sub = this.dest.sub || 'Meta oficial de la campaña';
       }
 
       ctx.save();

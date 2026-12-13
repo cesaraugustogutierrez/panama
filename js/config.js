@@ -20,6 +20,8 @@ window.PANAMA_CONFIG = {
 
   // Valores por defecto mientras carga o en modo demo local
   DEFAULTS: {
+    tipo_campana: 'universidad',
+    cantidad_boletas: '40',
     precio_boleta: '50000',
     meta_dinero: '5000000',
     nequi_numero: '3188741217',
@@ -27,6 +29,13 @@ window.PANAMA_CONFIG = {
     nequi_titular: 'César Augusto Gutiérrez',
     whatsapp_numero: '573188741217',
     creator_whatsapp: '573188741217',
+    universidad_logo_url: '',
+    ciudad_origen: 'Cali, Colombia',
+    origen_lat: '3.4516',
+    origen_lng: '-76.532',
+    ciudad_destino: 'Ciudad de Panamá',
+    destino_lat: '8.9824',
+    destino_lng: '-79.5199',
     sync_planes_master: 'false',
     sponsor_nombre: '',
     sponsor_logo_url: '',
