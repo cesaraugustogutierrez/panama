@@ -132,7 +132,14 @@ window.PanamaAPI = (function () {
   async function requestGet(params) {
     const url = getApiUrl();
     if (!url) return handleDemoGet(params);
-    const qs = new URLSearchParams(params).toString();
+    const search = new URLSearchParams();
+    Object.keys(params || {}).forEach((k) => {
+      const v = params[k];
+      if (v !== '' && v !== null && v !== undefined) {
+        search.set(k, String(v));
+      }
+    });
+    const qs = search.toString();
     const res = await fetch(`${url}?${qs}`, { method: 'GET', redirect: 'follow' });
     if (!res.ok) throw new Error('Error de conexión con Google Sheets');
     return res.json();
@@ -191,7 +198,7 @@ window.PanamaAPI = (function () {
     ensureDemoCampaigns(store);
     const uid = String((params && params.u) || 'cesar').trim().toLowerCase() || 'cesar';
     const userRec = store.users.find((u) => u.user_id === uid);
-    const campId = (params && params.c) || (userRec && userRec.campaign_id) || 'panama-uniajc-2027';
+    const campId = (params && (params.camp || params.c)) || (userRec && userRec.campaign_id) || 'panama-uniajc-2027';
     const camp = store.campaigns.find((c) => c.campaign_id === campId) || store.campaigns[0];
     const tickets = store.tickets.filter((t) => (t.user_id || 'cesar') === uid);
     const cfg = Object.assign({}, store.config, (camp && camp.config) || {}, {
@@ -596,7 +603,12 @@ window.PanamaAPI = (function () {
   return {
     isDemoMode,
     getApiUrl,
-    getPublicData: (u, c) => requestGet({ action: 'public', u: u || '', c: c || '' }),
+    getPublicData: (u, c) => {
+      const q = { action: 'public' };
+      if (u) q.u = u;
+      if (c) q.camp = c;
+      return requestGet(q);
+    },
     reserveTicket: (data) => requestPost(Object.assign({ action: 'reserveTicket' }, data)),
     createDonation: (data) => requestPost(Object.assign({ action: 'createDonation' }, data)),
     adminLogin: (user, pin) => requestPost({ action: 'adminLogin', user: user || 'admin', pin }),

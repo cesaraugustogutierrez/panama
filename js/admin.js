@@ -78,7 +78,7 @@
   function getCampaignShareUrl(cid) {
     const base = getPublicBaseHref();
     if (!cid) return base;
-    return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'c=' + encodeURIComponent(cid);
+    return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'camp=' + encodeURIComponent(cid);
   }
 
   function getAdminShareUrl() {
@@ -1139,11 +1139,11 @@
 
     const genericPlane = window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
     document.getElementById('cfgColombiaUrl').value = c.colombia_imagen_url || '';
-    document.getElementById('colombiaPreviewImg').src = c.colombia_imagen_url || genericPlane;
+    applySafeImageSrc(document.getElementById('colombiaPreviewImg'), c.colombia_imagen_url || genericPlane);
     document.getElementById('cfgPlaneUrl').value = c.avion_imagen_url || '';
-    document.getElementById('planePreviewImg').src = c.avion_imagen_url || genericPlane;
+    applySafeImageSrc(document.getElementById('planePreviewImg'), c.avion_imagen_url || genericPlane);
     document.getElementById('cfgPanamaUrl').value = c.panama_imagen_url || '';
-    document.getElementById('panamaPreviewImg').src = c.panama_imagen_url || genericPlane;
+    applySafeImageSrc(document.getElementById('panamaPreviewImg'), c.panama_imagen_url || genericPlane);
 
     const mapDetails = document.getElementById('sellerMapImagesDetails');
     if (mapDetails) {
@@ -1151,8 +1151,10 @@
     }
 
     document.getElementById('cfgCouplePhotoUrl').value = c.foto_pareja_url || '';
-    document.getElementById('couplePhotoPreview').src = c.foto_pareja_url ||
-      (window.PANAMA_CONFIG.DEFAULT_USER_PHOTO_PLACEHOLDER || d.DEFAULT_USER_PHOTO_PLACEHOLDER || 'img/tu-foto-aqui.svg');
+    applySafeImageSrc(
+      document.getElementById('couplePhotoPreview'),
+      c.foto_pareja_url || (window.PANAMA_CONFIG.DEFAULT_USER_PHOTO_PLACEHOLDER || d.DEFAULT_USER_PHOTO_PLACEHOLDER || 'img/tu-foto-aqui.svg')
+    );
 
     renderSellerPlansSummary();
     renderTicketQuotaBanner();
@@ -2167,6 +2169,8 @@
     });
 
     // Imágenes personales del vendedor ("¿Quién soy?" + 3 estados mapa opcionales)
+    const pendingSellerUploaders = [];
+
     function bindAssetImageControl(opts) {
       const fileEl = document.getElementById(opts.fileInputId);
       const uploadBtn = document.getElementById(opts.uploadBtnId);
@@ -2176,22 +2180,12 @@
       if (!fileEl || !uploadBtn || !resetBtn || !previewEl || !urlEl) return;
       const origLabel = uploadBtn.textContent;
 
-      fileEl.addEventListener('change', async (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        try {
-          const previewData = opts.normalize1000
-            ? await normalizeImageTo1000(file)
-            : await compressPhotoForGallery(file);
-          previewEl.src = previewData;
-        } catch (err) {
-          showToast(err.message);
-        }
-      });
-
-      uploadBtn.addEventListener('click', async () => {
+      async function performSellerUpload(fromSaveAll) {
         const file = fileEl.files[0];
-        if (!file) return showToast('Primero selecciona un archivo de imagen.');
+        if (!file) {
+          if (!fromSaveAll) showToast('Primero selecciona un archivo de imagen.');
+          return '';
+        }
         uploadBtn.disabled = true;
         uploadBtn.textContent = 'Subiendo...';
         try {
@@ -2206,17 +2200,38 @@
           });
           if (!res.ok) throw new Error(res.error || 'Error subiendo imagen');
           urlEl.value = res.url || '';
-          previewEl.src = res.url || base64Data;
+          applySafeImageSrc(previewEl, res.url || base64Data);
           fileEl.value = '';
-          showToast(opts.label + ' actualizada.');
-          await refreshAdmin();
+          if (!fromSaveAll) {
+            showToast(opts.label + ' actualizada.');
+            await refreshAdmin();
+          }
+          return res.url || '';
         } catch (err) {
-          showToast(err.message);
+          if (!fromSaveAll) showToast(err.message);
+          else throw err;
+          return '';
         } finally {
           uploadBtn.disabled = false;
           uploadBtn.textContent = origLabel;
         }
+      }
+
+      fileEl.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const previewData = opts.normalize1000
+            ? await normalizeImageTo1000(file)
+            : await compressPhotoForGallery(file);
+          previewEl.src = previewData;
+        } catch (err) {
+          showToast(err.message);
+        }
       });
+
+      uploadBtn.addEventListener('click', () => performSellerUpload(false));
+      pendingSellerUploaders.push(() => (fileEl.files && fileEl.files[0] ? performSellerUpload(true) : Promise.resolve('')));
 
       resetBtn.addEventListener('click', async () => {
         const upd = {};
@@ -2225,7 +2240,7 @@
         if (res.ok) {
           urlEl.value = '';
           fileEl.value = '';
-          previewEl.src = opts.defaultUrl;
+          applySafeImageSrc(previewEl, opts.defaultUrl);
           showToast(opts.label + ' restaurada por defecto.');
           await refreshAdmin();
         }
@@ -2285,27 +2300,30 @@
     // Guardar perfil personal del vendedor (Estudiante / Rifa Personal)
     document.getElementById('configForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const newPin = document.getElementById('cfgNewPin').value.trim();
-      const config = {
-        nequi_numero: document.getElementById('cfgNequi').value.trim(),
-        breb_llave: document.getElementById('cfgBreb').value.trim(),
-        nequi_titular: document.getElementById('cfgNequiTitular').value.trim(),
-        whatsapp_numero: document.getElementById('cfgWhatsapp').value.trim(),
-        nombres_pareja: document.getElementById('cfgCoupleNames').value.trim(),
-        carrera_pareja: document.getElementById('cfgCoupleCareer').value.trim(),
-        foto_pareja_caption: document.getElementById('cfgCouplePhotoCaption').value.trim(),
-        historia_pareja: document.getElementById('cfgCoupleStory').value.trim(),
-        significado_viaje: document.getElementById('cfgTripMeaning').value.trim(),
-        colombia_imagen_url: document.getElementById('cfgColombiaUrl').value.trim(),
-        avion_imagen_url: document.getElementById('cfgPlaneUrl').value.trim(),
-        panama_imagen_url: document.getElementById('cfgPanamaUrl').value.trim(),
-        foto_pareja_url: document.getElementById('cfgCouplePhotoUrl').value.trim()
-      };
-      if (newPin) config.admin_pin = newPin;
-
       const btn = document.getElementById('btnSaveConfig');
       btn.disabled = true;
       try {
+        for (let i = 0; i < pendingSellerUploaders.length; i++) {
+          await pendingSellerUploaders[i]();
+        }
+        const newPin = document.getElementById('cfgNewPin').value.trim();
+        const config = {
+          nequi_numero: document.getElementById('cfgNequi').value.trim(),
+          breb_llave: document.getElementById('cfgBreb').value.trim(),
+          nequi_titular: document.getElementById('cfgNequiTitular').value.trim(),
+          whatsapp_numero: document.getElementById('cfgWhatsapp').value.trim(),
+          nombres_pareja: document.getElementById('cfgCoupleNames').value.trim(),
+          carrera_pareja: document.getElementById('cfgCoupleCareer').value.trim(),
+          foto_pareja_caption: document.getElementById('cfgCouplePhotoCaption').value.trim(),
+          historia_pareja: document.getElementById('cfgCoupleStory').value.trim(),
+          significado_viaje: document.getElementById('cfgTripMeaning').value.trim(),
+          colombia_imagen_url: document.getElementById('cfgColombiaUrl').value.trim(),
+          avion_imagen_url: document.getElementById('cfgPlaneUrl').value.trim(),
+          panama_imagen_url: document.getElementById('cfgPanamaUrl').value.trim(),
+          foto_pareja_url: document.getElementById('cfgCouplePhotoUrl').value.trim()
+        };
+        if (newPin) config.admin_pin = newPin;
+
         const res = await window.PanamaAPI.updateConfig(adminAuth, config);
         if (!res.ok) throw new Error(res.error || 'Error guardando perfil');
         if (newPin) {

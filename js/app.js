@@ -10,6 +10,7 @@
 
   const campaignId = (
     window.PANAMA_CAMPAIGN_ID ||
+    new URLSearchParams(window.location.search).get('camp') ||
     new URLSearchParams(window.location.search).get('c') ||
     ''
   ).trim().toLowerCase();

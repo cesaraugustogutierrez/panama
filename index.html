@@ -9,7 +9,7 @@
   <script>
     (function () {
       var q = new URLSearchParams(window.location.search);
-      if (q.has('u') || q.has('c')) {
+      if (q.has('u') || q.has('camp') || q.has('c')) {
         window.location.replace('campana.html' + window.location.search + window.location.hash);
       }
     })();
@@ -169,10 +169,10 @@
         <p>Pagos directos sin comisiones por boleta vendida. Tu recaudo es 100% tuyo.</p>
       </div>
 
-      <div class="rf-grid-3">
+      <div class="rf-grid-2 rf-plans-grid">
         <div class="rf-price-card">
           <h3>Plan Rifa Independiente</h3>
-          <div class="rf-price-val">$25.000 COP</div>
+          <div class="rf-price-val">$20.000 COP</div>
           <div class="rf-price-unit">1 organizador · vigencia hasta 4 meses</div>
           <ul class="rf-price-list">
             <li>✅ Página pública propia (<code>?u=tunombre</code>)</li>
@@ -181,14 +181,14 @@
             <li>✅ Nequi, Bre-B, WhatsApp y aportes propios</li>
             <li>✅ Soporte e inducción rápida</li>
           </ul>
-          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Quiero%20adquirir%20el%20Plan%20Rifa%20Independiente%20de%20Rifity%20(%2425.000%20COP)." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-navy">Solicitar Plan Independiente</a>
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Quiero%20adquirir%20el%20Plan%20Rifa%20Independiente%20de%20Rifity%20(%2420.000%20COP)." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-navy">Solicitar Plan Independiente</a>
         </div>
 
         <div class="rf-price-card featured">
           <span class="rf-price-badge">⭐ Más Popular · Universidades</span>
           <h3>Plan Grupo / Misión Académica</h3>
-          <div class="rf-price-val">$18.000 COP</div>
-          <div class="rf-price-unit">Por estudiante (mínimo 10 vendedores)</div>
+          <div class="rf-price-val" style="font-size:1.5rem;">Solicitar cotización</div>
+          <div class="rf-price-unit">A medida para universidades, colegios y grupos</div>
           <ul class="rf-price-list">
             <li>✅ Plantilla oficial de campaña (Mapa o Rifa)</li>
             <li>✅ Panel <strong>GRATIS para el Profesor</strong></li>
@@ -196,21 +196,7 @@
             <li>✅ Términos, patrocinador y ganadores globales</li>
             <li>✅ Reactivable en futuros periodos académicos</li>
           </ul>
-          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Me%20interesa%20el%20Plan%20Grupo%20%2F%20Misi%C3%B3n%20Acad%C3%A9mica%20de%20Rifity%20para%20mi%20universidad." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-gold">Cotizar para mi Grupo</a>
-        </div>
-
-        <div class="rf-price-card">
-          <h3>Plan Rifa / Evento Independiente</h3>
-          <div class="rf-price-val">$80.000 COP</div>
-          <div class="rf-price-unit">Por campaña completa · hasta 4 meses</div>
-          <ul class="rf-price-list">
-            <li>✅ Campaña completa en modo Rifa / Banner</li>
-            <li>✅ Hasta 5 vendedores / coordinadores</li>
-            <li>✅ Sección oficial de premios y ganadores</li>
-            <li>✅ Control financiero unificado</li>
-            <li>✅ 30 días de cierre transparente post-sorteo</li>
-          </ul>
-          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Quiero%20el%20Plan%20Rifa%20o%20Evento%20Independiente%20de%20Rifity%20(%2480.000%20COP)." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-navy">Solicitar Plan Evento</a>
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Me%20interesa%20cotizar%20el%20Plan%20Grupo%20%2F%20Misi%C3%B3n%20Acad%C3%A9mica%20de%20Rifity%20para%20mi%20grupo." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-gold">Cotizar para mi Grupo</a>
         </div>
       </div>
     </div>
@@ -231,7 +217,7 @@
 
   <footer class="rf-footer">
     <div class="rf-container">
-      <img src="img/rifity-logo-blanco.png" alt="Rifity" class="rf-footer-logo" />
+      <img src="img/rifity-logo-blanco.webp" alt="Rifity" class="rf-footer-logo" />
       <p style="margin:0 0 6px;"><strong>Rifity</strong> · Plataforma de Control de Boletas, Sorteos y Crowdfunding</p>
       <p style="margin:0 0 10px;opacity:0.75;">Desarrollado por Ing. César Augusto Gutiérrez · <a href="https://cesargutierrez.app" target="_blank" rel="noopener noreferrer">cesargutierrez.app</a></p>
       <p style="margin:0;"><a href="admin.html">🔐 Iniciar sesión en Rifity</a></p>

@@ -488,10 +488,21 @@ body.rf-body {
 }
 
 @media (max-width: 920px) {
-  .rf-hero-grid, .rf-grid-3 {
+  .rf-hero-grid, .rf-grid-3, .rf-grid-2 {
     grid-template-columns: 1fr;
   }
   .rf-nav-links a:not(.rf-btn-login) {
     display: none;
   }
+}
+
+.rf-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
+}
+
+.rf-plans-grid {
+  max-width: 820px;
+  margin: 0 auto;
 }

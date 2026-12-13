@@ -1498,7 +1498,7 @@ function doGet(e) {
     const params = (e && e.parameter) ? e.parameter : {};
 
     if (params.action === 'public') {
-      return jsonResponse(apiGetPublicData(params.u || '', params.c || ''));
+      return jsonResponse(apiGetPublicData(params.u || '', params.camp || params.c || ''));
     }
 
     if (params.page === 'admin') {
@@ -1521,11 +1521,11 @@ function doGet(e) {
         .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
     }
 
-    if (params.u || params.c) {
+    if (params.u || params.camp || params.c) {
       const tplIndex = HtmlService.createTemplateFromFile('Index');
       tplIndex.appUrl = ScriptApp.getService().getUrl();
       tplIndex.tenantId = normalizeUserId(params.u) || '';
-      tplIndex.campaignId = normalizeUserId(params.c) || '';
+      tplIndex.campaignId = normalizeUserId(params.camp || params.c) || '';
       return tplIndex.evaluate()
         .setTitle('Rifity · Control de Boletas y Crowdfunding')
         .setFaviconUrl(RIFITY_FAVICON_URL)
