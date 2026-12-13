@@ -149,7 +149,8 @@ window.PanamaAPI = (function () {
     deleteUser: function (auth, user_id) { return runServer('apiDispatch', withAuth(auth, { action: 'deleteUser', user_id: user_id })); },
     saveCampaign: function (auth, campaignData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'saveCampaign' }, campaignData))); },
     purgeCampaignData: function (auth, campaign_id) { return runServer('apiDispatch', withAuth(auth, { action: 'purgeCampaignData', campaign_id: campaign_id })); },
-    installPurgeTrigger: function (auth) { return runServer('apiDispatch', withAuth(auth, { action: 'installPurgeTrigger' })); }
+    installPurgeTrigger: function (auth) { return runServer('apiDispatch', withAuth(auth, { action: 'installPurgeTrigger' })); },
+    uploadCampaignAsset: function (auth, imgData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'uploadCampaignAsset' }, imgData))); }
   };
 })();
 </script>

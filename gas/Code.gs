@@ -1013,14 +1013,20 @@ function buildConfigForUser(sheets, masterCfg, userRecord, campaign) {
   const campId = userRecord && userRecord.campaign_id ? userRecord.campaign_id : DEFAULT_CAMPAIGN_ID;
   const targetCamp = campaign || findCampaign(campaigns, campId) || findCampaign(campaigns, DEFAULT_CAMPAIGN_ID);
 
-  // Mezclar overrides de la campaña (para campañas nuevas distintas de Panamá)
+  // Mezclar overrides de la campaña (plantilla independiente para campañas distintas de Panamá)
   const effectiveCampCfg = Object.assign({}, masterCfg);
-  if (targetCamp && targetCamp.campaign_id !== DEFAULT_CAMPAIGN_ID && targetCamp.config) {
-    Object.keys(targetCamp.config).forEach(function (k) {
-      if (targetCamp.config[k] !== undefined && String(targetCamp.config[k]).trim() !== '') {
-        effectiveCampCfg[k] = String(targetCamp.config[k]);
-      }
-    });
+  if (targetCamp && targetCamp.campaign_id !== DEFAULT_CAMPAIGN_ID) {
+    effectiveCampCfg.sponsor_nombre = '';
+    effectiveCampCfg.sponsor_logo_url = '';
+    effectiveCampCfg.sponsor_web_url = '';
+    effectiveCampCfg.mision_imagen_url = '';
+    if (targetCamp.config) {
+      Object.keys(targetCamp.config).forEach(function (k) {
+        if (targetCamp.config[k] !== undefined && String(targetCamp.config[k]).trim() !== '') {
+          effectiveCampCfg[k] = String(targetCamp.config[k]);
+        }
+      });
+    }
   }
 
   if (!userRecord || userRecord.user_id === MASTER_USER_ID) {
@@ -1289,12 +1295,21 @@ function doGet(e) {
         .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
     }
 
-    const tplIndex = HtmlService.createTemplateFromFile('Index');
-    tplIndex.appUrl = ScriptApp.getService().getUrl();
-    tplIndex.tenantId = normalizeUserId(params.u) || '';
-    tplIndex.campaignId = normalizeUserId(params.c) || '';
-    return tplIndex.evaluate()
-      .setTitle('Rifity · Control de Boletas y Crowdfunding')
+    if (params.u || params.c) {
+      const tplIndex = HtmlService.createTemplateFromFile('Index');
+      tplIndex.appUrl = ScriptApp.getService().getUrl();
+      tplIndex.tenantId = normalizeUserId(params.u) || '';
+      tplIndex.campaignId = normalizeUserId(params.c) || '';
+      return tplIndex.evaluate()
+        .setTitle('Rifity · Control de Boletas y Crowdfunding')
+        .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+        .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+    }
+
+    const tplLanding = HtmlService.createTemplateFromFile('Landing');
+    tplLanding.appUrl = ScriptApp.getService().getUrl();
+    return tplLanding.evaluate()
+      .setTitle('Rifity · Plataforma de Boletas y Crowdfunding')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
       .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
   } catch (err) {
@@ -1513,9 +1528,10 @@ function doPost(e) {
       const tickets = getAllTickets(sheets.shBoletas, activeUser.user_id);
       const donations = getAllDonations(sheets.shAportes, activeUser.user_id);
       const stats = computeStats(tickets, donations, userCfg);
+      const campPlansSrc = Object.assign({}, cfg, (userCamp && userCamp.campaign_id !== DEFAULT_CAMPAIGN_ID && userCamp.config) ? userCamp.config : {});
       var masterPlansParsed = [];
       try {
-        masterPlansParsed = JSON.parse(getMasterTop3PlansJson(cfg));
+        masterPlansParsed = JSON.parse(getMasterTop3PlansJson(campPlansSrc));
       } catch (eMp) { masterPlansParsed = []; }
 
       const payload = {
@@ -1548,7 +1564,7 @@ function doPost(e) {
     // ---- ACCIONES EXCLUSIVAS DEL USUARIO MAESTRO ----
     const masterOnlyActions = [
       'createUser', 'updateUser', 'deleteUser',
-      'saveCampaign', 'purgeCampaignData', 'installPurgeTrigger',
+      'saveCampaign', 'purgeCampaignData', 'installPurgeTrigger', 'uploadCampaignAsset',
       'addGalleryItem', 'deleteGalleryItem',
       'saveWinner', 'deleteWinner', 'uploadWinnerPhoto', 'uploadSponsorLogo'
     ];
@@ -1573,6 +1589,9 @@ function doPost(e) {
     }
     if (action === 'installPurgeTrigger') {
       return handleInstallPurgeTrigger();
+    }
+    if (action === 'uploadCampaignAsset') {
+      return handleUploadCampaignAsset(sheets, body);
     }
 
     if (action === 'addTickets') {
@@ -2387,4 +2406,38 @@ function handleInstallPurgeTrigger() {
     hasPurgeTrigger: true,
     message: 'Limpieza automática diaria activada (3:00 a. m.). Se eliminarán vendedores 30 días después del cierre de cada campaña sin borrar la campaña.'
   });
+}
+
+function handleUploadCampaignAsset(sheets, body) {
+  const allowedKeys = ['banner_imagen_url', 'mision_imagen_url', 'sponsor_logo_url'];
+  const assetKey = String(body.assetKey || '').trim();
+  if (allowedKeys.indexOf(assetKey) === -1) {
+    return jsonResponse({ ok: false, error: 'Tipo de imagen de campaña inválido: ' + assetKey });
+  }
+  const base64Data = String(body.base64Data || '');
+  if (!base64Data) {
+    return jsonResponse({ ok: false, error: 'No se recibió imagen.' });
+  }
+  const url = saveDriveAsset(
+    base64Data,
+    String(body.mimeType || 'image/jpeg'),
+    String(body.fileName || ('camp-' + assetKey + '-' + new Date().getTime() + '.jpg'))
+  );
+
+  const cid = normalizeUserId(body.campaign_id);
+  if (cid) {
+    const campaigns = getAllCampaigns(sheets.shCampanas);
+    const existing = findCampaign(campaigns, cid);
+    if (existing) {
+      if (assetKey === 'banner_imagen_url') {
+        sheets.shCampanas.getRange(existing.rowIndex, 9).setValue(url);
+      } else {
+        const mergedCfg = Object.assign({}, existing.config || {});
+        mergedCfg[assetKey] = url;
+        sheets.shCampanas.getRange(existing.rowIndex, 12).setValue(JSON.stringify(mergedCfg));
+      }
+    }
+  }
+
+  return jsonResponse({ ok: true, url: url, assetKey: assetKey, message: 'Imagen de plantilla subida.' });
 }

@@ -3,482 +3,237 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rifity · Control de Boletas y Crowdfunding</title>
+  <title>Rifity · Plataforma de Boletas, Sorteos y Crowdfunding</title>
+  <script>
+    (function () {
+      var q = new URLSearchParams(window.location.search);
+      if (q.has('u') || q.has('c')) {
+        window.location.replace('campana.html' + window.location.search + window.location.hash);
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/landing.css" />
 </head>
-<body>
+<body class="rf-body">
 
-  <!-- Navbar -->
-  <header class="navbar">
-    <div class="container navbar-inner">
-      <a href="#vuelo" class="brand">
+  <header class="rf-navbar">
+    <div class="rf-container rf-nav-inner">
+      <a href="#inicio" class="rf-brand">
         <span>🎟️ Rifity</span>
-        <span id="brandCampaignBadge" class="brand-badge">Rumbo a Panamá 2027</span>
+        <span class="rf-badge">Boletas &amp; Crowdfunding</span>
       </a>
-      <nav class="nav-links">
-        <a href="#vuelo">El Vuelo</a>
-        <a href="#boletas" id="navBoletasLink">Boletas</a>
-        <a href="#ganadores" id="navGanadoresLink" style="display:none;">🏆 Ganadores</a>
-        <a href="#terminos" id="navTerminosLink">Términos</a>
-        <a href="#aportes" id="navAportesLink">Aportes</a>
-        <a href="#nosotros" id="navNosotrosLink">Quiénes Somos</a>
-        <a href="#universidad" id="navUniversidadLink">UNIAJC</a>
-        <a href="admin.html" class="btn-nav-admin">🔐 Admin</a>
+      <nav class="rf-nav-links">
+        <a href="#beneficios">Beneficios</a>
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#planes">Planes</a>
+        <a href="?u=cesar">Demo en vivo</a>
+        <a href="admin.html" class="rf-btn-login">🔐 Iniciar sesión</a>
       </nav>
     </div>
   </header>
 
-  <!-- Hero + Mapa Interactivo -->
-  <section id="vuelo" class="hero">
-    <div class="container">
-      <div id="tenantErrorBanner" style="display:none;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:14px;padding:16px 20px;margin-bottom:18px;text-align:center;font-weight:700;"></div>
-      <div id="campaignClosedBanner" class="campaign-closed-banner" style="display:none;"></div>
-      <div class="hero-header">
-        <div id="heroPill" class="hero-pill">🎓 Movilidad Académica y Empresarial Internacional · Mayo 2027</div>
-        <h1 id="heroTitle">¡Ayúdanos a volar a Panamá!</h1>
-        <p id="heroSubtitle" class="hero-sub">Misión Académica y Empresarial Internacional UNIAJC 2027-1</p>
-        <div class="hero-actions">
-          <a href="#boletas" id="heroBtnBoletas" class="btn btn-gold">🎟️ Elegir mi boleta</a>
-          <a href="#aportes" id="heroBtnAportes" class="btn btn-outline-white">💜 Aportar (Nequi / Bre-B)</a>
+  <section id="inicio" class="rf-hero">
+    <div class="rf-container rf-hero-grid">
+      <div>
+        <div class="rf-hero-pill">🚀 Ideal para universidades, salidas académicas y rifas</div>
+        <h1>Vende tus boletas con transparencia y lleva el control total en tiempo real</h1>
+        <p>
+          Olvídate de talonarios perdidos y cuadernos desordenados. Con <strong>Rifity</strong> cada vendedor tiene su página web profesional con semáforo de boletas, pagos Nequi / Bre-B, cuotas y tablero de avance para coordinadores o docentes.
+        </p>
+        <div class="rf-actions">
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Quiero%20solicitar%20Rifity%20para%20mi%20campa%C3%B1a%20o%20salida%20acad%C3%A9mica." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-gold">💬 Solicitar mi página por WhatsApp</a>
+          <a href="?u=cesar" class="rf-btn rf-btn-outline">👀 Ver campaña demo en vivo</a>
+        </div>
+        <div class="rf-hero-trust">
+          <span>✅ Sin descargar apps</span>
+          <span>✅ 100% en la nube</span>
+          <span>✅ Ganadores y términos verificables</span>
         </div>
       </div>
 
-      <div class="map-card">
-        <div class="map-toolbar">
-          <div class="map-title-group">
-            <span id="mapCardTitle">🌎 Ruta Cali (Colombia) → Ciudad de Panamá</span>
-          </div>
+      <div class="rf-mockup" aria-hidden="true">
+        <div class="rf-mockup-top">
+          <span class="rf-mockup-tag">🌎 Campaña Activa · Avance en vivo</span>
+          <span class="rf-mockup-pct">72%</span>
         </div>
-
-        <div id="mapCanvasWrap" class="map-canvas-wrap">
-          <canvas id="flightMapCanvas"></canvas>
+        <div class="rf-bar"><div class="rf-bar-fill"></div></div>
+        <div class="rf-mini-tickets">
+          <div class="rf-t sold">1428</div>
+          <div class="rf-t sold">0539</div>
+          <div class="rf-t res">2940</div>
+          <div class="rf-t free">8104</div>
+          <div class="rf-t sold">3319</div>
+          <div class="rf-t free">4712</div>
+          <div class="rf-t res">6085</div>
+          <div class="rf-t sold">9201</div>
         </div>
-
-        <div id="rifaVisualBanner" class="rifa-visual-banner" style="display:none;">
-          <img id="rifaBannerImg" src="" alt="Imagen oficial de la campaña" />
-          <div class="rifa-visual-caption">
-            <div id="rifaBannerTitle" class="rifa-visual-title"></div>
-            <div id="rifaBannerMeta" class="rifa-visual-meta"></div>
-          </div>
-        </div>
-
-        <div class="progress-strip">
-          <div class="progress-header">
-            <span id="progressHeaderLabel"><strong>Progreso del vuelo</strong> (el avión avanza con cada boleta vendida)</span>
-            <span id="progressPct" class="progress-pct">0%</span>
-          </div>
-          <div class="progress-bar-bg">
-            <div id="progressBarFill" class="progress-bar-fill"></div>
-          </div>
-
-          <div class="kpi-row">
-            <div class="kpi-mini">
-              <span id="statVendidas" class="kpi-val">0</span>
-              <span class="kpi-lbl">🟢 Vendidas</span>
-            </div>
-            <div class="kpi-mini">
-              <span id="statReservadas" class="kpi-val">0</span>
-              <span class="kpi-lbl">🟡 Reservadas</span>
-            </div>
-            <div class="kpi-mini">
-              <span id="statDisponibles" class="kpi-val">0</span>
-              <span class="kpi-lbl">⚪ Disponibles</span>
-            </div>
-            <div class="kpi-mini">
-              <span id="statTotal" class="kpi-val">0</span>
-              <span class="kpi-lbl">🎟️ Total Boletas</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Tablero de Boletas -->
-  <section id="boletas" class="section">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-tag">Apóyanos con tu boleta</span>
-        <h2>Elige tu boleta de la suerte</h2>
-        <p>Cada boleta cuenta con <strong>2 oportunidades de números de 4 cifras</strong>. Haz clic en una boleta <strong>gris (disponible)</strong> para reservarla, o en una <strong>amarilla/verde</strong> para verificar el titular protegido.</p>
-      </div>
-
-      <div id="sponsorBanner" class="sponsor-banner" style="display:none;">
-        <span class="sponsor-banner-tag">📱 Patrocinador Oficial de Contenido</span>
-        <div id="sponsorBannerContent" class="sponsor-banner-content"></div>
-      </div>
-
-      <div class="ticket-price-banner">
-        <div>
-          <span>Valor de cada boleta: </span>
-          <span id="ticketPriceDisplay" class="ticket-price-value">$50.000 COP</span>
-        </div>
-        <div id="ticketBonusNote" style="color:#334155;">
-          Cada boleta incluye acceso al grupo exclusivo del día a día en Panamá.
-        </div>
-      </div>
-
-      <div class="ticket-controls">
-        <div class="legend">
-          <span class="legend-item"><span class="dot dot-disponible"></span> Disponible</span>
-          <span class="legend-item"><span class="dot dot-reservada"></span> Reservada</span>
-          <span class="legend-item"><span class="dot dot-vendida"></span> Vendida</span>
-        </div>
-        <div class="ticket-filters">
-          <button class="filter-pill active" data-filter="all">Todas</button>
-          <button class="filter-pill" data-filter="disponible">Disponibles</button>
-          <button class="filter-pill" data-filter="reservada">Reservadas</button>
-          <button class="filter-pill" data-filter="vendida">Vendidas</button>
-          <input id="ticketSearch" class="search-input" type="text" placeholder="Buscar número..." />
-        </div>
-      </div>
-
-      <div id="ticketGrid" class="ticket-grid"></div>
-      <div id="ticketEmpty" class="empty-state" style="display:none;">
-        <h3>🎟️ Muy pronto publicaremos los números de boletas</h3>
-        <p>Aún no se han cargado boletas o ninguna coincide con tu filtro. ¡Mientras tanto puedes apoyarnos con un aporte voluntario por Nequi o Bre-B!</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- Ganadores del Sorteo (oculta hasta publicar ganadores desde el Admin) -->
-  <section id="ganadores" class="section section-winners" style="display:none;">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-tag">🏆 Transparencia y Entrega de Premios</span>
-        <h2>Ganadores del Sorteo</h2>
-        <p>Compartimos la reseña y el registro fotográfico de cada premio entregado para total transparencia.</p>
-      </div>
-      <div id="winnersList" class="winners-list"></div>
-    </div>
-  </section>
-
-  <!-- Aportes Voluntarios Nequi y Bre-B -->
-  <section id="aportes" class="section section-alt">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-tag">Aportes Voluntarios</span>
-        <h2 id="aportesTitle">¿Quieres apoyarnos sin comprar boleta?</h2>
-        <p id="aportesSubtitle">Puedes realizar un aporte voluntario a nuestro <strong>Nequi</strong> o por <strong>llave Bre-B</strong> y recibir recompensas especiales de nuestro viaje a Panamá.</p>
-      </div>
-
-      <div class="nequi-box">
-        <div style="flex:1 1 420px;">
-          <div class="payment-methods-row">
-            <div id="nequiMethodCard" class="payment-method-item">
-              <div style="font-size:0.82rem;opacity:0.88;margin-bottom:2px;">💜 Transferencia oficial por Nequi</div>
-              <div id="nequiNumberDisplay" class="nequi-number">318 874 1217</div>
-            </div>
-            <div id="brebMethodCard" class="payment-method-item">
-              <div style="font-size:0.82rem;opacity:0.88;margin-bottom:2px;">⚡ Transferencia por Llave Bre-B</div>
-              <div id="brebKeyDisplay" class="nequi-number">1116243119</div>
-            </div>
-          </div>
-          <div id="nequiHolderDisplay" style="font-size:0.9rem;opacity:0.92;margin-top:8px;">Titular: César Augusto Gutiérrez</div>
-          <div style="margin-top:10px;font-size:0.88rem;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.24);padding:8px 12px;border-radius:10px;max-width:560px;">
-            📹 <strong>¿Tienes dudas al consignar?</strong> ¡Siempre es bueno hacer una videollamada! 😊 Escríbenos por WhatsApp antes de transferir para confirmar con total tranquilidad.
-          </div>
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button id="btnCopyNequi" class="btn btn-gold">📋 Copiar Nequi</button>
-          <button id="btnCopyBreb" class="btn btn-gold">⚡ Copiar Bre-B</button>
-          <a id="btnVideoCallWa" href="https://wa.me/573188741217?text=Hola!%20Quisiera%20hacer%20una%20videollamada%20r%C3%A1pida%20antes%20de%20consignar%20para%20el%20viaje%20a%20Panam%C3%A1%20%F0%9F%98%8A" target="_blank" class="btn btn-outline-white">📹 Videollamada / WhatsApp</a>
-          <button id="btnCustomDonation" class="btn btn-outline-white">✨ Registrar aporte libre</button>
-        </div>
-      </div>
-
-      <div id="tiersGrid" class="tiers-grid"></div>
-    </div>
-  </section>
-
-  <!-- Quiénes Somos + Galería Costa Caribe 2.0 -->
-  <section id="nosotros" class="section">
-    <div class="container">
-      <div class="section-head">
-        <span id="historiaTag" class="section-tag">Nuestra Historia</span>
-        <h2 id="coupleNames">César &amp; Nathaly</h2>
-        <p id="coupleCareer">Estudiantes de 10mo semestre — Facultad de Ingenierías, UNIAJC</p>
-      </div>
-
-      <div id="coupleLayout" class="couple-layout">
-        <div id="couplePhotoCard" class="couple-photo-card">
-          <img id="coupleMainPhoto" src="img/cesar-nathaly-caribe.jpg" alt="César y Nathaly — Movilidad Académica Costa Caribe 2.0" />
-          <div id="couplePhotoCaption" class="couple-photo-caption">🇨🇴 César &amp; Nathaly · Costa Caribe 2.0 (2026-1)</div>
-        </div>
-        <div class="story-stack">
-          <div class="story-card">
-            <span id="historiaMeta1" class="story-meta">👫 Quiénes somos y qué estudiamos</span>
-            <h3 id="historiaTitulo1">Un sueño compartido</h3>
-            <p id="coupleStory"></p>
-          </div>
-          <div class="story-card">
-            <span id="historiaMeta2" class="story-meta">✈️ Qué significa para nosotros</span>
-            <h3 id="historiaTitulo2">Por qué ir a Panamá</h3>
-            <p id="tripMeaning"></p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Slider Fotos y Videos Costa Caribe 2.0 (2026-1) -->
-      <div id="galleryWrapper" class="gallery-wrapper">
-        <div class="gallery-head">
+        <div class="rf-mockup-stats">
           <div>
-            <span class="section-tag" style="margin-bottom:6px;">📸 Fotos y Videos</span>
-            <h3 id="carruselTitulo" style="margin:0;color:var(--uniajc-navy);font-size:1.25rem;">Nuestra Movilidad Académica Costa Caribe 2.0 (2026-1)</h3>
+            <strong>$2.850.000</strong>
+            <span>Recaudado</span>
           </div>
-          <span id="galleryCounter" style="font-size:0.86rem;font-weight:700;color:var(--text-muted);">1 / 1</span>
-        </div>
-
-        <div class="gallery-stage">
-          <button id="galleryPrev" class="gallery-nav-btn gallery-prev" type="button" aria-label="Anterior">&#8249;</button>
-          <div id="galleryMediaMount" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;"></div>
-          <button id="galleryNext" class="gallery-nav-btn gallery-next" type="button" aria-label="Siguiente">&#8250;</button>
-        </div>
-
-        <div class="gallery-caption-bar">
           <div>
-            <strong id="galleryTitle" style="color:var(--uniajc-navy);display:block;"></strong>
-            <span id="galleryDesc" style="color:var(--text-muted);font-size:0.9rem;"></span>
+            <strong>Nequi / Bre-B</strong>
+            <span>Directo a tu cuenta</span>
           </div>
-        </div>
-
-        <div id="galleryDots" class="gallery-dots"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Sección Universidad Antonio José Camacho -->
-  <section id="universidad" class="section section-alt">
-    <div class="container">
-      <div class="uniajc-grid">
-        <div class="poster-frame">
-          <img id="uniajcPosterImg" src="img/mision-panama-uniajc.jpg" alt="Misión Académica y Empresarial Internacional Panamá 2027-1 UNIAJC" />
-        </div>
-        <div>
-          <span id="misionTag" class="section-tag">Institución Universitaria Antonio José Camacho</span>
-          <h2 id="misionTitulo" style="color:var(--uniajc-navy);margin:0 0 8px;font-size:clamp(1.5rem,2.8vw,2.1rem);">
-            Misión Académica y Empresarial Internacional: Panamá 2027 - 1
-          </h2>
-          <p id="misionDesc" style="color:var(--text-muted);margin-top:0;">
-            <em>"Tu punto de encuentro con la innovación global."</em> Una experiencia internacional organizada por la <strong>UNIAJC</strong> para conectar a futuros ingenieros y egresados con la infraestructura logística y empresarial más importante de la región.
-          </p>
-
-          <div class="uniajc-facts">
-            <div class="fact-item">
-              <div class="fact-icon">📅</div>
-              <div>
-                <strong>Fecha oficial</strong>
-                <span id="misionFecha">Martes 25 al domingo 30 de mayo de 2027</span>
-              </div>
-            </div>
-            <div class="fact-item">
-              <div class="fact-icon">🎓</div>
-              <div>
-                <strong>Dirigido a</strong>
-                <span id="misionDirigido">Estudiantes de 10mo semestre de la Facultad de Ingenierías y Egresados de la UNIAJC</span>
-              </div>
-            </div>
-            <div class="fact-item">
-              <div class="fact-icon">🏨</div>
-              <div>
-                <strong>Duración</strong>
-                <span id="misionDuracion">6 días — 5 noches en Ciudad de Panamá</span>
-              </div>
-            </div>
-            <div class="fact-item">
-              <div class="fact-icon">🚢</div>
-              <div>
-                <strong>Enfoque académico</strong>
-                <span id="misionEnfoque">Innovación global, logística internacional, Canal de Panamá y visitas empresariales</span>
-              </div>
-            </div>
+          <div>
+            <strong>Cuotas &amp; Saldo</strong>
+            <span>Control por boleta</span>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Términos y Condiciones del Sorteo -->
-  <section id="terminos" class="section">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-tag">Información del Sorteo</span>
-        <h2 id="termsTitle">Términos y Condiciones</h2>
-        <p id="termsSubtitle">Conoce los premios que puedes ganar, los días de sorteo y cómo reclamar tu premio con total transparencia.</p>
+  <section id="beneficios" class="rf-section">
+    <div class="rf-container">
+      <div class="rf-sec-head">
+        <span class="rf-sec-tag">Todo en un solo lugar</span>
+        <h2>Diseñado para vender más rápido y generar confianza</h2>
+        <p>Cada función está pensada para resolver los dolores reales de una rifa estudiantil o campaña de recaudo.</p>
       </div>
 
-      <div class="terms-grid">
-        <div class="terms-card">
-          <h3>🏆 Premios que puedes ganar</h3>
-          <p id="termsPremios"></p>
+      <div class="rf-grid-3">
+        <article class="rf-card">
+          <div class="rf-icon">🚦</div>
+          <h3>Talonario con Semáforo en Vivo</h3>
+          <p>Tus compradores eligen números grises disponibles y ven al instante boletas reservadas (amarillo) o vendidas (verde) con datos protegidos.</p>
+        </article>
+        <article class="rf-card">
+          <div class="rf-icon">💰</div>
+          <h3>Control de Caja, Cuotas y Saldo</h3>
+          <p>Registra si pagaron en efectivo, Nequi o llave Bre-B, controla abonos por cuotas, fechas de compromiso y saldo pendiente por cobrar.</p>
+        </article>
+        <article class="rf-card">
+          <div class="rf-icon">👩‍🏫</div>
+          <h3>Tablero para Profesores y Líderes</h3>
+          <p>El coordinador o docente ve el porcentaje de cumplimiento de cada estudiante de su campaña en tiempo real para apoyar a tiempo.</p>
+        </article>
+        <article class="rf-card">
+          <div class="rf-icon">🎨</div>
+          <h3>Plantillas por Campaña (Mapa o Rifa)</h3>
+          <p>Cada universidad o evento tiene su propia plantilla oficial: modo mapa de viaje o banner de rifa, términos, patrocinador y ganadores.</p>
+        </article>
+        <article class="rf-card">
+          <div class="rf-icon">💜</div>
+          <h3>Aportes Voluntarios + Recompensas</h3>
+          <p>Recibe apoyo de familiares que no desean boleta mediante niveles de aporte con recompensas personalizables o sincronizadas.</p>
+        </article>
+        <article class="rf-card">
+          <div class="rf-icon">🏆</div>
+          <h3>Transparencia y Ciclo de Vida</h3>
+          <p>Publica ganadores con fotos reales y reseña. Al terminar la campaña queda 1 mes de consulta y se archiva lista para el próximo año.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="como-funciona" class="rf-section rf-section-alt">
+    <div class="rf-container">
+      <div class="rf-sec-head">
+        <span class="rf-sec-tag">Así de simple</span>
+        <h2>Empieza a vender en 3 pasos</h2>
+        <p>Sin configuraciones técnicas ni servidores que pagar.</p>
+      </div>
+
+      <div class="rf-grid-3">
+        <div class="rf-card">
+          <div class="rf-step-num">1</div>
+          <h3>Creamos tu campaña o perfil</h3>
+          <p>Nos escribes por WhatsApp, configuramos tu campaña (o perfil individual) y recibes tu usuario, contraseña y enlace limpio.</p>
         </div>
-        <div class="terms-card">
-          <h3>🗓️ Días y modalidad de los sorteos</h3>
-          <p id="termsSorteos"></p>
+        <div class="rf-card">
+          <div class="rf-step-num">2</div>
+          <h3>Cargas tus números y medios de pago</h3>
+          <p>Ingresas tus boletas (1 o 2 oportunidades por boleta), pones tu Nequi, llave Bre-B, foto y metas en minutos desde tu panel.</p>
         </div>
-        <div class="terms-card">
-          <h3>🎁 Cómo se reclaman los premios</h3>
-          <p id="termsReclamo"></p>
-        </div>
-        <div class="terms-card">
-          <h3>📋 Condiciones de reserva y pago</h3>
-          <p id="termsGenerales"></p>
+        <div class="rf-card">
+          <div class="rf-step-num">3</div>
+          <h3>Compartes tu enlace y cobras directo</h3>
+          <p>El dinero entra directo a tu Nequi, Bre-B o efectivo sin intermediarios. Tu panel te muestra cuánto has recaudado y cuánto falta.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <footer>
-    <div class="container">
-      <p style="margin:0 0 6px;">🎟️ <strong>Rifity</strong> · Plataforma de Boletas y Crowdfunding</p>
-      <p style="margin:0;opacity:0.7;font-size:0.82rem;">¡Gracias por ser parte de este sueño!</p>
-      <p style="margin:10px 0 0;font-size:0.82rem;opacity:0.88;">
-        ¿Quieres usar <strong>Rifity</strong> para tu salida académica, rifa o meta?
-        <a id="footerGetAppWa" href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Quiero%20usar%20Rifity%20para%20crear%20mi%20propia%20p%C3%A1gina%20de%20boletas%20y%20crowdfunding." target="_blank" rel="noopener noreferrer" style="color:var(--uniajc-gold);text-decoration:underline;font-weight:700;">Solicita tu página por WhatsApp</a>
-      </p>
+  <section id="planes" class="rf-section">
+    <div class="rf-container">
+      <div class="rf-sec-head">
+        <span class="rf-sec-tag">Inversión accesible</span>
+        <h2>Elige el plan ideal para tu meta</h2>
+        <p>Pagos directos sin comisiones por boleta vendida. Tu recaudo es 100% tuyo.</p>
+      </div>
+
+      <div class="rf-grid-3">
+        <div class="rf-price-card">
+          <h3>Plan Estudiante / Individual</h3>
+          <div class="rf-price-val">$25.000 COP</div>
+          <div class="rf-price-unit">Pago único · vigencia hasta 4 meses</div>
+          <ul class="rf-price-list">
+            <li>✅ Página pública propia (<code>?u=tunombre</code>)</li>
+            <li>✅ Tablero ilimitado de boletas y cuotas</li>
+            <li>✅ Nequi, Bre-B y WhatsApp propios</li>
+            <li>✅ Hasta 3 planes de aportes voluntarios</li>
+            <li>✅ Soporte e inducción rápida</li>
+          </ul>
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Quiero%20adquirir%20el%20Plan%20Estudiante%20Individual%20de%20Rifity%20(%2425.000%20COP)." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-navy">Solicitar Plan Individual</a>
+        </div>
+
+        <div class="rf-price-card featured">
+          <span class="rf-price-badge">⭐ Más Popular · Universidades</span>
+          <h3>Plan Grupo / Misión Académica</h3>
+          <div class="rf-price-val">$18.000 COP</div>
+          <div class="rf-price-unit">Por estudiante (mínimo 10 vendedores)</div>
+          <ul class="rf-price-list">
+            <li>✅ Plantilla oficial de campaña (Mapa o Rifa)</li>
+            <li>✅ Panel <strong>GRATIS para el Profesor</strong></li>
+            <li>✅ Aislamiento por universidad / semestre</li>
+            <li>✅ Términos, patrocinador y ganadores globales</li>
+            <li>✅ Reactivable en futuros periodos académicos</li>
+          </ul>
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Me%20interesa%20el%20Plan%20Grupo%20%2F%20Misi%C3%B3n%20Acad%C3%A9mica%20de%20Rifity%20para%20mi%20universidad." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-gold">Cotizar para mi Grupo</a>
+        </div>
+
+        <div class="rf-price-card">
+          <h3>Plan Rifa / Evento Independiente</h3>
+          <div class="rf-price-val">$80.000 COP</div>
+          <div class="rf-price-unit">Por campaña completa · hasta 4 meses</div>
+          <ul class="rf-price-list">
+            <li>✅ Campaña completa en modo Rifa / Banner</li>
+            <li>✅ Hasta 5 vendedores / coordinadores</li>
+            <li>✅ Sección oficial de premios y ganadores</li>
+            <li>✅ Control financiero unificado</li>
+            <li>✅ 30 días de cierre transparente post-sorteo</li>
+          </ul>
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Quiero%20el%20Plan%20Rifa%20o%20Evento%20Independiente%20de%20Rifity%20(%2480.000%20COP)." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-navy">Solicitar Plan Evento</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="rf-section" style="padding-top:10px;">
+    <div class="rf-container">
+      <div class="rf-cta-box">
+        <h2>¿Listo para profesionalizar tus ventas y alcanzar tu meta?</h2>
+        <p>Mira la campaña real funcionando en vivo o escríbenos por WhatsApp para activar tu cuenta hoy mismo.</p>
+        <div class="rf-actions" style="justify-content:center;">
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Quiero%20activar%20mi%20cuenta%20en%20Rifity." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-gold">💬 Hablar por WhatsApp ahora</a>
+          <a href="?u=cesar" class="rf-btn rf-btn-outline">🌎 Ver campaña demo</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="rf-footer">
+    <div class="rf-container">
+      <p style="margin:0 0 6px;">🎟️ <strong>Rifity</strong> · Plataforma de Control de Boletas, Sorteos y Crowdfunding</p>
+      <p style="margin:0 0 10px;opacity:0.75;">Desarrollado por Ing. César Augusto Gutiérrez · <a href="https://cesargutierrez.app" target="_blank" rel="noopener noreferrer">cesargutierrez.app</a></p>
+      <p style="margin:0;"><a href="admin.html">🔐 Ingresar al Panel de Administración</a></p>
     </div>
   </footer>
 
-  <!-- Modal Transparencia de Boleta (Reservada / Vendida) -->
-  <div id="ticketInfoModal" class="modal-backdrop">
-    <div class="modal-box">
-      <button class="modal-close" data-close="ticketInfoModal">&times;</button>
-      <span id="infoTicketBadge" class="section-tag">Estado</span>
-      <h3 style="margin:6px 0 4px;color:var(--uniajc-navy);">Boleta <span id="infoTicketNums"></span></h3>
-      <p style="margin:0;color:var(--text-muted);font-size:0.88rem;">
-        Registro público verificado en tiempo real. Por privacidad mostramos los datos parcialmente ocultos.
-      </p>
-      <div class="transparency-box">
-        <div class="transparency-row">
-          <span>Estado actual</span>
-          <strong id="infoTicketStatus"></strong>
-        </div>
-        <div class="transparency-row">
-          <span>Titular</span>
-          <strong id="infoTicketName"></strong>
-        </div>
-        <div class="transparency-row">
-          <span>Celular</span>
-          <strong id="infoTicketPhone"></strong>
-        </div>
-      </div>
-      <button type="button" class="btn btn-primary" style="width:100%;" data-close="ticketInfoModal">Entendido</button>
-    </div>
-  </div>
-
-  <!-- Modal Reservar Boleta -->
-  <div id="reserveModal" class="modal-backdrop">
-    <div class="modal-box">
-      <button class="modal-close" data-close="reserveModal">&times;</button>
-      <div id="reserveFormView">
-        <span class="section-tag">Reservar Boleta</span>
-        <h3 style="margin:6px 0 4px;color:var(--uniajc-navy);">Boleta #<span id="modalTicketNum"></span></h3>
-        <p style="margin:0 0 18px;color:var(--text-muted);font-size:0.9rem;">
-          Ingresa tus datos para apartar este número. Cambiará a <strong>amarillo (reservada)</strong> de inmediato.
-        </p>
-        <form id="reserveForm">
-          <input type="hidden" id="reserveTicketInput" />
-          <div class="form-group">
-            <label for="reserveName">Nombre completo</label>
-            <input id="reserveName" class="form-control" type="text" required placeholder="Ej. María Gómez" />
-          </div>
-          <div class="form-group">
-            <label for="reservePhone">Celular / WhatsApp</label>
-            <input id="reservePhone" class="form-control" type="tel" required placeholder="Ej. 310 555 1234" />
-          </div>
-          <button id="btnSubmitReserve" type="submit" class="btn btn-gold" style="width:100%;">
-            ✅ Confirmar Reserva
-          </button>
-        </form>
-      </div>
-
-      <div id="reserveSuccessView" style="display:none;text-align:center;">
-        <div style="font-size:2.8rem;margin-bottom:8px;">🎉</div>
-        <h3 style="margin:0 0 8px;color:var(--uniajc-navy);">¡Boleta #<span id="successTicketNum"></span> reservada!</h3>
-        <p id="reserveSuccessPaymentText" style="color:var(--text-muted);font-size:0.92rem;">
-          Muchas gracias por apoyarnos. Puedes coordinar el pago en efectivo, a nuestro Nequi <strong>318 874 1217</strong> o a la llave Bre-B <strong>1116243119</strong>. Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊
-        </p>
-        <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
-          <a id="waReserveLink" href="#" target="_blank" class="btn btn-success">💬 Enviar confirmación por WhatsApp</a>
-          <button type="button" class="btn btn-ghost" data-close="reserveModal">Volver al tablero</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal Registrar Aporte Voluntario -->
-  <div id="donationModal" class="modal-backdrop">
-    <div class="modal-box">
-      <button class="modal-close" data-close="donationModal">&times;</button>
-      <div id="donationFormView">
-        <span class="section-tag">Aporte Voluntario</span>
-        <h3 id="donationModalTitle" style="margin:6px 0 4px;color:var(--uniajc-navy);">Registrar tu aporte</h3>
-        <p id="donationModalPaymentInfo" style="margin:0 0 16px;color:var(--text-muted);font-size:0.9rem;">
-          Realiza tu transferencia al Nequi <strong id="modalNequiNum">318 874 1217</strong> o llave Bre-B <strong id="modalBrebKey">1116243119</strong> y regístrala aquí para agregarte a tu recompensa. <em>Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊</em>
-        </p>
-        <form id="donationForm">
-          <div class="form-group">
-            <label for="donCategory">Categoría</label>
-            <select id="donCategory" class="form-control">
-              <option value="Grupo Día a Día ($50k)">Grupo Día a Día ($50.000)</option>
-              <option value="Souvenir Panamá ($100k)">Souvenir de Panamá ($100.000)</option>
-              <option value="Café Geisha ($300k)">Café Geisha de Panamá ($300.000)</option>
-              <option value="Aporte Libre">Aporte Libre</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="donMethod">Método de transferencia</label>
-            <select id="donMethod" class="form-control">
-              <option value="Nequi">Nequi (318 874 1217)</option>
-              <option value="Bre-B">Llave Bre-B (1116243119)</option>
-              <option value="Transferencia">Otra transferencia</option>
-              <option value="Efectivo">Efectivo</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="donAmount">Monto (COP)</label>
-            <input id="donAmount" class="form-control" type="number" min="1000" step="1000" required />
-          </div>
-          <div class="form-group">
-            <label for="donName">Tu nombre completo</label>
-            <input id="donName" class="form-control" type="text" required placeholder="Ej. Carlos Pérez" />
-          </div>
-          <div class="form-group">
-            <label for="donPhone">Celular / WhatsApp</label>
-            <input id="donPhone" class="form-control" type="tel" required placeholder="Ej. 300 123 4567" />
-          </div>
-          <div class="form-group">
-            <label for="donNotes">Mensaje de apoyo (opcional)</label>
-            <input id="donNotes" class="form-control" type="text" placeholder="¡Mucho éxito en Panamá!" />
-          </div>
-          <button id="btnSubmitDonation" type="submit" class="btn btn-primary" style="width:100%;">
-            💜 Registrar mi aporte
-          </button>
-        </form>
-      </div>
-
-      <div id="donationSuccessView" style="display:none;text-align:center;">
-        <div style="font-size:2.8rem;margin-bottom:8px;">🙏✨</div>
-        <h3 style="margin:0 0 8px;color:var(--uniajc-navy);">¡Gracias por tu aporte!</h3>
-        <p style="color:var(--text-muted);font-size:0.92rem;">
-          Tu registro quedó guardado. Envíanos el comprobante de Nequi o Bre-B por WhatsApp para confirmarlo y agregarte al grupo.
-        </p>
-        <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
-          <a id="waDonationLink" href="#" target="_blank" class="btn btn-success">💬 Enviar comprobante por WhatsApp</a>
-          <button type="button" class="btn btn-ghost" data-close="donationModal">Cerrar</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div id="toast" class="toast"></div>
-
-  <script src="js/config.js"></script>
-  <script src="js/api.js"></script>
-  <script src="js/map.js"></script>
-  <script src="js/app.js"></script>
 </body>
 </html>

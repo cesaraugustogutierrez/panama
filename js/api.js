@@ -386,6 +386,10 @@ window.PanamaAPI = (function () {
       return Promise.resolve({ ok: true, hasPurgeTrigger: true, message: 'Trigger simulado en modo local.' });
     }
 
+    if (action === 'uploadCampaignAsset') {
+      return Promise.resolve({ ok: true, url: body.base64Data, assetKey: body.assetKey || '' });
+    }
+
     if (action === 'addTickets') {
       const precio = Number(body.precio || store.config.precio_boleta || 50000);
       let added = 0, skipped = 0;
@@ -557,6 +561,7 @@ window.PanamaAPI = (function () {
     deleteUser: (auth, user_id) => requestPost(withAuth(auth, { action: 'deleteUser', user_id })),
     saveCampaign: (auth, campaignData) => requestPost(withAuth(auth, Object.assign({ action: 'saveCampaign' }, campaignData))),
     purgeCampaignData: (auth, campaign_id) => requestPost(withAuth(auth, { action: 'purgeCampaignData', campaign_id })),
-    installPurgeTrigger: (auth) => requestPost(withAuth(auth, { action: 'installPurgeTrigger' }))
+    installPurgeTrigger: (auth) => requestPost(withAuth(auth, { action: 'installPurgeTrigger' })),
+    uploadCampaignAsset: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadCampaignAsset' }, imgData)))
   };
 })();

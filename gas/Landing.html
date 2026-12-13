@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rifity · Plataforma de Boletas, Sorteos y Crowdfunding</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --rf-navy:#0A2E7A; --rf-blue:#1648B8; --rf-gold:#F59E0B; --rf-ink:#0F172A; --rf-muted:#475569; --rf-bg:#F8FAFC; --rf-border:#E2E8F0; --rf-green:#16A34A; }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body.rf-body { margin:0; font-family:'Inter',system-ui,-apple-system,sans-serif; color:var(--rf-ink); background:var(--rf-bg); line-height:1.55; }
+    .rf-container { width:min(1140px,92%); margin:0 auto; }
+    .rf-navbar { position:sticky; top:0; z-index:40; background:rgba(10,46,122,0.96); backdrop-filter:blur(10px); border-bottom:1px solid rgba(255,255,255,0.14); }
+    .rf-nav-inner { display:flex; align-items:center; justify-content:space-between; padding:14px 0; gap:16px; }
+    .rf-brand { display:inline-flex; align-items:center; gap:10px; color:#FFF; text-decoration:none; font-weight:800; font-size:1.2rem; }
+    .rf-badge { background:rgba(245,158,11,0.2); color:#FCD34D; border:1px solid rgba(245,158,11,0.45); font-size:0.72rem; font-weight:700; padding:3px 9px; border-radius:999px; }
+    .rf-nav-links { display:flex; align-items:center; gap:20px; }
+    .rf-nav-links a { color:rgba(255,255,255,0.9); text-decoration:none; font-size:0.9rem; font-weight:600; }
+    .rf-nav-links a:hover { color:#FCD34D; }
+    .rf-btn-login { background:#FFF; color:var(--rf-navy) !important; padding:8px 14px; border-radius:10px; font-weight:700 !important; }
+    .rf-hero { background:radial-gradient(circle at 20% 20%,#1E54D4 0%,#0A2E7A 58%,#071F54 100%); color:#FFF; padding:64px 0 72px; }
+    .rf-hero-grid { display:grid; grid-template-columns:1.15fr 0.85fr; gap:36px; align-items:center; }
+    .rf-hero-pill { display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.24); padding:6px 14px; border-radius:999px; font-size:0.82rem; font-weight:700; margin-bottom:16px; }
+    .rf-hero h1 { margin:0 0 16px; font-size:clamp(2rem,4vw,3rem); line-height:1.12; letter-spacing:-0.02em; }
+    .rf-hero p { margin:0 0 26px; color:rgba(255,255,255,0.88); font-size:1.05rem; max-width:560px; }
+    .rf-actions { display:flex; flex-wrap:wrap; gap:12px; }
+    .rf-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:13px 22px; border-radius:12px; font-weight:700; font-size:0.95rem; text-decoration:none; border:none; cursor:pointer; }
+    .rf-btn-gold { background:var(--rf-gold); color:var(--rf-ink); }
+    .rf-btn-outline { background:rgba(255,255,255,0.12); color:#FFF; border:1px solid rgba(255,255,255,0.35); }
+    .rf-btn-navy { background:var(--rf-navy); color:#FFF; }
+    .rf-hero-trust { display:flex; flex-wrap:wrap; gap:16px; margin-top:22px; font-size:0.84rem; color:rgba(255,255,255,0.82); }
+    .rf-mockup { background:#FFF; color:var(--rf-ink); border-radius:20px; padding:22px; box-shadow:0 24px 60px rgba(0,0,0,0.32); }
+    .rf-mockup-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+    .rf-mockup-tag { background:#EFF6FF; color:var(--rf-blue); font-size:0.74rem; font-weight:800; padding:4px 10px; border-radius:999px; }
+    .rf-mockup-pct { font-weight:800; color:var(--rf-green); font-size:0.95rem; }
+    .rf-bar { height:10px; background:#E2E8F0; border-radius:999px; overflow:hidden; margin-bottom:16px; }
+    .rf-bar-fill { width:72%; height:100%; background:linear-gradient(90deg,#F59E0B,#16A34A); border-radius:999px; }
+    .rf-mini-tickets { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:16px; }
+    .rf-t { border-radius:10px; padding:10px 6px; text-align:center; font-weight:800; font-size:0.82rem; border:1px solid var(--rf-border); }
+    .rf-t.sold { background:#DCFCE7; color:#166534; border-color:#86EFAC; }
+    .rf-t.res { background:#FEF3C7; color:#92400E; border-color:#FCD34D; }
+    .rf-t.free { background:#F1F5F9; color:#334155; }
+    .rf-mockup-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; background:#F8FAFC; border:1px solid var(--rf-border); border-radius:12px; padding:10px; text-align:center; }
+    .rf-mockup-stats strong { display:block; font-size:0.95rem; color:var(--rf-navy); }
+    .rf-mockup-stats span { font-size:0.72rem; color:var(--rf-muted); }
+    .rf-section { padding:68px 0; }
+    .rf-section-alt { background:#FFF; border-top:1px solid var(--rf-border); border-bottom:1px solid var(--rf-border); }
+    .rf-sec-head { text-align:center; max-width:700px; margin:0 auto 40px; }
+    .rf-sec-tag { display:inline-block; background:#EFF6FF; color:var(--rf-blue); font-size:0.78rem; font-weight:800; padding:4px 12px; border-radius:999px; text-transform:uppercase; margin-bottom:10px; }
+    .rf-sec-head h2 { margin:0 0 10px; font-size:clamp(1.55rem,3vw,2.2rem); color:var(--rf-navy); }
+    .rf-sec-head p { margin:0; color:var(--rf-muted); }
+    .rf-grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+    .rf-card { background:#FFF; border:1px solid var(--rf-border); border-radius:16px; padding:24px; }
+    .rf-icon { font-size:1.8rem; margin-bottom:10px; }
+    .rf-card h3 { margin:0 0 8px; font-size:1.05rem; color:var(--rf-navy); }
+    .rf-card p { margin:0; font-size:0.92rem; color:var(--rf-muted); }
+    .rf-step-num { width:34px; height:34px; border-radius:10px; background:var(--rf-navy); color:#FFF; display:inline-flex; align-items:center; justify-content:center; font-weight:800; margin-bottom:12px; }
+    .rf-price-card { position:relative; background:#FFF; border:1px solid var(--rf-border); border-radius:18px; padding:28px 24px; display:flex; flex-direction:column; }
+    .rf-price-card.featured { border:2px solid var(--rf-gold); }
+    .rf-price-badge { position:absolute; top:-12px; left:50%; transform:translateX(-50%); background:var(--rf-gold); color:var(--rf-ink); font-size:0.74rem; font-weight:800; padding:4px 12px; border-radius:999px; white-space:nowrap; }
+    .rf-price-val { font-size:1.9rem; font-weight:800; color:var(--rf-navy); margin:8px 0 4px; }
+    .rf-price-unit { font-size:0.84rem; color:var(--rf-muted); margin-bottom:16px; }
+    .rf-price-list { list-style:none; padding:0; margin:0 0 22px; flex:1; }
+    .rf-price-list li { font-size:0.9rem; padding:6px 0; border-bottom:1px dashed #E2E8F0; }
+    .rf-price-list li:last-child { border-bottom:none; }
+    .rf-cta-box { background:linear-gradient(135deg,var(--rf-navy),var(--rf-blue)); color:#FFF; border-radius:22px; padding:42px 32px; text-align:center; }
+    .rf-cta-box h2 { margin:0 0 10px; font-size:clamp(1.5rem,3vw,2.1rem); }
+    .rf-cta-box p { margin:0 0 24px; opacity:0.9; max-width:620px; margin-left:auto; margin-right:auto; }
+    .rf-footer { background:#0F172A; color:rgba(255,255,255,0.85); padding:34px 0; text-align:center; font-size:0.88rem; }
+    .rf-footer a { color:#FCD34D; text-decoration:underline; font-weight:700; }
+    @media (max-width:920px) { .rf-hero-grid,.rf-grid-3 { grid-template-columns:1fr; } .rf-nav-links a:not(.rf-btn-login) { display:none; } }
+  </style>
+</head>
+<body class="rf-body">
+
+  <header class="rf-navbar">
+    <div class="rf-container rf-nav-inner">
+      <a href="#inicio" class="rf-brand">
+        <span>🎟️ Rifity</span>
+        <span class="rf-badge">Boletas &amp; Crowdfunding</span>
+      </a>
+      <nav class="rf-nav-links">
+        <a href="#beneficios">Beneficios</a>
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#planes">Planes</a>
+        <a href="<?= appUrl ?>?u=cesar" target="_top">Demo en vivo</a>
+        <a href="<?= appUrl ?>?page=admin" target="_top" class="rf-btn-login">🔐 Iniciar sesión</a>
+      </nav>
+    </div>
+  </header>
+
+  <section id="inicio" class="rf-hero">
+    <div class="rf-container rf-hero-grid">
+      <div>
+        <div class="rf-hero-pill">🚀 Ideal para universidades, salidas académicas y rifas</div>
+        <h1>Vende tus boletas con transparencia y lleva el control total en tiempo real</h1>
+        <p>
+          Olvídate de talonarios perdidos y cuadernos desordenados. Con <strong>Rifity</strong> cada vendedor tiene su página web profesional con semáforo de boletas, pagos Nequi / Bre-B, cuotas y tablero de avance para coordinadores o docentes.
+        </p>
+        <div class="rf-actions">
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Quiero%20solicitar%20Rifity%20para%20mi%20campa%C3%B1a%20o%20salida%20acad%C3%A9mica." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-gold">💬 Solicitar mi página por WhatsApp</a>
+          <a href="<?= appUrl ?>?u=cesar" target="_top" class="rf-btn rf-btn-outline">👀 Ver campaña demo en vivo</a>
+        </div>
+        <div class="rf-hero-trust">
+          <span>✅ Sin descargar apps</span>
+          <span>✅ 100% en la nube</span>
+          <span>✅ Ganadores y términos verificables</span>
+        </div>
+      </div>
+
+      <div class="rf-mockup" aria-hidden="true">
+        <div class="rf-mockup-top">
+          <span class="rf-mockup-tag">🌎 Campaña Activa · Avance en vivo</span>
+          <span class="rf-mockup-pct">72%</span>
+        </div>
+        <div class="rf-bar"><div class="rf-bar-fill"></div></div>
+        <div class="rf-mini-tickets">
+          <div class="rf-t sold">1428</div>
+          <div class="rf-t sold">0539</div>
+          <div class="rf-t res">2940</div>
+          <div class="rf-t free">8104</div>
+          <div class="rf-t sold">3319</div>
+          <div class="rf-t free">4712</div>
+          <div class="rf-t res">6085</div>
+          <div class="rf-t sold">9201</div>
+        </div>
+        <div class="rf-mockup-stats">
+          <div>
+            <strong>$2.850.000</strong>
+            <span>Recaudado</span>
+          </div>
+          <div>
+            <strong>Nequi / Bre-B</strong>
+            <span>Directo a tu cuenta</span>
+          </div>
+          <div>
+            <strong>Cuotas &amp; Saldo</strong>
+            <span>Control por boleta</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="beneficios" class="rf-section">
+    <div class="rf-container">
+      <div class="rf-sec-head">
+        <span class="rf-sec-tag">Todo en un solo lugar</span>
+        <h2>Diseñado para vender más rápido y generar confianza</h2>
+        <p>Cada función está pensada para resolver los dolores reales de una rifa estudiantil o campaña de recaudo.</p>
+      </div>
+
+      <div class="rf-grid-3">
+        <article class="rf-card">
+          <div class="rf-icon">🚦</div>
+          <h3>Talonario con Semáforo en Vivo</h3>
+          <p>Tus compradores eligen números grises disponibles y ven al instante boletas reservadas (amarillo) o vendidas (verde) con datos protegidos.</p>
+        </article>
+        <article class="rf-card">
+          <div class="rf-icon">💰</div>
+          <h3>Control de Caja, Cuotas y Saldo</h3>
+          <p>Registra si pagaron en efectivo, Nequi o llave Bre-B, controla abonos por cuotas, fechas de compromiso y saldo pendiente por cobrar.</p>
+        </article>
+        <article class="rf-card">
+          <div class="rf-icon">👩‍🏫</div>
+          <h3>Tablero para Profesores y Líderes</h3>
+          <p>El coordinador o docente ve el porcentaje de cumplimiento de cada estudiante de su campaña en tiempo real para apoyar a tiempo.</p>
+        </article>
+        <article class="rf-card">
+          <div class="rf-icon">🎨</div>
+          <h3>Plantillas por Campaña (Mapa o Rifa)</h3>
+          <p>Cada universidad o evento tiene su propia plantilla oficial: modo mapa de viaje o banner de rifa, términos, patrocinador y ganadores.</p>
+        </article>
+        <article class="rf-card">
+          <div class="rf-icon">💜</div>
+          <h3>Aportes Voluntarios + Recompensas</h3>
+          <p>Recibe apoyo de familiares que no desean boleta mediante niveles de aporte con recompensas personalizables o sincronizadas.</p>
+        </article>
+        <article class="rf-card">
+          <div class="rf-icon">🏆</div>
+          <h3>Transparencia y Ciclo de Vida</h3>
+          <p>Publica ganadores con fotos reales y reseña. Al terminar la campaña queda 1 mes de consulta y se archiva lista para el próximo año.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="como-funciona" class="rf-section rf-section-alt">
+    <div class="rf-container">
+      <div class="rf-sec-head">
+        <span class="rf-sec-tag">Así de simple</span>
+        <h2>Empieza a vender en 3 pasos</h2>
+        <p>Sin configuraciones técnicas ni servidores que pagar.</p>
+      </div>
+
+      <div class="rf-grid-3">
+        <div class="rf-card">
+          <div class="rf-step-num">1</div>
+          <h3>Creamos tu campaña o perfil</h3>
+          <p>Nos escribes por WhatsApp, configuramos tu campaña (o perfil individual) y recibes tu usuario, contraseña y enlace limpio.</p>
+        </div>
+        <div class="rf-card">
+          <div class="rf-step-num">2</div>
+          <h3>Cargas tus números y medios de pago</h3>
+          <p>Ingresas tus boletas (1 o 2 oportunidades por boleta), pones tu Nequi, llave Bre-B, foto y metas en minutos desde tu panel.</p>
+        </div>
+        <div class="rf-card">
+          <div class="rf-step-num">3</div>
+          <h3>Compartes tu enlace y cobras directo</h3>
+          <p>El dinero entra directo a tu Nequi, Bre-B o efectivo sin intermediarios. Tu panel te muestra cuánto has recaudado y cuánto falta.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="planes" class="rf-section">
+    <div class="rf-container">
+      <div class="rf-sec-head">
+        <span class="rf-sec-tag">Inversión accesible</span>
+        <h2>Elige el plan ideal para tu meta</h2>
+        <p>Pagos directos sin comisiones por boleta vendida. Tu recaudo es 100% tuyo.</p>
+      </div>
+
+      <div class="rf-grid-3">
+        <div class="rf-price-card">
+          <h3>Plan Estudiante / Individual</h3>
+          <div class="rf-price-val">$25.000 COP</div>
+          <div class="rf-price-unit">Pago único · vigencia hasta 4 meses</div>
+          <ul class="rf-price-list">
+            <li>✅ Página pública propia (<code>?u=tunombre</code>)</li>
+            <li>✅ Tablero ilimitado de boletas y cuotas</li>
+            <li>✅ Nequi, Bre-B y WhatsApp propios</li>
+            <li>✅ Hasta 3 planes de aportes voluntarios</li>
+            <li>✅ Soporte e inducción rápida</li>
+          </ul>
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Quiero%20adquirir%20el%20Plan%20Estudiante%20Individual%20de%20Rifity%20(%2425.000%20COP)." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-navy">Solicitar Plan Individual</a>
+        </div>
+
+        <div class="rf-price-card featured">
+          <span class="rf-price-badge">⭐ Más Popular · Universidades</span>
+          <h3>Plan Grupo / Misión Académica</h3>
+          <div class="rf-price-val">$18.000 COP</div>
+          <div class="rf-price-unit">Por estudiante (mínimo 10 vendedores)</div>
+          <ul class="rf-price-list">
+            <li>✅ Plantilla oficial de campaña (Mapa o Rifa)</li>
+            <li>✅ Panel <strong>GRATIS para el Profesor</strong></li>
+            <li>✅ Aislamiento por universidad / semestre</li>
+            <li>✅ Términos, patrocinador y ganadores globales</li>
+            <li>✅ Reactivable en futuros periodos académicos</li>
+          </ul>
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Me%20interesa%20el%20Plan%20Grupo%20%2F%20Misi%C3%B3n%20Acad%C3%A9mica%20de%20Rifity%20para%20mi%20universidad." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-gold">Cotizar para mi Grupo</a>
+        </div>
+
+        <div class="rf-price-card">
+          <h3>Plan Rifa / Evento Independiente</h3>
+          <div class="rf-price-val">$80.000 COP</div>
+          <div class="rf-price-unit">Por campaña completa · hasta 4 meses</div>
+          <ul class="rf-price-list">
+            <li>✅ Campaña completa en modo Rifa / Banner</li>
+            <li>✅ Hasta 5 vendedores / coordinadores</li>
+            <li>✅ Sección oficial de premios y ganadores</li>
+            <li>✅ Control financiero unificado</li>
+            <li>✅ 30 días de cierre transparente post-sorteo</li>
+          </ul>
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Quiero%20el%20Plan%20Rifa%20o%20Evento%20Independiente%20de%20Rifity%20(%2480.000%20COP)." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-navy">Solicitar Plan Evento</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="rf-section" style="padding-top:10px;">
+    <div class="rf-container">
+      <div class="rf-cta-box">
+        <h2>¿Listo para profesionalizar tus ventas y alcanzar tu meta?</h2>
+        <p>Mira la campaña real funcionando en vivo o escríbenos por WhatsApp para activar tu cuenta hoy mismo.</p>
+        <div class="rf-actions" style="justify-content:center;">
+          <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Quiero%20activar%20mi%20cuenta%20en%20Rifity." target="_blank" rel="noopener noreferrer" class="rf-btn rf-btn-gold">💬 Hablar por WhatsApp ahora</a>
+          <a href="<?= appUrl ?>?u=cesar" target="_top" class="rf-btn rf-btn-outline">🌎 Ver campaña demo</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="rf-footer">
+    <div class="rf-container">
+      <p style="margin:0 0 6px;">🎟️ <strong>Rifity</strong> · Plataforma de Control de Boletas, Sorteos y Crowdfunding</p>
+      <p style="margin:0 0 10px;opacity:0.75;">Desarrollado por Ing. César Augusto Gutiérrez · <a href="https://cesargutierrez.app" target="_blank" rel="noopener noreferrer">cesargutierrez.app</a></p>
+      <p style="margin:0;"><a href="<?= appUrl ?>?page=admin" target="_top">🔐 Ingresar al Panel de Administración</a></p>
+    </div>
+  </footer>
+
+</body>
+</html>

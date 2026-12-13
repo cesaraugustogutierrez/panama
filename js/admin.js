@@ -40,13 +40,12 @@
       : '';
     const viewBtn = document.getElementById('btnViewPublicPage');
     if (viewBtn && !viewBtn.dataset.baseHref) {
-      viewBtn.dataset.baseHref = viewBtn.href || 'index.html';
+      viewBtn.dataset.baseHref = viewBtn.href || 'campana.html';
     }
     const base = publicBase
       ? (publicBase + '/')
-      : ((viewBtn && viewBtn.dataset.baseHref) ? viewBtn.dataset.baseHref : 'index.html');
-    const id = String(uid || (currentUser && currentUser.user_id) || 'cesar').trim().toLowerCase();
-    if (!id || id === 'cesar') return base;
+      : ((viewBtn && viewBtn.dataset.baseHref) ? viewBtn.dataset.baseHref : 'campana.html');
+    const id = String(uid || (currentUser && currentUser.user_id) || 'cesar').trim().toLowerCase() || 'cesar';
     return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'u=' + encodeURIComponent(id);
   }
 
@@ -643,7 +642,7 @@
       return (
         '<tr>' +
           '<td><strong>' + escapeHtml(u.nombre || u.user_id) + '</strong><div><span class="' + roleCls + '">' + roleLabel + '</span></div></td>' +
-          '<td><code>?' + (u.user_id === 'cesar' ? '' : 'u=' + escapeHtml(u.user_id)) + '</code></td>' +
+          '<td><code>?u=' + escapeHtml(u.user_id) + '</code></td>' +
           '<td><span class="badge-chip">' + escapeHtml(u.campaign_nombre || getCampaignLabel(u.campaign_id)) + '</span></td>' +
           '<td>' + Number(u.totalBoletas || 0) + '</td>' +
           '<td><strong style="color:#16A34A;">' + Number(u.vendidas || 0) + '</strong> / <span style="color:#D97706;">' + Number(u.reservadas || 0) + '</span></td>' +
@@ -1006,6 +1005,44 @@
     });
 
     // Campañas Multi-Universidad / Rifas (solo Maestro)
+    function bindCampAssetUpload(fileId, btnId, urlInputId, assetKey, isLogo) {
+      const btn = document.getElementById(btnId);
+      const fileEl = document.getElementById(fileId);
+      const urlEl = document.getElementById(urlInputId);
+      if (!btn || !fileEl || !urlEl) return;
+      btn.addEventListener('click', async () => {
+        const file = fileEl.files[0];
+        if (!file) return showToast('Primero selecciona una imagen.');
+        const cid = document.getElementById('campId').value.trim().toLowerCase();
+        const orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Subiendo...';
+        try {
+          const base64Data = isLogo ? await compressSponsorLogo(file) : await compressPhotoForGallery(file);
+          const res = await window.PanamaAPI.uploadCampaignAsset(adminAuth, {
+            campaign_id: cid,
+            assetKey,
+            base64Data,
+            mimeType: isLogo ? 'image/png' : 'image/jpeg',
+            fileName: (cid || 'campana') + '-' + assetKey + '-' + Date.now() + (isLogo ? '.png' : '.jpg')
+          });
+          if (!res.ok) throw new Error(res.error || 'Error subiendo imagen');
+          urlEl.value = res.url || '';
+          fileEl.value = '';
+          showToast('Imagen subida a la plantilla de campaña.');
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = orig;
+        }
+      });
+    }
+
+    bindCampAssetUpload('campBannerFile', 'btnUploadCampBanner', 'campBannerUrl', 'banner_imagen_url', false);
+    bindCampAssetUpload('campMisionImgFile', 'btnUploadCampMisionImg', 'campMisionImgUrl', 'mision_imagen_url', false);
+    bindCampAssetUpload('campSponsorLogoFile', 'btnUploadCampSponsorLogo', 'campSponsorLogoUrl', 'sponsor_logo_url', true);
+
     document.getElementById('btnActivatePurgeTrigger').addEventListener('click', async () => {
       const btn = document.getElementById('btnActivatePurgeTrigger');
       btn.disabled = true;
@@ -1031,18 +1068,47 @@
       if (!cid || !nombre) return showToast('Ingresa ID y nombre de la campaña.');
 
       const campConfig = {};
-      const precioVal = document.getElementById('campPrecio').value.trim();
-      const sponsorVal = document.getElementById('campSponsorName').value.trim();
-      const misionTit = document.getElementById('campMisionTitulo').value.trim();
-      const misionDesc = document.getElementById('campMisionDesc').value.trim();
-      const termsPrem = document.getElementById('campTermsPremios').value.trim();
-      const termsSort = document.getElementById('campTermsSorteos').value.trim();
-      if (precioVal) campConfig.precio_boleta = precioVal;
-      if (sponsorVal) campConfig.sponsor_nombre = sponsorVal;
-      if (misionTit) campConfig.mision_titulo = misionTit;
-      if (misionDesc) campConfig.mision_descripcion = misionDesc;
-      if (termsPrem) campConfig.terminos_premios = termsPrem;
-      if (termsSort) campConfig.terminos_sorteos = termsSort;
+      const setIfVal = (key, elId) => {
+        const el = document.getElementById(elId);
+        if (el && el.value.trim()) campConfig[key] = el.value.trim();
+      };
+      setIfVal('precio_boleta', 'campPrecio');
+      setIfVal('info_sorteo', 'campInfoSorteo');
+      setIfVal('sponsor_nombre', 'campSponsorName');
+      setIfVal('sponsor_logo_url', 'campSponsorLogoUrl');
+      setIfVal('sponsor_web_url', 'campSponsorWeb');
+      setIfVal('mision_imagen_url', 'campMisionImgUrl');
+      setIfVal('mision_tag', 'campMisionTag');
+      setIfVal('mision_titulo', 'campMisionTitulo');
+      setIfVal('mision_descripcion', 'campMisionDesc');
+      setIfVal('mision_fecha', 'campMisionFecha');
+      setIfVal('mision_dirigido', 'campMisionDirigido');
+      setIfVal('mision_duracion', 'campMisionDuracion');
+      setIfVal('mision_enfoque', 'campMisionEnfoque');
+      setIfVal('terminos_premios', 'campTermsPremios');
+      setIfVal('terminos_sorteos', 'campTermsSorteos');
+      setIfVal('terminos_reclamo', 'campTermsReclamo');
+      setIfVal('terminos_generales', 'campTermsGenerales');
+
+      const campPlans = [];
+      [1, 2, 3].forEach((n) => {
+        const tit = document.getElementById('campPlan' + n + 'Title').value.trim();
+        const amt = Number(document.getElementById('campPlan' + n + 'Amount').value || 0);
+        if (tit && amt > 0) {
+          campPlans.push({
+            id: 'cplan-' + n,
+            icono: document.getElementById('campPlan' + n + 'Icon').value.trim() || '✨',
+            titulo: tit,
+            monto: amt,
+            descripcion: document.getElementById('campPlan' + n + 'Desc').value.trim(),
+            destacado: n === 3,
+            badge: n === 3 ? '⭐ Destacado' : ''
+          });
+        }
+      });
+      if (campPlans.length > 0) {
+        campConfig.planes_aportes_json = JSON.stringify(campPlans);
+      }
 
       const payload = {
         campaign_id: cid,
@@ -1098,11 +1164,33 @@
         document.getElementById('campHeroPill').value = c.hero_pill || '';
         document.getElementById('campBannerUrl').value = c.banner_imagen_url || '';
         document.getElementById('campPrecio').value = cfgO.precio_boleta || '';
+        document.getElementById('campInfoSorteo').value = cfgO.info_sorteo || '';
         document.getElementById('campSponsorName').value = cfgO.sponsor_nombre || '';
+        document.getElementById('campSponsorLogoUrl').value = cfgO.sponsor_logo_url || '';
+        document.getElementById('campSponsorWeb').value = cfgO.sponsor_web_url || '';
+        document.getElementById('campMisionImgUrl').value = cfgO.mision_imagen_url || '';
+        document.getElementById('campMisionTag').value = cfgO.mision_tag || '';
         document.getElementById('campMisionTitulo').value = cfgO.mision_titulo || '';
         document.getElementById('campMisionDesc').value = cfgO.mision_descripcion || '';
+        document.getElementById('campMisionFecha').value = cfgO.mision_fecha || '';
+        document.getElementById('campMisionDirigido').value = cfgO.mision_dirigido || '';
+        document.getElementById('campMisionDuracion').value = cfgO.mision_duracion || '';
+        document.getElementById('campMisionEnfoque').value = cfgO.mision_enfoque || '';
         document.getElementById('campTermsPremios').value = cfgO.terminos_premios || '';
         document.getElementById('campTermsSorteos').value = cfgO.terminos_sorteos || '';
+        document.getElementById('campTermsReclamo').value = cfgO.terminos_reclamo || '';
+        document.getElementById('campTermsGenerales').value = cfgO.terminos_generales || '';
+
+        let parsedCPlans = [];
+        try { parsedCPlans = JSON.parse(cfgO.planes_aportes_json || '[]'); } catch (eCp) { parsedCPlans = []; }
+        [1, 2, 3].forEach((n, idx) => {
+          const p = parsedCPlans[idx] || {};
+          document.getElementById('campPlan' + n + 'Icon').value = p.icono || '';
+          document.getElementById('campPlan' + n + 'Title').value = p.titulo || '';
+          document.getElementById('campPlan' + n + 'Amount').value = p.monto || '';
+          document.getElementById('campPlan' + n + 'Desc').value = p.descripcion || '';
+        });
+
         document.getElementById('campaignFormTitle').textContent = '✏️ Editando / Reactivando campaña: ' + c.campaign_id;
         document.getElementById('btnSaveCampaign').textContent = '💾 Actualizar campaña';
         document.getElementById('btnCancelCampaignEdit').style.display = 'inline-flex';

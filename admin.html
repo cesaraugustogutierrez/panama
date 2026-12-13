@@ -33,7 +33,7 @@
       </form>
       <p id="loginError" style="color:#DC2626;font-size:0.86rem;margin-top:12px;display:none;"></p>
       <div style="margin-top:18px;">
-        <a href="index.html" style="font-size:0.86rem;color:var(--uniajc-blue);font-weight:600;">← Volver a la página pública</a>
+        <a href="./" style="font-size:0.86rem;color:var(--uniajc-blue);font-weight:600;">← Volver a Rifity</a>
       </div>
     </div>
   </div>
@@ -255,12 +255,31 @@
                 <input id="campHeroPill" class="form-control" type="text" placeholder="Ej. 🎓 Campaña Oficial · Mayo 2027" />
               </div>
               <div class="form-group">
-                <label for="campBannerUrl">Imagen banner para modo Rifa (URL opcional)</label>
-                <input id="campBannerUrl" class="form-control" type="url" placeholder="https://..." />
+                <label for="campInfoSorteo">Nota de boleta (premio / 2da oportunidad)</label>
+                <input id="campInfoSorteo" class="form-control" type="text" placeholder="Ej. Juega 2 veces con Lotería del Valle" />
               </div>
             </div>
 
             <div class="form-grid-2">
+              <div class="form-group">
+                <label for="campBannerUrl">Banner modo Rifa (URL o subir)</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                  <input id="campBannerFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" style="flex:1;" />
+                  <button id="btnUploadCampBanner" type="button" class="btn btn-gold btn-sm">⬆️ Subir</button>
+                </div>
+                <input id="campBannerUrl" class="form-control" type="url" placeholder="https://..." />
+              </div>
+              <div class="form-group">
+                <label for="campMisionImgUrl">Imagen / Afiche institucional (URL o subir)</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                  <input id="campMisionImgFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" style="flex:1;" />
+                  <button id="btnUploadCampMisionImg" type="button" class="btn btn-gold btn-sm">⬆️ Subir</button>
+                </div>
+                <input id="campMisionImgUrl" class="form-control" type="url" placeholder="https://..." />
+              </div>
+            </div>
+
+            <div class="form-grid-3">
               <div class="form-group">
                 <label for="campPrecio">Precio boleta sugerido (COP)</label>
                 <input id="campPrecio" class="form-control" type="number" min="0" step="1000" placeholder="Ej. 50000" />
@@ -269,16 +288,51 @@
                 <label for="campSponsorName">Patrocinador de esta campaña (opcional)</label>
                 <input id="campSponsorName" class="form-control" type="text" placeholder="Nombre del patrocinador" />
               </div>
+              <div class="form-group">
+                <label for="campSponsorWeb">Web / Instagram patrocinador</label>
+                <input id="campSponsorWeb" class="form-control" type="url" placeholder="https://..." />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="campSponsorLogoUrl">Logo del patrocinador de esta campaña (URL o subir)</label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input id="campSponsorLogoFile" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="max-width:290px;" />
+                <button id="btnUploadCampSponsorLogo" type="button" class="btn btn-gold btn-sm">⬆️ Subir logo</button>
+                <input id="campSponsorLogoUrl" class="form-control" type="url" placeholder="https://..." style="flex:1;min-width:200px;" />
+              </div>
             </div>
 
             <div class="form-grid-2">
               <div class="form-group">
+                <label for="campMisionTag">Institución / Etiqueta bloque oficial</label>
+                <input id="campMisionTag" class="form-control" type="text" placeholder="Ej. Universidad ICESI" />
+              </div>
+              <div class="form-group">
                 <label for="campMisionTitulo">Título del bloque institucional / causa</label>
                 <input id="campMisionTitulo" class="form-control" type="text" placeholder="Ej. Movilidad Internacional ICESI 2027" />
               </div>
+            </div>
+            <div class="form-group">
+              <label for="campMisionDesc">Descripción de la causa / campaña</label>
+              <textarea id="campMisionDesc" class="form-control" rows="2" placeholder="Describe el propósito de esta campaña..."></textarea>
+            </div>
+            <div class="form-grid-2">
               <div class="form-group">
-                <label for="campMisionDesc">Descripción de la causa / campaña</label>
-                <textarea id="campMisionDesc" class="form-control" rows="2" placeholder="Describe el propósito de esta campaña..."></textarea>
+                <label for="campMisionFecha">Fecha oficial del evento / viaje</label>
+                <input id="campMisionFecha" class="form-control" type="text" placeholder="Ej. Mayo 2027" />
+              </div>
+              <div class="form-group">
+                <label for="campMisionDirigido">Dirigido a</label>
+                <input id="campMisionDirigido" class="form-control" type="text" placeholder="Ej. Estudiantes y egresados" />
+              </div>
+              <div class="form-group">
+                <label for="campMisionDuracion">Duración / Lugar</label>
+                <input id="campMisionDuracion" class="form-control" type="text" placeholder="Ej. 5 días / Ciudad de Panamá" />
+              </div>
+              <div class="form-group">
+                <label for="campMisionEnfoque">Enfoque / Propósito</label>
+                <input id="campMisionEnfoque" class="form-control" type="text" placeholder="Ej. Visitas empresariales" />
               </div>
             </div>
 
@@ -291,7 +345,51 @@
                 <label for="campTermsSorteos">Modalidad y fecha de sorteos (Términos)</label>
                 <textarea id="campTermsSorteos" class="form-control" rows="2" placeholder="Ej. Juega con la Lotería del Valle el..."></textarea>
               </div>
+              <div class="form-group">
+                <label for="campTermsReclamo">Cómo se reclaman los premios</label>
+                <textarea id="campTermsReclamo" class="form-control" rows="2" placeholder="Condiciones para reclamar premios..."></textarea>
+              </div>
+              <div class="form-group">
+                <label for="campTermsGenerales">Condiciones de reserva y pago</label>
+                <textarea id="campTermsGenerales" class="form-control" rows="2" placeholder="Reglas de reserva amarilla y boleta paga verde..."></textarea>
+              </div>
             </div>
+
+            <details style="margin:6px 0 14px;background:#F8FAFC;border:1px solid var(--border);border-radius:12px;padding:12px 14px;">
+              <summary style="cursor:pointer;font-weight:700;color:var(--uniajc-navy);">💜 Plantilla de 3 Planes Oficiales de Aportes de esta Campaña (opcional — heredable)</summary>
+              <p style="color:var(--text-muted);font-size:0.82rem;margin:8px 0 12px;">
+                Si los defines aquí, los vendedores de esta campaña que activen la sincronización recibirán automáticamente estos 3 planes.
+              </p>
+              <div class="form-grid-3">
+                <div class="form-group">
+                  <label for="campPlan1Icon">Plan 1 Ícono &amp; Título</label>
+                  <div style="display:flex;gap:6px;">
+                    <input id="campPlan1Icon" class="form-control" type="text" placeholder="📲" style="max-width:64px;" />
+                    <input id="campPlan1Title" class="form-control" type="text" placeholder="Ej. Grupo VIP" />
+                  </div>
+                  <input id="campPlan1Amount" class="form-control" type="number" min="0" step="1000" placeholder="Monto COP" style="margin-top:6px;" />
+                  <textarea id="campPlan1Desc" class="form-control" rows="2" placeholder="Descripción plan 1..." style="margin-top:6px;"></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="campPlan2Icon">Plan 2 Ícono &amp; Título</label>
+                  <div style="display:flex;gap:6px;">
+                    <input id="campPlan2Icon" class="form-control" type="text" placeholder="🎁" style="max-width:64px;" />
+                    <input id="campPlan2Title" class="form-control" type="text" placeholder="Ej. Recuerdo" />
+                  </div>
+                  <input id="campPlan2Amount" class="form-control" type="number" min="0" step="1000" placeholder="Monto COP" style="margin-top:6px;" />
+                  <textarea id="campPlan2Desc" class="form-control" rows="2" placeholder="Descripción plan 2..." style="margin-top:6px;"></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="campPlan3Icon">Plan 3 Ícono &amp; Título</label>
+                  <div style="display:flex;gap:6px;">
+                    <input id="campPlan3Icon" class="form-control" type="text" placeholder="☕" style="max-width:64px;" />
+                    <input id="campPlan3Title" class="form-control" type="text" placeholder="Ej. Especial" />
+                  </div>
+                  <input id="campPlan3Amount" class="form-control" type="number" min="0" step="1000" placeholder="Monto COP" style="margin-top:6px;" />
+                  <textarea id="campPlan3Desc" class="form-control" rows="2" placeholder="Descripción plan 3..." style="margin-top:6px;"></textarea>
+                </div>
+              </div>
+            </details>
 
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <button id="btnSaveCampaign" type="submit" class="btn btn-primary">💾 Crear campaña</button>
