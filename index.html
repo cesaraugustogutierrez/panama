@@ -34,6 +34,7 @@
   <!-- Hero + Mapa Interactivo -->
   <section id="vuelo" class="hero">
     <div class="container">
+      <div id="tenantErrorBanner" style="display:none;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:14px;padding:16px 20px;margin-bottom:18px;text-align:center;font-weight:700;"></div>
       <div class="hero-header">
         <div class="hero-pill">🎓 Movilidad Académica y Empresarial Internacional · Mayo 2027</div>
         <h1 id="heroTitle">¡Ayúdanos a volar a Panamá!</h1>
@@ -158,11 +159,11 @@
       <div class="nequi-box">
         <div style="flex:1 1 420px;">
           <div class="payment-methods-row">
-            <div class="payment-method-item">
+            <div id="nequiMethodCard" class="payment-method-item">
               <div style="font-size:0.82rem;opacity:0.88;margin-bottom:2px;">💜 Transferencia oficial por Nequi</div>
               <div id="nequiNumberDisplay" class="nequi-number">318 874 1217</div>
             </div>
-            <div class="payment-method-item">
+            <div id="brebMethodCard" class="payment-method-item">
               <div style="font-size:0.82rem;opacity:0.88;margin-bottom:2px;">⚡ Transferencia por Llave Bre-B</div>
               <div id="brebKeyDisplay" class="nequi-number">1116243119</div>
             </div>
@@ -193,8 +194,8 @@
         <p id="coupleCareer">Estudiantes de 10mo semestre — Facultad de Ingenierías, UNIAJC</p>
       </div>
 
-      <div class="couple-layout">
-        <div class="couple-photo-card">
+      <div id="coupleLayout" class="couple-layout">
+        <div id="couplePhotoCard" class="couple-photo-card">
           <img id="coupleMainPhoto" src="img/cesar-nathaly-caribe.jpg" alt="César y Nathaly — Movilidad Académica Costa Caribe 2.0" />
           <div id="couplePhotoCaption" class="couple-photo-caption">🇨🇴 César &amp; Nathaly · Costa Caribe 2.0 (2026-1)</div>
         </div>
@@ -325,6 +326,10 @@
     <div class="container">
       <p style="margin:0 0 6px;">✈️ <strong>Rumbo a Panamá 2027</strong> · Misión Académica y Empresarial UNIAJC</p>
       <p style="margin:0;opacity:0.7;font-size:0.82rem;">¡Gracias por ser parte de este sueño!</p>
+      <p style="margin:10px 0 0;font-size:0.82rem;opacity:0.88;">
+        ¿Eres estudiante UNIAJC y quieres tu propia página de boletas?
+        <a id="footerGetAppWa" href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Soy%20estudiante%20UNIAJC%20y%20quiero%20adquirir%20mi%20propia%20p%C3%A1gina%20de%20boletas%20para%20Panam%C3%A1%202027." target="_blank" rel="noopener noreferrer" style="color:var(--uniajc-gold);text-decoration:underline;font-weight:700;">Solicítala por WhatsApp</a>
+      </p>
     </div>
   </footer>
 
@@ -384,7 +389,7 @@
       <div id="reserveSuccessView" style="display:none;text-align:center;">
         <div style="font-size:2.8rem;margin-bottom:8px;">🎉</div>
         <h3 style="margin:0 0 8px;color:var(--uniajc-navy);">¡Boleta #<span id="successTicketNum"></span> reservada!</h3>
-        <p style="color:var(--text-muted);font-size:0.92rem;">
+        <p id="reserveSuccessPaymentText" style="color:var(--text-muted);font-size:0.92rem;">
           Muchas gracias por apoyarnos. Puedes coordinar el pago en efectivo, a nuestro Nequi <strong>318 874 1217</strong> o a la llave Bre-B <strong>1116243119</strong>. Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊
         </p>
         <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
@@ -402,7 +407,7 @@
       <div id="donationFormView">
         <span class="section-tag">Aporte Voluntario</span>
         <h3 id="donationModalTitle" style="margin:6px 0 4px;color:var(--uniajc-navy);">Registrar tu aporte</h3>
-        <p style="margin:0 0 16px;color:var(--text-muted);font-size:0.9rem;">
+        <p id="donationModalPaymentInfo" style="margin:0 0 16px;color:var(--text-muted);font-size:0.9rem;">
           Realiza tu transferencia al Nequi <strong id="modalNequiNum">318 874 1217</strong> o llave Bre-B <strong id="modalBrebKey">1116243119</strong> y regístrala aquí para agregarte a tu recompensa. <em>Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊</em>
         </p>
         <form id="donationForm">

@@ -8,6 +8,7 @@ window.PANAMA_CONFIG = {
 
   // Imagen 1000x1000 px por defecto (pareja sobre el avión, PNG transparente)
   DEFAULT_PLANE_IMAGE: 'img/avion-pareja.png',
+  DEFAULT_GENERIC_PLANE_IMAGE: 'img/avion-pareja-default.svg',
   DEFAULT_COLOMBIA_IMAGE: 'img/colombia.png',
   DEFAULT_PANAMA_IMAGE: 'img/panama.png',
   DEFAULT_COUPLE_PHOTO: 'img/cesar-nathaly-caribe.jpg',
@@ -21,6 +22,8 @@ window.PANAMA_CONFIG = {
     breb_llave: '1116243119',
     nequi_titular: 'César Augusto Gutiérrez',
     whatsapp_numero: '573188741217',
+    creator_whatsapp: '573188741217',
+    sync_planes_master: 'false',
     sponsor_nombre: '',
     sponsor_logo_url: '',
     sponsor_web_url: '',

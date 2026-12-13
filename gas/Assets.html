@@ -4,6 +4,7 @@ window.PANAMA_COUPLE_PHOTO = 'https://raw.githubusercontent.com/cesaraugustoguti
 window.PANAMA_CONFIG = {
   GAS_API_URL: 'apps_script_native',
   DEFAULT_PLANE_IMAGE: 'https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/avion-pareja-web.png',
+  DEFAULT_GENERIC_PLANE_IMAGE: 'https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/avion-pareja-default.svg',
   DEFAULT_COLOMBIA_IMAGE: 'https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/colombia.png',
   DEFAULT_PANAMA_IMAGE: 'https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/panama.png',
   DEFAULT_COUPLE_PHOTO: 'https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/cesar-nathaly-caribe.jpg',
@@ -15,6 +16,8 @@ window.PANAMA_CONFIG = {
     breb_llave: '1116243119',
     nequi_titular: 'César Augusto Gutiérrez',
     whatsapp_numero: '573188741217',
+    creator_whatsapp: '573188741217',
+    sync_planes_master: 'false',
     sponsor_nombre: '',
     sponsor_logo_url: '',
     sponsor_web_url: '',
@@ -109,29 +112,39 @@ window.PanamaAPI = (function () {
     });
   }
 
+  function withAuth(auth, extra) {
+    var authObj = (auth && typeof auth === 'object')
+      ? { user: auth.user || 'cesar', pin: auth.pin || '' }
+      : { user: 'cesar', pin: auth || '' };
+    return Object.assign(authObj, extra || {});
+  }
+
   return {
     isDemoMode: function () { return false; },
     getApiUrl: function () { return 'native'; },
-    getPublicData: function () { return runServer('apiGetPublicData'); },
+    getPublicData: function (u) { return runServer('apiGetPublicData', u || 'cesar'); },
     reserveTicket: function (data) { return runServer('apiDispatch', Object.assign({ action: 'reserveTicket' }, data)); },
     createDonation: function (data) { return runServer('apiDispatch', Object.assign({ action: 'createDonation' }, data)); },
-    adminLogin: function (pin) { return runServer('apiDispatch', { action: 'adminLogin', pin: pin }); },
-    getAdminData: function (pin) { return runServer('apiDispatch', { action: 'getAdminData', pin: pin }); },
-    addTickets: function (pin, numeros, precio) { return runServer('apiDispatch', { action: 'addTickets', pin: pin, numeros: numeros, precio: precio }); },
-    updateTicket: function (pin, ticketData) { return runServer('apiDispatch', Object.assign({ action: 'updateTicket', pin: pin }, ticketData)); },
-    deleteTicket: function (pin, numero) { return runServer('apiDispatch', { action: 'deleteTicket', pin: pin, numero: numero }); },
-    clearAllTickets: function (pin) { return runServer('apiDispatch', { action: 'clearAllTickets', pin: pin }); },
-    saveDonation: function (pin, donationData) { return runServer('apiDispatch', Object.assign({ action: 'saveDonation', pin: pin }, donationData)); },
-    deleteDonation: function (pin, id) { return runServer('apiDispatch', { action: 'deleteDonation', pin: pin, id: id }); },
-    updateConfig: function (pin, config) { return runServer('apiDispatch', { action: 'updateConfig', pin: pin, config: config }); },
-    uploadPlaneImage: function (pin, imgData) { return runServer('apiDispatch', Object.assign({ action: 'uploadPlaneImage', pin: pin }, imgData)); },
-    addGalleryItem: function (pin, itemData) { return runServer('apiDispatch', Object.assign({ action: 'addGalleryItem', pin: pin }, itemData)); },
-    deleteGalleryItem: function (pin, id) { return runServer('apiDispatch', { action: 'deleteGalleryItem', pin: pin, id: id }); },
-    saveWinner: function (pin, winnerData) { return runServer('apiDispatch', Object.assign({ action: 'saveWinner', pin: pin }, winnerData)); },
-    deleteWinner: function (pin, id) { return runServer('apiDispatch', { action: 'deleteWinner', pin: pin, id: id }); },
-    uploadWinnerPhoto: function (pin, imgData) { return runServer('apiDispatch', Object.assign({ action: 'uploadWinnerPhoto', pin: pin }, imgData)); },
-    uploadSponsorLogo: function (pin, imgData) { return runServer('apiDispatch', Object.assign({ action: 'uploadSponsorLogo', pin: pin }, imgData)); },
-    uploadAssetImage: function (pin, imgData) { return runServer('apiDispatch', Object.assign({ action: 'uploadAssetImage', pin: pin }, imgData)); }
+    adminLogin: function (user, pin) { return runServer('apiDispatch', { action: 'adminLogin', user: user || 'cesar', pin: pin }); },
+    getAdminData: function (auth) { return runServer('apiDispatch', withAuth(auth, { action: 'getAdminData' })); },
+    addTickets: function (auth, numeros, precio) { return runServer('apiDispatch', withAuth(auth, { action: 'addTickets', numeros: numeros, precio: precio })); },
+    updateTicket: function (auth, ticketData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'updateTicket' }, ticketData))); },
+    deleteTicket: function (auth, numero) { return runServer('apiDispatch', withAuth(auth, { action: 'deleteTicket', numero: numero })); },
+    clearAllTickets: function (auth) { return runServer('apiDispatch', withAuth(auth, { action: 'clearAllTickets' })); },
+    saveDonation: function (auth, donationData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'saveDonation' }, donationData))); },
+    deleteDonation: function (auth, id) { return runServer('apiDispatch', withAuth(auth, { action: 'deleteDonation', id: id })); },
+    updateConfig: function (auth, config) { return runServer('apiDispatch', withAuth(auth, { action: 'updateConfig', config: config })); },
+    uploadPlaneImage: function (auth, imgData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'uploadPlaneImage' }, imgData))); },
+    addGalleryItem: function (auth, itemData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'addGalleryItem' }, itemData))); },
+    deleteGalleryItem: function (auth, id) { return runServer('apiDispatch', withAuth(auth, { action: 'deleteGalleryItem', id: id })); },
+    saveWinner: function (auth, winnerData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'saveWinner' }, winnerData))); },
+    deleteWinner: function (auth, id) { return runServer('apiDispatch', withAuth(auth, { action: 'deleteWinner', id: id })); },
+    uploadWinnerPhoto: function (auth, imgData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'uploadWinnerPhoto' }, imgData))); },
+    uploadSponsorLogo: function (auth, imgData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'uploadSponsorLogo' }, imgData))); },
+    uploadAssetImage: function (auth, imgData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'uploadAssetImage' }, imgData))); },
+    createUser: function (auth, userData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'createUser' }, userData))); },
+    updateUser: function (auth, userData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'updateUser' }, userData))); },
+    deleteUser: function (auth, user_id) { return runServer('apiDispatch', withAuth(auth, { action: 'deleteUser', user_id: user_id })); }
   };
 })();
 </script>

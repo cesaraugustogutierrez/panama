@@ -25,7 +25,17 @@ window.PanamaAPI = (function () {
       config: Object.assign({}, window.PANAMA_CONFIG.DEFAULTS),
       tickets: [],
       donations: [],
-      winners: []
+      winners: [],
+      users: [{
+        user_id: 'cesar',
+        nombre: 'César Augusto Gutiérrez',
+        rol: 'master',
+        password: 'panama2027',
+        activo: 'true',
+        whatsapp: '573188741217',
+        notas: 'Usuario Maestro (Creador)',
+        created_at: '2026-12-12'
+      }]
     };
     localStorage.setItem(DEMO_KEY, JSON.stringify(initial));
     return initial;
@@ -114,24 +124,37 @@ window.PanamaAPI = (function () {
   function handleDemoGet(params) {
     const store = getDemoStore();
     store.winners = store.winners || [];
-    const stats = computeLocalStats(store);
+    store.users = store.users || [];
+    const uid = String((params && params.u) || 'cesar').trim().toLowerCase() || 'cesar';
+    const tickets = store.tickets.filter((t) => (t.user_id || 'cesar') === uid);
+    const cfg = Object.assign({}, store.config, {
+      tenant_id: uid,
+      is_master_page: uid === 'cesar',
+      creator_whatsapp: '573188741217'
+    });
+    const stats = computeLocalStats({ tickets, donations: store.donations.filter((d) => (d.user_id || 'cesar') === uid), config: cfg });
     return Promise.resolve({
       ok: true,
       demo: true,
-      config: store.config,
+      tenant_id: uid,
+      config: cfg,
       winners: store.winners,
-      tickets: store.tickets.map((t) => ({ numero: t.numero, numero2: t.numero2 || '', estado: t.estado })),
+      tickets: tickets.map((t) => ({ numero: t.numero, numero2: t.numero2 || '', estado: t.estado })),
       stats
     });
   }
 
   function handleDemoPost(body) {
     const store = getDemoStore();
+    store.users = store.users || [{
+      user_id: 'cesar', nombre: 'César Augusto Gutiérrez', rol: 'master', password: store.pin || 'panama2027', activo: 'true', whatsapp: '573188741217', notas: ''
+    }];
     const action = body.action;
     const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    const tenantUid = String(body.u || 'cesar').trim().toLowerCase() || 'cesar';
 
     if (action === 'reserveTicket') {
-      const t = store.tickets.find((x) => x.numero === String(body.numero));
+      const t = store.tickets.find((x) => x.numero === String(body.numero) && (x.user_id || 'cesar') === tenantUid);
       if (!t) return Promise.resolve({ ok: false, error: 'Boleta no encontrada.' });
       if (t.estado !== 'disponible') return Promise.resolve({ ok: false, error: 'Esta boleta ya no está disponible.' });
       t.estado = 'reservada';
@@ -147,6 +170,7 @@ window.PanamaAPI = (function () {
       const id = 'AP-' + String(Date.now()).slice(-6);
       store.donations.push({
         id,
+        user_id: tenantUid,
         nombre: body.nombre,
         celular: body.celular,
         monto: Number(body.monto),
@@ -160,26 +184,66 @@ window.PanamaAPI = (function () {
       return Promise.resolve({ ok: true, id, message: '¡Gracias por tu aporte!' });
     }
 
+    const reqUser = String(body.user || 'cesar').trim().toLowerCase() || 'cesar';
+    const userRec = store.users.find((u) => u.user_id === reqUser);
+
     if (action === 'adminLogin') {
-      const ok = String(body.pin || '').trim() === store.pin;
-      return Promise.resolve(ok ? { ok: true } : { ok: false, error: 'PIN incorrecto (por defecto: panama2027)' });
+      const valid = userRec && userRec.activo !== 'false' && String(body.pin || '').trim() === String(userRec.password || store.pin);
+      return Promise.resolve(valid
+        ? { ok: true, user: { user_id: userRec.user_id, nombre: userRec.nombre, rol: userRec.rol, whatsapp: userRec.whatsapp } }
+        : { ok: false, error: 'Usuario o contraseña incorrectos (por defecto: cesar / panama2027)' });
     }
 
-    if (String(body.pin || '').trim() !== store.pin) {
+    if (!userRec || userRec.activo === 'false' || String(body.pin || '').trim() !== String(userRec.password || store.pin)) {
       return Promise.resolve({ ok: false, error: 'No autorizado' });
     }
 
     if (action === 'getAdminData') {
       store.winners = store.winners || [];
+      const userTickets = store.tickets.filter((t) => (t.user_id || 'cesar') === reqUser);
+      const userDonations = store.donations.filter((d) => (d.user_id || 'cesar') === reqUser);
+      const students = store.users.filter((u) => u.rol !== 'profesor').map((u) => {
+        const st = computeLocalStats({
+          tickets: store.tickets.filter((t) => (t.user_id || 'cesar') === u.user_id),
+          donations: store.donations.filter((d) => (d.user_id || 'cesar') === u.user_id),
+          config: store.config
+        });
+        return Object.assign({ user_id: u.user_id, nombre: u.nombre, rol: u.rol, activo: u.activo, whatsapp: u.whatsapp }, st);
+      });
       return Promise.resolve({
         ok: true,
         demo: true,
-        tickets: store.tickets,
-        donations: store.donations,
+        user: { user_id: userRec.user_id, nombre: userRec.nombre, rol: userRec.rol, whatsapp: userRec.whatsapp },
+        tickets: userTickets,
+        donations: userDonations,
         winners: store.winners,
-        config: store.config,
-        stats: computeLocalStats(store)
+        users: userRec.rol === 'master' ? store.users : [],
+        overview: { students, summary: { totalEstudiantes: students.length, estudiantesActivos: students.length, totalBoletas: 0, totalVendidas: 0, totalReservadas: 0, totalRecaudado: 0, promedioAvance: 0 } },
+        config: Object.assign({}, store.config, { tenant_id: reqUser, is_master_page: reqUser === 'cesar' }),
+        stats: computeLocalStats({ tickets: userTickets, donations: userDonations, config: store.config })
       });
+    }
+
+    if (action === 'createUser') {
+      const uid = String(body.user_id || '').trim().toLowerCase();
+      if (!uid || store.users.some((u) => u.user_id === uid)) return Promise.resolve({ ok: false, error: 'Usuario ya existe.' });
+      store.users.push({ user_id: uid, nombre: body.nombre, rol: body.rol || 'estudiante', password: body.password, activo: body.activo || 'true', whatsapp: body.whatsapp || '', notas: body.notas || '', created_at: now });
+      saveDemoStore(store);
+      return Promise.resolve({ ok: true, user_id: uid });
+    }
+
+    if (action === 'updateUser') {
+      const u = store.users.find((x) => x.user_id === body.user_id);
+      if (!u) return Promise.resolve({ ok: false, error: 'Usuario no encontrado' });
+      Object.assign(u, body);
+      saveDemoStore(store);
+      return Promise.resolve({ ok: true });
+    }
+
+    if (action === 'deleteUser') {
+      store.users = store.users.filter((x) => x.user_id !== body.user_id);
+      saveDemoStore(store);
+      return Promise.resolve({ ok: true });
     }
 
     if (action === 'addTickets') {
@@ -318,28 +382,38 @@ window.PanamaAPI = (function () {
     return Promise.resolve({ ok: false, error: 'Acción desconocida' });
   }
 
+  function withAuth(auth, extra) {
+    const authObj = (auth && typeof auth === 'object')
+      ? { user: auth.user || 'cesar', pin: auth.pin || '' }
+      : { user: 'cesar', pin: auth || '' };
+    return Object.assign(authObj, extra || {});
+  }
+
   return {
     isDemoMode,
     getApiUrl,
-    getPublicData: () => requestGet({ action: 'public' }),
+    getPublicData: (u) => requestGet({ action: 'public', u: u || 'cesar' }),
     reserveTicket: (data) => requestPost(Object.assign({ action: 'reserveTicket' }, data)),
     createDonation: (data) => requestPost(Object.assign({ action: 'createDonation' }, data)),
-    adminLogin: (pin) => requestPost({ action: 'adminLogin', pin }),
-    getAdminData: (pin) => requestPost({ action: 'getAdminData', pin }),
-    addTickets: (pin, numeros, precio) => requestPost({ action: 'addTickets', pin, numeros, precio }),
-    updateTicket: (pin, ticketData) => requestPost(Object.assign({ action: 'updateTicket', pin }, ticketData)),
-    deleteTicket: (pin, numero) => requestPost({ action: 'deleteTicket', pin, numero }),
-    clearAllTickets: (pin) => requestPost({ action: 'clearAllTickets', pin }),
-    saveDonation: (pin, donationData) => requestPost(Object.assign({ action: 'saveDonation', pin }, donationData)),
-    deleteDonation: (pin, id) => requestPost({ action: 'deleteDonation', pin, id }),
-    updateConfig: (pin, config) => requestPost({ action: 'updateConfig', pin, config }),
-    uploadPlaneImage: (pin, imgData) => requestPost(Object.assign({ action: 'uploadPlaneImage', pin }, imgData)),
-    addGalleryItem: (pin, itemData) => requestPost(Object.assign({ action: 'addGalleryItem', pin }, itemData)),
-    deleteGalleryItem: (pin, id) => requestPost({ action: 'deleteGalleryItem', pin, id }),
-    saveWinner: (pin, winnerData) => requestPost(Object.assign({ action: 'saveWinner', pin }, winnerData)),
-    deleteWinner: (pin, id) => requestPost({ action: 'deleteWinner', pin, id }),
-    uploadWinnerPhoto: (pin, imgData) => requestPost(Object.assign({ action: 'uploadWinnerPhoto', pin }, imgData)),
-    uploadSponsorLogo: (pin, imgData) => requestPost(Object.assign({ action: 'uploadSponsorLogo', pin }, imgData)),
-    uploadAssetImage: (pin, imgData) => requestPost(Object.assign({ action: 'uploadAssetImage', pin }, imgData))
+    adminLogin: (user, pin) => requestPost({ action: 'adminLogin', user: user || 'cesar', pin }),
+    getAdminData: (auth) => requestPost(withAuth(auth, { action: 'getAdminData' })),
+    addTickets: (auth, numeros, precio) => requestPost(withAuth(auth, { action: 'addTickets', numeros, precio })),
+    updateTicket: (auth, ticketData) => requestPost(withAuth(auth, Object.assign({ action: 'updateTicket' }, ticketData))),
+    deleteTicket: (auth, numero) => requestPost(withAuth(auth, { action: 'deleteTicket', numero })),
+    clearAllTickets: (auth) => requestPost(withAuth(auth, { action: 'clearAllTickets' })),
+    saveDonation: (auth, donationData) => requestPost(withAuth(auth, Object.assign({ action: 'saveDonation' }, donationData))),
+    deleteDonation: (auth, id) => requestPost(withAuth(auth, { action: 'deleteDonation', id })),
+    updateConfig: (auth, config) => requestPost(withAuth(auth, { action: 'updateConfig', config })),
+    uploadPlaneImage: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadPlaneImage' }, imgData))),
+    addGalleryItem: (auth, itemData) => requestPost(withAuth(auth, Object.assign({ action: 'addGalleryItem' }, itemData))),
+    deleteGalleryItem: (auth, id) => requestPost(withAuth(auth, { action: 'deleteGalleryItem', id })),
+    saveWinner: (auth, winnerData) => requestPost(withAuth(auth, Object.assign({ action: 'saveWinner' }, winnerData))),
+    deleteWinner: (auth, id) => requestPost(withAuth(auth, { action: 'deleteWinner', id })),
+    uploadWinnerPhoto: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadWinnerPhoto' }, imgData))),
+    uploadSponsorLogo: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadSponsorLogo' }, imgData))),
+    uploadAssetImage: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadAssetImage' }, imgData))),
+    createUser: (auth, userData) => requestPost(withAuth(auth, Object.assign({ action: 'createUser' }, userData))),
+    updateUser: (auth, userData) => requestPost(withAuth(auth, Object.assign({ action: 'updateUser' }, userData))),
+    deleteUser: (auth, user_id) => requestPost(withAuth(auth, { action: 'deleteUser', user_id }))
   };
 })();

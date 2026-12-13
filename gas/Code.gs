@@ -3,11 +3,42 @@
  * Vinculado a Google Sheets vía Google Apps Script.
  */
 
+const MASTER_USER_ID = 'cesar';
 const SHEET_BOLETAS = 'Boletas';
 const SHEET_APORTES = 'Aportes';
 const SHEET_CONFIG = 'Config';
 const SHEET_GALERIA = 'Galeria';
 const SHEET_GANADORES = 'Ganadores';
+const SHEET_USUARIOS = 'Usuarios';
+const SHEET_CONFIG_USUARIOS = 'ConfigUsuarios';
+
+const USUARIOS_HEADERS = [
+  'user_id',
+  'nombre',
+  'rol',        // master | profesor | estudiante
+  'password',
+  'activo',     // true | false
+  'whatsapp',
+  'notas',
+  'created_at'
+];
+
+const CONFIG_USUARIOS_HEADERS = [
+  'user_id',
+  'clave',
+  'valor'
+];
+
+const STUDENT_ALLOWED_CONFIG_KEYS = [
+  'precio_boleta', 'meta_dinero', 'nequi_numero', 'breb_llave', 'nequi_titular', 'whatsapp_numero',
+  'titulo_hero', 'subtitulo_hero', 'info_sorteo',
+  'aportes_titulo', 'aportes_subtitulo', 'sync_planes_master', 'planes_aportes_json',
+  'sec_boletas', 'sec_aportes', 'sec_historia',
+  'historia_tag', 'nombres_pareja', 'carrera_pareja', 'foto_pareja_caption',
+  'historia_meta1', 'historia_titulo1', 'historia_pareja',
+  'historia_meta2', 'historia_titulo2', 'significado_viaje',
+  'colombia_imagen_url', 'avion_imagen_url', 'panama_imagen_url', 'foto_pareja_url'
+];
 
 const GANADORES_HEADERS = [
   'id',
@@ -46,7 +77,8 @@ const BOLETAS_HEADERS = [
   'fecha_pago',
   'notas',
   'updated_at',
-  'numero2'           // 2da oportunidad (4 cifras)
+  'numero2',          // 2da oportunidad (4 cifras)
+  'user_id'           // Propietario de la boleta (ej. cesar, juanperez)
 ];
 
 const APORTES_HEADERS = [
@@ -55,10 +87,11 @@ const APORTES_HEADERS = [
   'celular',
   'monto',
   'categoria',        // Grupo Día a Día ($50k) | Souvenir Panamá ($100k) | Café Geisha ($300k) | Aporte Libre
-  'metodo_pago',      // Nequi | Efectivo | Transferencia
+  'metodo_pago',      // Nequi | Bre-B | Efectivo | Transferencia
   'estado',           // pendiente | confirmado
   'notas',
-  'created_at'
+  'created_at',
+  'user_id'           // Propietario del aporte
 ];
 
 // Número oficial de Nequi y llave Bre-B protegidos en código (no modificables desde la web ni la hoja Config)
@@ -187,12 +220,20 @@ function inicializarHojas() {
       .setFontColor('#FFFFFF');
     shBoletas.getRange('A:A').setNumberFormat('@');
     shBoletas.getRange('O:O').setNumberFormat('@');
-  } else if (shBoletas.getLastColumn() < BOLETAS_HEADERS.length) {
-    shBoletas.getRange(1, 15).setValue('numero2')
-      .setFontWeight('bold')
-      .setBackground('#0A2E7A')
-      .setFontColor('#FFFFFF');
-    shBoletas.getRange('O:O').setNumberFormat('@');
+  } else {
+    if (shBoletas.getLastColumn() < 15) {
+      shBoletas.getRange(1, 15).setValue('numero2')
+        .setFontWeight('bold')
+        .setBackground('#0A2E7A')
+        .setFontColor('#FFFFFF');
+      shBoletas.getRange('O:O').setNumberFormat('@');
+    }
+    if (shBoletas.getLastColumn() < BOLETAS_HEADERS.length) {
+      shBoletas.getRange(1, 16).setValue('user_id')
+        .setFontWeight('bold')
+        .setBackground('#0A2E7A')
+        .setFontColor('#FFFFFF');
+    }
   }
 
   let shAportes = ss.getSheetByName(SHEET_APORTES);
@@ -201,6 +242,11 @@ function inicializarHojas() {
     shAportes.appendRow(APORTES_HEADERS);
     shAportes.setFrozenRows(1);
     shAportes.getRange(1, 1, 1, APORTES_HEADERS.length)
+      .setFontWeight('bold')
+      .setBackground('#0A2E7A')
+      .setFontColor('#FFFFFF');
+  } else if (shAportes.getLastColumn() < APORTES_HEADERS.length) {
+    shAportes.getRange(1, 10).setValue('user_id')
       .setFontWeight('bold')
       .setBackground('#0A2E7A')
       .setFontColor('#FFFFFF');
@@ -257,7 +303,156 @@ function inicializarHojas() {
       .setFontColor('#FFFFFF');
   }
 
-  return { shBoletas: shBoletas, shAportes: shAportes, shConfig: shConfig, shGaleria: shGaleria, shGanadores: shGanadores };
+  let shUsuarios = ss.getSheetByName(SHEET_USUARIOS);
+  if (!shUsuarios) {
+    shUsuarios = ss.insertSheet(SHEET_USUARIOS);
+    shUsuarios.appendRow(USUARIOS_HEADERS);
+    shUsuarios.setFrozenRows(1);
+    shUsuarios.getRange(1, 1, 1, USUARIOS_HEADERS.length)
+      .setFontWeight('bold')
+      .setBackground('#0A2E7A')
+      .setFontColor('#FFFFFF');
+  }
+
+  // Asegurar que el usuario maestro 'cesar' exista siempre en Usuarios
+  const currentUsers = getAllUsers(shUsuarios);
+  if (!findUser(currentUsers, MASTER_USER_ID)) {
+    const masterCfgNow = getConfigMap(shConfig);
+    const nowU = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
+    shUsuarios.appendRow([
+      MASTER_USER_ID,
+      'César Augusto Gutiérrez',
+      'master',
+      masterCfgNow.admin_pin || DEFAULT_CONFIG.admin_pin,
+      'true',
+      OFFICIAL_WHATSAPP_NUMBER,
+      'Usuario Maestro (Creador)',
+      nowU
+    ]);
+  }
+
+  let shConfigUsuarios = ss.getSheetByName(SHEET_CONFIG_USUARIOS);
+  if (!shConfigUsuarios) {
+    shConfigUsuarios = ss.insertSheet(SHEET_CONFIG_USUARIOS);
+    shConfigUsuarios.appendRow(CONFIG_USUARIOS_HEADERS);
+    shConfigUsuarios.setFrozenRows(1);
+    shConfigUsuarios.getRange(1, 1, 1, CONFIG_USUARIOS_HEADERS.length)
+      .setFontWeight('bold')
+      .setBackground('#0A2E7A')
+      .setFontColor('#FFFFFF');
+  }
+
+  return {
+    shBoletas: shBoletas,
+    shAportes: shAportes,
+    shConfig: shConfig,
+    shGaleria: shGaleria,
+    shGanadores: shGanadores,
+    shUsuarios: shUsuarios,
+    shConfigUsuarios: shConfigUsuarios
+  };
+}
+
+function normalizeUserId(raw) {
+  var s = String(raw || '').trim().toLowerCase();
+  if (!s) return '';
+  if (typeof s.normalize === 'function') {
+    s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  return s.replace(/[^a-z0-9_-]/g, '');
+}
+
+function getAllUsers(shUsuarios) {
+  const lastRow = shUsuarios.getLastRow();
+  if (lastRow < 2) return [];
+  const values = shUsuarios.getRange(2, 1, lastRow - 1, USUARIOS_HEADERS.length).getValues();
+  const list = [];
+  for (var i = 0; i < values.length; i++) {
+    var row = values[i];
+    var uid = normalizeUserId(row[0]);
+    if (!uid) continue;
+    list.push({
+      rowIndex: i + 2,
+      user_id: uid,
+      nombre: String(row[1] || ''),
+      rol: String(row[2] || 'estudiante').toLowerCase(),
+      password: String(row[3] || ''),
+      activo: String(row[4] === false || String(row[4]).toLowerCase() === 'false' ? 'false' : 'true'),
+      whatsapp: String(row[5] || ''),
+      notas: String(row[6] || ''),
+      created_at: formatDateCell(row[7])
+    });
+  }
+  return list;
+}
+
+function findUser(users, userId) {
+  const uid = normalizeUserId(userId);
+  for (var i = 0; i < users.length; i++) {
+    if (users[i].user_id === uid) return users[i];
+  }
+  return null;
+}
+
+function getUserConfigOverrides(shConfigUsuarios, userId) {
+  const uid = normalizeUserId(userId);
+  const map = {};
+  const lastRow = shConfigUsuarios.getLastRow();
+  if (lastRow < 2) return map;
+  const values = shConfigUsuarios.getRange(2, 1, lastRow - 1, CONFIG_USUARIOS_HEADERS.length).getValues();
+  for (var i = 0; i < values.length; i++) {
+    var rUid = normalizeUserId(values[i][0]);
+    var key = String(values[i][1] || '').trim();
+    if (rUid === uid && key) {
+      map[key] = values[i][2] !== undefined && values[i][2] !== null ? String(values[i][2]) : '';
+    }
+  }
+  return map;
+}
+
+function saveUserConfigOverrides(shConfigUsuarios, userId, updates) {
+  const uid = normalizeUserId(userId);
+  const lastRow = shConfigUsuarios.getLastRow();
+  const existing = {};
+  if (lastRow >= 2) {
+    const values = shConfigUsuarios.getRange(2, 1, lastRow - 1, CONFIG_USUARIOS_HEADERS.length).getValues();
+    for (var i = 0; i < values.length; i++) {
+      var rUid = normalizeUserId(values[i][0]);
+      var key = String(values[i][1] || '').trim();
+      if (rUid === uid && key) existing[key] = i + 2;
+    }
+  }
+  Object.keys(updates).forEach(function (key) {
+    var val = updates[key] !== undefined && updates[key] !== null ? String(updates[key]) : '';
+    if (existing[key]) {
+      shConfigUsuarios.getRange(existing[key], 3).setValue(val);
+    } else {
+      shConfigUsuarios.appendRow([uid, key, val]);
+    }
+  });
+}
+
+function getMasterTop3PlansJson(masterCfg) {
+  var list = [];
+  try {
+    var parsed = JSON.parse(String(masterCfg.planes_aportes_json || DEFAULT_PLANS_JSON));
+    if (Array.isArray(parsed)) list = parsed;
+  } catch (e) {
+    list = JSON.parse(DEFAULT_PLANS_JSON);
+  }
+  if (list.length === 0) list = JSON.parse(DEFAULT_PLANS_JSON);
+  return JSON.stringify(list.slice(0, 3));
+}
+
+function sanitizeStudentPlansJson(rawJson) {
+  var list = [];
+  try {
+    var parsed = JSON.parse(String(rawJson || '[]'));
+    if (Array.isArray(parsed)) list = parsed;
+  } catch (e) {
+    list = [];
+  }
+  return JSON.stringify(list.slice(0, 3));
 }
 
 function getAllWinners(shGanadores) {
@@ -349,7 +544,7 @@ function seedSample40Tickets(shBoletas, cfg) {
 
     return [
       pair[0], estado, nombre, celular, precio, metodo, modalidad, cuotas,
-      pagado, '', estado !== 'disponible' ? now : '', fechaPago, notas, now, pair[1]
+      pagado, '', estado !== 'disponible' ? now : '', fechaPago, notas, now, pair[1], MASTER_USER_ID
     ];
   });
 
@@ -399,19 +594,24 @@ function saveConfigMap(shConfig, updates) {
   });
 }
 
-function getAllTickets(shBoletas) {
+function getAllTickets(shBoletas, filterUserId) {
   const lastRow = shBoletas.getLastRow();
   if (lastRow < 2) return [];
-  const values = shBoletas.getRange(2, 1, lastRow - 1, BOLETAS_HEADERS.length).getValues();
+  const colCount = Math.min(BOLETAS_HEADERS.length, Math.max(15, shBoletas.getLastColumn()));
+  const values = shBoletas.getRange(2, 1, lastRow - 1, colCount).getValues();
+  const filterUid = filterUserId ? normalizeUserId(filterUserId) : '';
   const tickets = [];
   for (var i = 0; i < values.length; i++) {
     var row = values[i];
     var numero = String(row[0] !== undefined && row[0] !== null ? row[0] : '').trim();
     if (!numero) continue;
+    var rowUid = colCount >= 16 ? (normalizeUserId(row[15]) || MASTER_USER_ID) : MASTER_USER_ID;
+    if (filterUid && rowUid !== filterUid) continue;
     tickets.push({
       rowIndex: i + 2,
       numero: numero,
       numero2: String(row[14] !== undefined && row[14] !== null ? row[14] : '').trim(),
+      user_id: rowUid,
       estado: String(row[1] || 'disponible').toLowerCase(),
       nombre: String(row[2] || ''),
       celular: String(row[3] || ''),
@@ -430,15 +630,19 @@ function getAllTickets(shBoletas) {
   return tickets;
 }
 
-function getAllDonations(shAportes) {
+function getAllDonations(shAportes, filterUserId) {
   const lastRow = shAportes.getLastRow();
   if (lastRow < 2) return [];
-  const values = shAportes.getRange(2, 1, lastRow - 1, APORTES_HEADERS.length).getValues();
+  const colCount = Math.min(APORTES_HEADERS.length, Math.max(9, shAportes.getLastColumn()));
+  const values = shAportes.getRange(2, 1, lastRow - 1, colCount).getValues();
+  const filterUid = filterUserId ? normalizeUserId(filterUserId) : '';
   const list = [];
   for (var i = 0; i < values.length; i++) {
     var row = values[i];
     var id = String(row[0] || '').trim();
     if (!id) continue;
+    var rowUid = colCount >= 10 ? (normalizeUserId(row[9]) || MASTER_USER_ID) : MASTER_USER_ID;
+    if (filterUid && rowUid !== filterUid) continue;
     list.push({
       rowIndex: i + 2,
       id: id,
@@ -449,7 +653,8 @@ function getAllDonations(shAportes) {
       metodo_pago: String(row[5] || 'Nequi'),
       estado: String(row[6] || 'pendiente').toLowerCase(),
       notas: String(row[7] || ''),
-      created_at: formatDateCell(row[8])
+      created_at: formatDateCell(row[8]),
+      user_id: rowUid
     });
   }
   return list;
@@ -466,9 +671,12 @@ function formatDateCell(val) {
 function buildPublicConfig(cfg) {
   const pub = Object.assign({}, cfg);
   delete pub.admin_pin;
-  // Siempre forzamos el número oficial y la llave Bre-B protegidos en código
+  // Siempre forzamos el número oficial y la llave Bre-B protegidos en código para el maestro
   pub.nequi_numero = OFFICIAL_NEQUI_NUMBER;
   pub.breb_llave = OFFICIAL_BREB_KEY;
+  pub.creator_whatsapp = OFFICIAL_WHATSAPP_NUMBER;
+  pub.tenant_id = MASTER_USER_ID;
+  pub.is_master_page = true;
   if (!pub.whatsapp_numero || pub.whatsapp_numero === '573000000000') {
     pub.whatsapp_numero = OFFICIAL_WHATSAPP_NUMBER;
   }
@@ -476,6 +684,160 @@ function buildPublicConfig(cfg) {
     pub.nombres_pareja = 'César & Nathaly';
   }
   return pub;
+}
+
+function buildConfigForUser(sheets, masterCfg, userRecord) {
+  if (!userRecord || userRecord.user_id === MASTER_USER_ID) {
+    return buildPublicConfig(masterCfg);
+  }
+
+  const masterPlans3 = getMasterTop3PlansJson(masterCfg);
+  const studentDefaults = Object.assign({}, DEFAULT_CONFIG, {
+    nequi_numero: '',
+    breb_llave: '',
+    nequi_titular: userRecord.nombre || '',
+    whatsapp_numero: userRecord.whatsapp || '',
+    titulo_hero: '¡Ayúdame a volar a Panamá!',
+    subtitulo_hero: masterCfg.subtitulo_hero || DEFAULT_CONFIG.subtitulo_hero,
+    aportes_titulo: '¿Quieres apoyarme sin comprar boleta?',
+    aportes_subtitulo: 'Puedes realizar un aporte voluntario y recibir recompensas especiales de mi viaje a Panamá.',
+    sync_planes_master: 'true',
+    planes_aportes_json: masterPlans3,
+    sec_boletas: 'true',
+    sec_aportes: 'true',
+    sec_historia: 'true',
+    historia_tag: 'Mi Historia',
+    nombres_pareja: userRecord.nombre || userRecord.user_id,
+    carrera_pareja: 'Estudiante — Facultad de Ingenierías, UNIAJC',
+    historia_meta1: '🎓 Quién soy y qué estudio',
+    historia_titulo1: 'Mi meta profesional',
+    historia_pareja: 'Soy estudiante de la Institución Universitaria Antonio José Camacho y estoy recaudando fondos para participar en la Misión Académica y Empresarial Internacional a Ciudad de Panamá 2027-1.',
+    historia_meta2: '✈️ Qué significa este viaje',
+    historia_titulo2: 'Por qué ir a Panamá',
+    significado_viaje: masterCfg.significado_viaje || DEFAULT_CONFIG.significado_viaje,
+    foto_pareja_url: '',
+    foto_pareja_caption: userRecord.nombre || '',
+    colombia_imagen_url: '',
+    avion_imagen_url: '',
+    panama_imagen_url: '',
+    info_sorteo: masterCfg.info_sorteo || DEFAULT_CONFIG.info_sorteo
+  });
+
+  const overrides = getUserConfigOverrides(sheets.shConfigUsuarios, userRecord.user_id);
+  STUDENT_ALLOWED_CONFIG_KEYS.forEach(function (k) {
+    if (overrides[k] !== undefined) {
+      studentDefaults[k] = overrides[k];
+    }
+  });
+
+  // Planes: sincronizados con los 3 de César o personalizados (máximo 3)
+  if (studentDefaults.sync_planes_master !== 'false') {
+    studentDefaults.planes_aportes_json = masterPlans3;
+  } else {
+    studentDefaults.planes_aportes_json = sanitizeStudentPlansJson(studentDefaults.planes_aportes_json);
+  }
+  studentDefaults.master_plans_json = masterPlans3;
+
+  // Campos institucionales y privilegios exclusivos del usuario Maestro (César)
+  const lockedMasterKeys = [
+    'sponsor_nombre', 'sponsor_logo_url', 'sponsor_web_url',
+    'mision_imagen_url', 'mision_tag', 'mision_titulo', 'mision_descripcion',
+    'mision_fecha', 'mision_dirigido', 'mision_duracion', 'mision_enfoque',
+    'terminos_titulo', 'terminos_subtitulo', 'terminos_premios',
+    'terminos_sorteos', 'terminos_reclamo', 'terminos_generales'
+  ];
+  lockedMasterKeys.forEach(function (k) {
+    studentDefaults[k] = masterCfg[k] !== undefined ? masterCfg[k] : DEFAULT_CONFIG[k];
+  });
+
+  studentDefaults.sec_mision = 'true';
+  studentDefaults.sec_terminos = 'true';
+  studentDefaults.sec_ganadores = masterCfg.sec_ganadores !== 'false' ? 'true' : 'false';
+  studentDefaults.sec_carrusel = 'false';
+  studentDefaults.sec_patrocinador_plan = 'false';
+  studentDefaults.modo_demo_mapa = 'false';
+  studentDefaults.tenant_id = userRecord.user_id;
+  studentDefaults.is_master_page = false;
+  studentDefaults.creator_whatsapp = OFFICIAL_WHATSAPP_NUMBER;
+  delete studentDefaults.admin_pin;
+  return studentDefaults;
+}
+
+function buildMasterOverview(sheets, masterCfg) {
+  const users = getAllUsers(sheets.shUsuarios);
+  const allTickets = getAllTickets(sheets.shBoletas);
+  const allDonations = getAllDonations(sheets.shAportes);
+
+  const ticketsByUser = {};
+  allTickets.forEach(function (t) {
+    var uid = t.user_id || MASTER_USER_ID;
+    if (!ticketsByUser[uid]) ticketsByUser[uid] = [];
+    ticketsByUser[uid].push(t);
+  });
+
+  const donationsByUser = {};
+  allDonations.forEach(function (d) {
+    var uid = d.user_id || MASTER_USER_ID;
+    if (!donationsByUser[uid]) donationsByUser[uid] = [];
+    donationsByUser[uid].push(d);
+  });
+
+  var totalEstudiantes = 0;
+  var estudiantesActivos = 0;
+  var sumBoletas = 0;
+  var sumVendidas = 0;
+  var sumReservadas = 0;
+  var sumRecaudado = 0;
+  var sumPct = 0;
+
+  const list = [];
+  users.forEach(function (u) {
+    if (u.rol === 'profesor') return;
+    var uTickets = ticketsByUser[u.user_id] || [];
+    var uDonations = donationsByUser[u.user_id] || [];
+    var uCfg = u.user_id === MASTER_USER_ID
+      ? masterCfg
+      : buildConfigForUser(sheets, masterCfg, u);
+    var st = computeStats(uTickets, uDonations, uCfg);
+
+    totalEstudiantes++;
+    if (u.activo === 'true') estudiantesActivos++;
+    sumBoletas += st.totalBoletas;
+    sumVendidas += st.vendidas;
+    sumReservadas += st.reservadas;
+    sumRecaudado += st.totalRecaudado;
+    sumPct += st.porcentajeAvance;
+
+    list.push({
+      user_id: u.user_id,
+      nombre: u.nombre,
+      rol: u.rol,
+      activo: u.activo,
+      whatsapp: u.whatsapp || uCfg.whatsapp_numero || '',
+      totalBoletas: st.totalBoletas,
+      vendidas: st.vendidas,
+      reservadas: st.reservadas,
+      disponibles: st.disponibles,
+      porcentajeAvance: st.porcentajeAvance,
+      totalRecaudado: st.totalRecaudado,
+      metaDinero: st.metaDinero,
+      pendientePorCobrar: st.pendientePorCobrar,
+      aportesConfirmados: st.aportesConfirmados
+    });
+  });
+
+  return {
+    students: list,
+    summary: {
+      totalEstudiantes: totalEstudiantes,
+      estudiantesActivos: estudiantesActivos,
+      totalBoletas: sumBoletas,
+      totalVendidas: sumVendidas,
+      totalReservadas: sumReservadas,
+      totalRecaudado: sumRecaudado,
+      promedioAvance: totalEstudiantes > 0 ? Math.round((sumPct / totalEstudiantes) * 10) / 10 : 0
+    }
+  };
 }
 
 function computeStats(tickets, donations, cfg) {
@@ -589,7 +951,7 @@ function doGet(e) {
     const params = (e && e.parameter) ? e.parameter : {};
 
     if (params.action === 'public') {
-      return jsonResponse(apiGetPublicData());
+      return jsonResponse(apiGetPublicData(params.u || MASTER_USER_ID));
     }
 
     if (params.page === 'admin') {
@@ -603,6 +965,7 @@ function doGet(e) {
 
     const tplIndex = HtmlService.createTemplateFromFile('Index');
     tplIndex.appUrl = ScriptApp.getService().getUrl();
+    tplIndex.tenantId = normalizeUserId(params.u) || MASTER_USER_ID;
     return tplIndex.evaluate()
       .setTitle('Rumbo a Panamá 2027 · Misión Académica UNIAJC')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
@@ -630,18 +993,31 @@ function maskPhone(phone) {
   return '*'.repeat(Math.max(6, digits.length - 2)) + last2;
 }
 
-function apiGetPublicData() {
+function apiGetPublicData(uParam) {
   const sheets = inicializarHojas();
-  const cfg = getConfigMap(sheets.shConfig);
-  const tickets = getAllTickets(sheets.shBoletas);
-  const donations = getAllDonations(sheets.shAportes);
-  const gallery = getAllGallery(sheets.shGaleria);
-  const winners = getAllWinners(sheets.shGanadores);
-  const stats = computeStats(tickets, donations, cfg);
+  const masterCfg = getConfigMap(sheets.shConfig);
+  const uid = normalizeUserId(uParam) || MASTER_USER_ID;
+  const users = getAllUsers(sheets.shUsuarios);
+  const targetUser = findUser(users, uid);
+
+  if (!targetUser || targetUser.activo !== 'true' || targetUser.rol === 'profesor') {
+    return {
+      ok: false,
+      error: 'Esta página de boletas (' + uid + ') no existe o está desactivada.'
+    };
+  }
+
+  const pubCfg = buildConfigForUser(sheets, masterCfg, targetUser);
+  const tickets = getAllTickets(sheets.shBoletas, uid);
+  const donations = getAllDonations(sheets.shAportes, uid);
+  const gallery = uid === MASTER_USER_ID ? getAllGallery(sheets.shGaleria) : [];
+  const winners = masterCfg.sec_ganadores !== 'false' ? getAllWinners(sheets.shGanadores) : [];
+  const stats = computeStats(tickets, donations, pubCfg);
 
   return {
     ok: true,
-    config: buildPublicConfig(cfg),
+    tenant_id: uid,
+    config: pubCfg,
     gallery: gallery,
     winners: winners,
     tickets: tickets.map(function (t) {
@@ -663,6 +1039,28 @@ function apiGetPublicData() {
       aportesConfirmados: stats.aportesConfirmados
     }
   };
+}
+
+function authenticateRequest(sheets, masterCfg, body) {
+  const uid = normalizeUserId(body.user) || MASTER_USER_ID;
+  const pass = String(body.pin || '').trim();
+  const users = getAllUsers(sheets.shUsuarios);
+  const user = findUser(users, uid);
+
+  if (!user) {
+    return { ok: false, error: 'Usuario "' + uid + '" no encontrado.' };
+  }
+  if (user.activo !== 'true') {
+    return { ok: false, error: 'Esta cuenta está desactivada. Contacta al administrador.' };
+  }
+  var valid = pass !== '' && pass === String(user.password || '').trim();
+  if (!valid && uid === MASTER_USER_ID) {
+    valid = validatePin(masterCfg, pass);
+  }
+  if (!valid) {
+    return { ok: false, error: 'Usuario o contraseña incorrectos.' };
+  }
+  return { ok: true, user: user };
 }
 
 function apiDispatch(payload) {
@@ -690,66 +1088,121 @@ function doPost(e) {
       return handleCreateDonation(sheets, body);
     }
 
-    // ---- AUTENTICACIÓN ADMIN ----
+    // ---- AUTENTICACIÓN MULTI-USUARIO ----
+    const auth = authenticateRequest(sheets, cfg, body);
     if (action === 'adminLogin') {
-      if (validatePin(cfg, body.pin)) {
-        return jsonResponse({ ok: true });
-      }
-      return jsonResponse({ ok: false, error: 'PIN de administrador incorrecto' });
-    }
-
-    // Todas las siguientes requieren PIN válido
-    if (!validatePin(cfg, body.pin)) {
-      return jsonResponse({ ok: false, error: 'No autorizado. Verifica tu PIN.' });
-    }
-
-    if (action === 'getAdminData') {
-      const tickets = getAllTickets(sheets.shBoletas);
-      const donations = getAllDonations(sheets.shAportes);
-      const gallery = getAllGallery(sheets.shGaleria);
-      const winners = getAllWinners(sheets.shGanadores);
-      const stats = computeStats(tickets, donations, cfg);
+      if (!auth.ok) return jsonResponse({ ok: false, error: auth.error });
       return jsonResponse({
         ok: true,
-        tickets: tickets,
-        donations: donations,
-        gallery: gallery,
-        winners: winners,
-        config: buildPublicConfig(cfg),
-        stats: stats
+        user: {
+          user_id: auth.user.user_id,
+          nombre: auth.user.nombre,
+          rol: auth.user.rol,
+          whatsapp: auth.user.whatsapp
+        }
       });
     }
 
+    if (!auth.ok) {
+      return jsonResponse({ ok: false, error: auth.error });
+    }
+
+    const activeUser = auth.user;
+    const isMaster = activeUser.rol === 'master';
+    const isProfessor = activeUser.rol === 'profesor';
+
+    if (action === 'getAdminData') {
+      const publicUser = {
+        user_id: activeUser.user_id,
+        nombre: activeUser.nombre,
+        rol: activeUser.rol,
+        whatsapp: activeUser.whatsapp
+      };
+
+      if (isProfessor) {
+        return jsonResponse({
+          ok: true,
+          user: publicUser,
+          overview: buildMasterOverview(sheets, cfg)
+        });
+      }
+
+      const userCfg = buildConfigForUser(sheets, cfg, activeUser);
+      const tickets = getAllTickets(sheets.shBoletas, activeUser.user_id);
+      const donations = getAllDonations(sheets.shAportes, activeUser.user_id);
+      const stats = computeStats(tickets, donations, userCfg);
+      const payload = {
+        ok: true,
+        user: publicUser,
+        tickets: tickets,
+        donations: donations,
+        gallery: isMaster ? getAllGallery(sheets.shGaleria) : [],
+        winners: isMaster ? getAllWinners(sheets.shGanadores) : [],
+        config: userCfg,
+        stats: stats
+      };
+      if (isMaster) {
+        payload.users = getAllUsers(sheets.shUsuarios);
+        payload.overview = buildMasterOverview(sheets, cfg);
+      }
+      return jsonResponse(payload);
+    }
+
+    // El rol Profesor es estrictamente de solo lectura
+    if (isProfessor) {
+      return jsonResponse({ ok: false, error: 'Tu cuenta de Profesor es de solo lectura.' });
+    }
+
+    // ---- ACCIONES EXCLUSIVAS DEL USUARIO MAESTRO ----
+    const masterOnlyActions = [
+      'createUser', 'updateUser', 'deleteUser',
+      'addGalleryItem', 'deleteGalleryItem',
+      'saveWinner', 'deleteWinner', 'uploadWinnerPhoto', 'uploadSponsorLogo'
+    ];
+    if (masterOnlyActions.indexOf(action) !== -1 && !isMaster) {
+      return jsonResponse({ ok: false, error: 'Acción reservada únicamente para el usuario maestro.' });
+    }
+
+    if (action === 'createUser') {
+      return handleCreateUser(sheets, body);
+    }
+    if (action === 'updateUser') {
+      return handleUpdateUser(sheets, body);
+    }
+    if (action === 'deleteUser') {
+      return handleDeleteUser(sheets, body);
+    }
+
     if (action === 'addTickets') {
-      return handleAddTickets(sheets, cfg, body);
+      return handleAddTickets(sheets, cfg, body, activeUser);
     }
 
     if (action === 'updateTicket') {
-      return handleUpdateTicket(sheets, cfg, body);
+      return handleUpdateTicket(sheets, cfg, body, activeUser);
     }
 
     if (action === 'deleteTicket') {
-      return handleDeleteTicket(sheets, body);
+      return handleDeleteTicket(sheets, body, activeUser);
     }
 
     if (action === 'clearAllTickets') {
-      return handleClearAllTickets(sheets);
+      return handleClearAllTickets(sheets, activeUser);
     }
 
     if (action === 'saveDonation') {
-      return handleSaveDonation(sheets, body);
+      return handleSaveDonation(sheets, body, activeUser);
     }
 
     if (action === 'deleteDonation') {
-      return handleDeleteDonation(sheets, body);
+      return handleDeleteDonation(sheets, body, activeUser);
     }
 
     if (action === 'updateConfig') {
-      return handleUpdateConfig(sheets, body);
+      return handleUpdateConfig(sheets, body, activeUser);
     }
 
     if (action === 'uploadPlaneImage') {
-      return handleUploadPlaneImage(sheets, body);
+      return handleUploadPlaneImage(sheets, body, activeUser);
     }
 
     if (action === 'addGalleryItem') {
@@ -777,7 +1230,7 @@ function doPost(e) {
     }
 
     if (action === 'uploadAssetImage') {
-      return handleUploadAssetImage(sheets, body);
+      return handleUploadAssetImage(sheets, body, activeUser);
     }
 
     return jsonResponse({ ok: false, error: 'Acción POST no reconocida: ' + action });
@@ -790,15 +1243,23 @@ function handleReserveTicket(sheets, cfg, body) {
   const numero = String(body.numero || '').trim();
   const nombre = String(body.nombre || '').trim();
   const celular = String(body.celular || '').trim();
+  const uid = normalizeUserId(body.u) || MASTER_USER_ID;
 
   if (!numero || !nombre || !celular) {
     return jsonResponse({ ok: false, error: 'Debes ingresar número de boleta, nombre y celular.' });
   }
 
+  const users = getAllUsers(sheets.shUsuarios);
+  const owner = findUser(users, uid);
+  if (!owner || owner.activo !== 'true' || owner.rol === 'profesor') {
+    return jsonResponse({ ok: false, error: 'Esta página de boletas no está activa.' });
+  }
+  const ownerCfg = buildConfigForUser(sheets, cfg, owner);
+
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const tickets = getAllTickets(sheets.shBoletas);
+    const tickets = getAllTickets(sheets.shBoletas, uid);
     var target = null;
     for (var i = 0; i < tickets.length; i++) {
       if (tickets[i].numero === numero) {
@@ -814,7 +1275,7 @@ function handleReserveTicket(sheets, cfg, body) {
     }
 
     const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
-    const precio = target.precio > 0 ? target.precio : Number(cfg.precio_boleta || 50000);
+    const precio = target.precio > 0 ? target.precio : Number(ownerCfg.precio_boleta || 50000);
     const rowValues = [
       target.numero,
       'reservada',
@@ -830,7 +1291,8 @@ function handleReserveTicket(sheets, cfg, body) {
       target.fecha_pago || '',
       target.notas || 'Reservada desde la web',
       now,
-      target.numero2 || ''
+      target.numero2 || '',
+      uid
     ];
     sheets.shBoletas.getRange(target.rowIndex, 1, 1, BOLETAS_HEADERS.length).setValues([rowValues]);
 
@@ -851,9 +1313,16 @@ function handleCreateDonation(sheets, body) {
   const categoria = String(body.categoria || 'Aporte Libre').trim();
   const metodoPago = String(body.metodo_pago || 'Nequi').trim() || 'Nequi';
   const notas = String(body.notas || '').trim();
+  const uid = normalizeUserId(body.u) || MASTER_USER_ID;
 
   if (!nombre || !celular || monto <= 0) {
     return jsonResponse({ ok: false, error: 'Ingresa tu nombre, celular y un monto válido.' });
+  }
+
+  const users = getAllUsers(sheets.shUsuarios);
+  const owner = findUser(users, uid);
+  if (!owner || owner.activo !== 'true' || owner.rol === 'profesor') {
+    return jsonResponse({ ok: false, error: 'Esta página de aportes no está activa.' });
   }
 
   const id = 'AP-' + new Date().getTime().toString().slice(-6);
@@ -867,21 +1336,24 @@ function handleCreateDonation(sheets, body) {
     metodoPago,
     'pendiente',
     notas,
-    now
+    now,
+    uid
   ]);
 
   return jsonResponse({ ok: true, id: id, message: '¡Gracias por registrar tu aporte!' });
 }
 
-function handleAddTickets(sheets, cfg, body) {
+function handleAddTickets(sheets, cfg, body, activeUser) {
+  const uid = activeUser ? activeUser.user_id : MASTER_USER_ID;
+  const userCfg = buildConfigForUser(sheets, cfg, activeUser);
   const rawList = Array.isArray(body.numeros) ? body.numeros : [];
-  const precio = Number(body.precio || cfg.precio_boleta || 50000);
+  const precio = Number(body.precio || userCfg.precio_boleta || 50000);
 
   if (rawList.length === 0) {
     return jsonResponse({ ok: false, error: 'No se recibieron números de boletas.' });
   }
 
-  const existingTickets = getAllTickets(sheets.shBoletas);
+  const existingTickets = getAllTickets(sheets.shBoletas, uid);
   const existingSet = {};
   existingTickets.forEach(function (t) { existingSet[t.numero] = true; });
 
@@ -921,7 +1393,8 @@ function handleAddTickets(sheets, cfg, body) {
       '',
       '',
       now,
-      num2
+      num2,
+      uid
     ]);
   });
 
@@ -940,11 +1413,13 @@ function handleAddTickets(sheets, cfg, body) {
   });
 }
 
-function handleUpdateTicket(sheets, cfg, body) {
+function handleUpdateTicket(sheets, cfg, body, activeUser) {
+  const uid = activeUser ? activeUser.user_id : MASTER_USER_ID;
+  const userCfg = buildConfigForUser(sheets, cfg, activeUser);
   const numero = String(body.numero || '').trim();
   if (!numero) return jsonResponse({ ok: false, error: 'Número de boleta requerido.' });
 
-  const tickets = getAllTickets(sheets.shBoletas);
+  const tickets = getAllTickets(sheets.shBoletas, uid);
   var target = null;
   for (var i = 0; i < tickets.length; i++) {
     if (tickets[i].numero === numero) {
@@ -956,7 +1431,7 @@ function handleUpdateTicket(sheets, cfg, body) {
 
   const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
   const estado = String(body.estado || target.estado).toLowerCase();
-  const precio = body.precio !== undefined && body.precio !== '' ? Number(body.precio) : (target.precio || Number(cfg.precio_boleta || 50000));
+  const precio = body.precio !== undefined && body.precio !== '' ? Number(body.precio) : (target.precio || Number(userCfg.precio_boleta || 50000));
 
   var nombre = body.nombre !== undefined ? String(body.nombre) : target.nombre;
   var celular = body.celular !== undefined ? String(body.celular) : target.celular;
@@ -1000,24 +1475,27 @@ function handleUpdateTicket(sheets, cfg, body) {
     fechaPago,
     notas,
     now,
-    numero2
+    numero2,
+    uid
   ];
 
   sheets.shBoletas.getRange(target.rowIndex, 1, 1, BOLETAS_HEADERS.length).setValues([rowValues]);
   return jsonResponse({ ok: true, message: 'Boleta #' + numero + ' actualizada.' });
 }
 
-function handleClearAllTickets(sheets) {
-  const lastRow = sheets.shBoletas.getLastRow();
-  if (lastRow >= 2) {
-    sheets.shBoletas.deleteRows(2, lastRow - 1);
+function handleClearAllTickets(sheets, activeUser) {
+  const uid = activeUser ? activeUser.user_id : MASTER_USER_ID;
+  const tickets = getAllTickets(sheets.shBoletas, uid);
+  for (var i = tickets.length - 1; i >= 0; i--) {
+    sheets.shBoletas.deleteRow(tickets[i].rowIndex);
   }
-  return jsonResponse({ ok: true, message: 'Se eliminaron todas las boletas. Ya puedes cargar tus números reales.' });
+  return jsonResponse({ ok: true, message: 'Se eliminaron todas tus boletas (' + tickets.length + '). Ya puedes cargar tus números reales.' });
 }
 
-function handleDeleteTicket(sheets, body) {
+function handleDeleteTicket(sheets, body, activeUser) {
+  const uid = activeUser ? activeUser.user_id : MASTER_USER_ID;
   const numero = String(body.numero || '').trim();
-  const tickets = getAllTickets(sheets.shBoletas);
+  const tickets = getAllTickets(sheets.shBoletas, uid);
   for (var i = 0; i < tickets.length; i++) {
     if (tickets[i].numero === numero) {
       sheets.shBoletas.deleteRow(tickets[i].rowIndex);
@@ -1027,8 +1505,9 @@ function handleDeleteTicket(sheets, body) {
   return jsonResponse({ ok: false, error: 'Boleta no encontrada.' });
 }
 
-function handleSaveDonation(sheets, body) {
-  const donations = getAllDonations(sheets.shAportes);
+function handleSaveDonation(sheets, body, activeUser) {
+  const uid = activeUser ? activeUser.user_id : MASTER_USER_ID;
+  const donations = getAllDonations(sheets.shAportes, uid);
   const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
   const id = String(body.id || '').trim();
 
@@ -1045,7 +1524,8 @@ function handleSaveDonation(sheets, body) {
           body.metodo_pago !== undefined ? String(body.metodo_pago) : d.metodo_pago,
           body.estado !== undefined ? String(body.estado).toLowerCase() : d.estado,
           body.notas !== undefined ? String(body.notas) : d.notas,
-          d.created_at || now
+          d.created_at || now,
+          uid
         ];
         sheets.shAportes.getRange(d.rowIndex, 1, 1, APORTES_HEADERS.length).setValues([rowValues]);
         return jsonResponse({ ok: true, message: 'Aporte actualizado.' });
@@ -1063,14 +1543,16 @@ function handleSaveDonation(sheets, body) {
     String(body.metodo_pago || 'Nequi').trim(),
     String(body.estado || 'confirmado').toLowerCase(),
     String(body.notas || '').trim(),
-    now
+    now,
+    uid
   ]);
   return jsonResponse({ ok: true, id: newId, message: 'Aporte registrado.' });
 }
 
-function handleDeleteDonation(sheets, body) {
+function handleDeleteDonation(sheets, body, activeUser) {
+  const uid = activeUser ? activeUser.user_id : MASTER_USER_ID;
   const id = String(body.id || '').trim();
-  const donations = getAllDonations(sheets.shAportes);
+  const donations = getAllDonations(sheets.shAportes, uid);
   for (var i = 0; i < donations.length; i++) {
     if (donations[i].id === id) {
       sheets.shAportes.deleteRow(donations[i].rowIndex);
@@ -1080,21 +1562,51 @@ function handleDeleteDonation(sheets, body) {
   return jsonResponse({ ok: false, error: 'Aporte no encontrado.' });
 }
 
-function handleUpdateConfig(sheets, body) {
+function handleUpdateConfig(sheets, body, activeUser) {
+  const uid = activeUser ? activeUser.user_id : MASTER_USER_ID;
   const updates = body.config || {};
-  const allowedKeys = Object.keys(DEFAULT_CONFIG);
-  const filtered = {};
+  const isMaster = !activeUser || activeUser.rol === 'master';
 
-  allowedKeys.forEach(function (k) {
+  if (isMaster) {
+    const allowedKeys = Object.keys(DEFAULT_CONFIG);
+    const filtered = {};
+    allowedKeys.forEach(function (k) {
+      if (updates[k] !== undefined) {
+        if (k === 'nequi_numero' || k === 'breb_llave') return; // Protegido para maestro
+        if (k === 'admin_pin' && String(updates[k]).trim() === '') return;
+        filtered[k] = String(updates[k]);
+      }
+    });
+    saveConfigMap(sheets.shConfig, filtered);
+    if (filtered.admin_pin) {
+      const users = getAllUsers(sheets.shUsuarios);
+      const mUser = findUser(users, MASTER_USER_ID);
+      if (mUser) {
+        sheets.shUsuarios.getRange(mUser.rowIndex, 4).setValue(filtered.admin_pin);
+      }
+    }
+    return jsonResponse({ ok: true, message: 'Configuración guardada.' });
+  }
+
+  // Estudiante: solo claves permitidas y máximo 3 planes propios
+  const studentUpdates = {};
+  STUDENT_ALLOWED_CONFIG_KEYS.forEach(function (k) {
     if (updates[k] !== undefined) {
-      if (k === 'nequi_numero' || k === 'breb_llave') return; // Protegido: solo se cambia desde el código
-      if (k === 'admin_pin' && String(updates[k]).trim() === '') return;
-      filtered[k] = String(updates[k]);
+      studentUpdates[k] = k === 'planes_aportes_json'
+        ? sanitizeStudentPlansJson(updates[k])
+        : String(updates[k]);
     }
   });
+  saveUserConfigOverrides(sheets.shConfigUsuarios, uid, studentUpdates);
 
-  saveConfigMap(sheets.shConfig, filtered);
-  return jsonResponse({ ok: true, message: 'Configuración guardada.' });
+  if (updates.admin_pin && String(updates.admin_pin).trim() !== '') {
+    const usersList = getAllUsers(sheets.shUsuarios);
+    const sUser = findUser(usersList, uid);
+    if (sUser) {
+      sheets.shUsuarios.getRange(sUser.rowIndex, 4).setValue(String(updates.admin_pin).trim());
+    }
+  }
+  return jsonResponse({ ok: true, message: 'Tu configuración ha sido guardada.' });
 }
 
 function saveDriveAsset(base64Data, mimeType, fileName) {
@@ -1116,7 +1628,7 @@ function saveDriveAsset(base64Data, mimeType, fileName) {
  * Sube la imagen 1000x1000 px del avión a Google Drive (pública por enlace)
  * y guarda su URL directa en la hoja Config.
  */
-function handleUploadPlaneImage(sheets, body) {
+function handleUploadPlaneImage(sheets, body, activeUser) {
   const base64Data = String(body.base64Data || '');
   const mimeType = String(body.mimeType || 'image/png');
   const fileName = String(body.fileName || 'avion-panama-1000x1000.png');
@@ -1126,7 +1638,11 @@ function handleUploadPlaneImage(sheets, body) {
   }
 
   const url = saveDriveAsset(base64Data, mimeType, fileName);
-  saveConfigMap(sheets.shConfig, { avion_imagen_url: url });
+  if (!activeUser || activeUser.rol === 'master') {
+    saveConfigMap(sheets.shConfig, { avion_imagen_url: url });
+  } else {
+    saveUserConfigOverrides(sheets.shConfigUsuarios, activeUser.user_id, { avion_imagen_url: url });
+  }
   return jsonResponse({ ok: true, url: url, message: 'Imagen del avión actualizada.' });
 }
 
@@ -1242,8 +1758,9 @@ function handleUploadSponsorLogo(sheets, body) {
   return jsonResponse({ ok: true, url: url, message: 'Logo del patrocinador actualizado.' });
 }
 
-function handleUploadAssetImage(sheets, body) {
-  const allowedAssetKeys = [
+function handleUploadAssetImage(sheets, body, activeUser) {
+  const isMaster = !activeUser || activeUser.rol === 'master';
+  const allowedMasterKeys = [
     'colombia_imagen_url',
     'avion_imagen_url',
     'panama_imagen_url',
@@ -1251,9 +1768,16 @@ function handleUploadAssetImage(sheets, body) {
     'foto_pareja_url',
     'mision_imagen_url'
   ];
+  const allowedStudentKeys = [
+    'colombia_imagen_url',
+    'avion_imagen_url',
+    'panama_imagen_url',
+    'foto_pareja_url'
+  ];
+  const allowed = isMaster ? allowedMasterKeys : allowedStudentKeys;
   const configKey = String(body.configKey || '').trim();
-  if (allowedAssetKeys.indexOf(configKey) === -1) {
-    return jsonResponse({ ok: false, error: 'Clave de imagen no permitida: ' + configKey });
+  if (allowed.indexOf(configKey) === -1) {
+    return jsonResponse({ ok: false, error: 'Clave de imagen no permitida para tu perfil: ' + configKey });
   }
   const base64Data = String(body.base64Data || '');
   if (!base64Data) {
@@ -1266,6 +1790,88 @@ function handleUploadAssetImage(sheets, body) {
   );
   const updateObj = {};
   updateObj[configKey] = url;
-  saveConfigMap(sheets.shConfig, updateObj);
+  if (isMaster) {
+    saveConfigMap(sheets.shConfig, updateObj);
+  } else {
+    saveUserConfigOverrides(sheets.shConfigUsuarios, activeUser.user_id, updateObj);
+  }
   return jsonResponse({ ok: true, url: url, configKey: configKey, message: 'Imagen actualizada correctamente.' });
+}
+
+function handleCreateUser(sheets, body) {
+  const uid = normalizeUserId(body.user_id);
+  const nombre = String(body.nombre || '').trim();
+  const rol = String(body.rol || 'estudiante').toLowerCase();
+  const password = String(body.password || '').trim();
+  const activo = body.activo === false || String(body.activo).toLowerCase() === 'false' ? 'false' : 'true';
+  const whatsapp = String(body.whatsapp || '').trim();
+  const notas = String(body.notas || '').trim();
+
+  if (!uid || uid.length < 3) {
+    return jsonResponse({ ok: false, error: 'El usuario debe tener al menos 3 caracteres (solo letras minúsculas, números, - o _).' });
+  }
+  if (!nombre || !password) {
+    return jsonResponse({ ok: false, error: 'Ingresa el nombre completo y una contraseña.' });
+  }
+  if (rol !== 'estudiante' && rol !== 'profesor') {
+    return jsonResponse({ ok: false, error: 'Rol inválido. Usa "estudiante" o "profesor".' });
+  }
+
+  const users = getAllUsers(sheets.shUsuarios);
+  if (findUser(users, uid)) {
+    return jsonResponse({ ok: false, error: 'El usuario "' + uid + '" ya existe. Elige otro identificador.' });
+  }
+
+  const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
+  sheets.shUsuarios.appendRow([uid, nombre, rol, password, activo, whatsapp, notas, now]);
+  return jsonResponse({ ok: true, user_id: uid, message: 'Usuario "' + uid + '" creado correctamente.' });
+}
+
+function handleUpdateUser(sheets, body) {
+  const uid = normalizeUserId(body.user_id);
+  if (!uid) return jsonResponse({ ok: false, error: 'Usuario requerido.' });
+
+  const users = getAllUsers(sheets.shUsuarios);
+  const target = findUser(users, uid);
+  if (!target) return jsonResponse({ ok: false, error: 'Usuario no encontrado.' });
+
+  const isMasterRow = uid === MASTER_USER_ID;
+  const nombre = body.nombre !== undefined ? String(body.nombre).trim() : target.nombre;
+  var rol = body.rol !== undefined ? String(body.rol).toLowerCase() : target.rol;
+  if (isMasterRow) rol = 'master';
+  else if (rol !== 'estudiante' && rol !== 'profesor') rol = target.rol;
+
+  const password = body.password !== undefined && String(body.password).trim() !== ''
+    ? String(body.password).trim()
+    : target.password;
+  const activo = isMasterRow
+    ? 'true'
+    : (body.activo !== undefined
+      ? (body.activo === false || String(body.activo).toLowerCase() === 'false' ? 'false' : 'true')
+      : target.activo);
+  const whatsapp = body.whatsapp !== undefined ? String(body.whatsapp).trim() : target.whatsapp;
+  const notas = body.notas !== undefined ? String(body.notas).trim() : target.notas;
+
+  sheets.shUsuarios.getRange(target.rowIndex, 1, 1, USUARIOS_HEADERS.length).setValues([[
+    target.user_id, nombre, rol, password, activo, whatsapp, notas, target.created_at || ''
+  ]]);
+
+  if (isMasterRow && password) {
+    saveConfigMap(sheets.shConfig, { admin_pin: password });
+  }
+
+  return jsonResponse({ ok: true, message: 'Usuario "' + uid + '" actualizado.' });
+}
+
+function handleDeleteUser(sheets, body) {
+  const uid = normalizeUserId(body.user_id);
+  if (!uid || uid === MASTER_USER_ID) {
+    return jsonResponse({ ok: false, error: 'No se puede eliminar al usuario maestro.' });
+  }
+  const users = getAllUsers(sheets.shUsuarios);
+  const target = findUser(users, uid);
+  if (!target) return jsonResponse({ ok: false, error: 'Usuario no encontrado.' });
+
+  sheets.shUsuarios.deleteRow(target.rowIndex);
+  return jsonResponse({ ok: true, message: 'Usuario "' + uid + '" eliminado.' });
 }

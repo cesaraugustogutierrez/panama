@@ -1642,4 +1642,109 @@ footer {
   .plane-preview-box { margin: 0 auto; }
 }
 
+/* ---- Tablero Maestro / Multiusuario ---- */
+.ov-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ov-progress-bar {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  overflow: hidden;
+  min-width: 80px;
+}
+
+.ov-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.ov-fill-high { background: #16A34A; }
+.ov-fill-mid { background: #F59E0B; }
+.ov-fill-low { background: #EF4444; }
+
+.ov-progress-pct {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--uniajc-navy);
+  min-width: 36px;
+  text-align: right;
+}
+
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  margin-top: 3px;
+}
+
+.role-badge-master { background: #FEF3C7; color: #92400E; }
+.role-badge-profesor { background: #DBEAFE; color: #1E40AF; }
+.role-badge-estudiante { background: #EDE9FE; color: #5B21B6; }
+
+.sync-box {
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 18px;
+}
+
+.synced-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.synced-preview-item {
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.synced-preview-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--uniajc-navy);
+}
+
+.synced-preview-amt {
+  font-weight: 800;
+  color: var(--uniajc-blue);
+  font-size: 0.92rem;
+  margin: 4px 0;
+}
+
+.synced-preview-desc {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.badge-chip {
+  display: inline-flex;
+  align-items: center;
+  background: #FEF3C7;
+  color: #92400E;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+@media (max-width: 720px) {
+  .synced-preview-grid { grid-template-columns: 1fr; }
+}
+
 </style>

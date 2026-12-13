@@ -3,10 +3,57 @@
  * Lógica del Panel de Administración (admin.html)
  */
 (function () {
-  let adminPin = sessionStorage.getItem('panama_admin_pin') || '';
-  let adminData = { tickets: [], donations: [], gallery: [], winners: [], config: {}, stats: {} };
+  let adminAuth = {
+    user: sessionStorage.getItem('panama_admin_user') || '',
+    pin: sessionStorage.getItem('panama_admin_pin') || ''
+  };
+  let currentUser = null;
+  let hasSetInitialTab = false;
+  let recentPasswords = {};
+  let adminData = { tickets: [], donations: [], gallery: [], winners: [], users: [], overview: [], masterPlans: [], config: {}, stats: {} };
   let currentWinnerPhotos = [];
   let currentPlans = [];
+
+  function saveAdminSession(user, pin) {
+    adminAuth = { user: String(user || 'cesar').trim().toLowerCase(), pin: String(pin || '') };
+    sessionStorage.setItem('panama_admin_user', adminAuth.user);
+    sessionStorage.setItem('panama_admin_pin', adminAuth.pin);
+  }
+
+  function clearAdminSession() {
+    adminAuth = { user: '', pin: '' };
+    currentUser = null;
+    sessionStorage.removeItem('panama_admin_user');
+    sessionStorage.removeItem('panama_admin_pin');
+  }
+
+  function isMasterRole() {
+    return currentUser && currentUser.rol === 'master';
+  }
+
+  function isProfRole() {
+    return currentUser && currentUser.rol === 'profesor';
+  }
+
+  function getPublicPageUrl(uid) {
+    const viewBtn = document.getElementById('btnViewPublicPage');
+    if (viewBtn && !viewBtn.dataset.baseHref) {
+      viewBtn.dataset.baseHref = viewBtn.href || 'index.html';
+    }
+    const base = (viewBtn && viewBtn.dataset.baseHref) ? viewBtn.dataset.baseHref : 'index.html';
+    const id = String(uid || (currentUser && currentUser.user_id) || 'cesar').trim().toLowerCase();
+    if (!id || id === 'cesar') return base;
+    return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'u=' + encodeURIComponent(id);
+  }
+
+  function switchTab(tabId) {
+    document.querySelectorAll('.tab-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tab === tabId);
+    });
+    document.querySelectorAll('.tab-panel').forEach((p) => {
+      p.classList.toggle('active', p.id === tabId);
+    });
+  }
 
   function escapeHtml(str) {
     return String(str || '')
@@ -314,6 +361,249 @@
     }
   }
 
+  function syncPlanSyncUI() {
+    const syncBox = document.getElementById('studentPlanSyncBox');
+    const customSec = document.getElementById('customPlansSection');
+    const previewEl = document.getElementById('syncedPlansPreview');
+    const tog = document.getElementById('togSyncPlanesMaster');
+    if (!syncBox || !customSec) return;
+
+    if (isMasterRole() || isProfRole()) {
+      syncBox.style.display = 'none';
+      customSec.style.display = 'block';
+      return;
+    }
+
+    syncBox.style.display = 'block';
+    const synced = Boolean(tog && tog.checked);
+    customSec.style.display = synced ? 'none' : 'block';
+
+    if (previewEl) {
+      const mPlans = Array.isArray(adminData.masterPlans) && adminData.masterPlans.length
+        ? adminData.masterPlans
+        : parseRewardPlans(window.PANAMA_CONFIG.DEFAULTS.planes_aportes_json);
+      previewEl.innerHTML = mPlans.slice(0, 3).map((p) =>
+        '<div class="synced-preview-item">' +
+          '<div class="synced-preview-top"><span>' + escapeHtml(p.icono || '✨') + '</span><strong>' + escapeHtml(p.titulo || '') + '</strong></div>' +
+          '<div class="synced-preview-amt">' + formatCOP(p.monto) + '</div>' +
+          '<div class="synced-preview-desc">' + escapeHtml(p.descripcion || '') + '</div>' +
+        '</div>'
+      ).join('');
+    }
+  }
+
+  function applyRoleUI(user) {
+    currentUser = user || { user_id: 'cesar', nombre: 'Administrador', rol: 'master' };
+    const isMaster = currentUser.rol === 'master';
+    const isProf = currentUser.rol === 'profesor';
+    const isStudent = !isMaster && !isProf;
+
+    const badge = document.getElementById('adminUserBadge');
+    if (badge) {
+      const icon = isMaster ? '👑 ' : (isProf ? '👩‍🏫 ' : '🎓 ');
+      badge.textContent = icon + (currentUser.nombre || currentUser.user_id);
+    }
+
+    const viewBtn = document.getElementById('btnViewPublicPage');
+    if (viewBtn) viewBtn.href = getPublicPageUrl(isProf ? 'cesar' : currentUser.user_id);
+
+    const copyBtn = document.getElementById('btnCopyPublicLink');
+    if (copyBtn) copyBtn.style.display = isProf ? 'none' : 'inline-flex';
+
+    const finGrid = document.getElementById('financeGrid');
+    if (finGrid) finGrid.style.display = isProf ? 'none' : 'grid';
+
+    const setDisplay = (id, show, disp) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = show ? (disp || '') : 'none';
+    };
+
+    setDisplay('tabBtnMaestro', isMaster || isProf);
+    setDisplay('tabBtnBoletas', !isProf);
+    setDisplay('tabBtnAportes', !isProf);
+    setDisplay('tabBtnGanadores', isMaster);
+    setDisplay('tabBtnGaleria', isMaster);
+    setDisplay('tabBtnSecciones', !isProf);
+    setDisplay('tabBtnConfig', !isProf);
+
+    setDisplay('masterOverviewCard', isMaster || isProf, 'block');
+    setDisplay('masterUsersCard', isMaster, 'block');
+    setDisplay('studentLockedNotice', isStudent, 'block');
+    setDisplay('planLimitBadge', isStudent, 'inline-flex');
+
+    document.querySelectorAll('[data-master-only="true"]').forEach((el) => {
+      el.style.display = isMaster ? '' : 'none';
+    });
+
+    const cfgNequi = document.getElementById('cfgNequi');
+    const cfgBreb = document.getElementById('cfgBreb');
+    if (cfgNequi) {
+      cfgNequi.readOnly = isMaster;
+      cfgNequi.style.background = isMaster ? '#F1F5F9' : '';
+      cfgNequi.style.color = isMaster ? '#475569' : '';
+      cfgNequi.style.cursor = isMaster ? 'not-allowed' : '';
+    }
+    if (cfgBreb) {
+      cfgBreb.readOnly = isMaster;
+      cfgBreb.style.background = isMaster ? '#F1F5F9' : '';
+      cfgBreb.style.color = isMaster ? '#475569' : '';
+      cfgBreb.style.cursor = isMaster ? 'not-allowed' : '';
+    }
+
+    if (!hasSetInitialTab) {
+      hasSetInitialTab = true;
+      switchTab((isMaster || isProf) ? 'tabMaestro' : 'tabBoletas');
+    } else {
+      const activeBtn = document.querySelector('.tab-btn.active');
+      if (!activeBtn || activeBtn.style.display === 'none') {
+        switchTab((isMaster || isProf) ? 'tabMaestro' : 'tabBoletas');
+      }
+    }
+  }
+
+  function renderMasterOverview() {
+    const list = Array.isArray(adminData.overview) ? adminData.overview : [];
+    const filterEl = document.getElementById('ovFilter');
+    const sortEl = document.getElementById('ovSort');
+    const searchEl = document.getElementById('ovSearch');
+    const tbody = document.getElementById('masterOverviewBody');
+    if (!tbody) return;
+
+    const activeSellers = list.filter((x) => x.activo && x.rol !== 'profesor');
+    const totalBoletas = list.reduce((acc, x) => acc + Number(x.totalBoletas || 0), 0);
+    const totalVendidas = list.reduce((acc, x) => acc + Number(x.vendidas || 0), 0);
+    const avgPct = totalBoletas > 0 ? Math.round((totalVendidas / totalBoletas) * 100) : 0;
+    const totalRec = list.reduce((acc, x) => acc + Number(x.recaudadoTotal || 0), 0);
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('ovEstudiantes', activeSellers.length);
+    setTxt('ovTotalBoletas', totalBoletas);
+    setTxt('ovVendidas', totalVendidas);
+    setTxt('ovPromedio', avgPct + '%');
+    setTxt('ovRecaudado', formatCOP(totalRec));
+
+    const fVal = filterEl ? filterEl.value : 'all';
+    const sVal = sortEl ? sortEl.value : 'pct_desc';
+    const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+
+    let filtered = list.filter((u) => {
+      if (fVal === 'con_ventas' && !(Number(u.porcentajeAvance || 0) > 0)) return false;
+      if (fVal === 'sin_ventas' && Number(u.porcentajeAvance || 0) > 0) return false;
+      if (fVal === 'inactivos' && u.activo) return false;
+      if (q) {
+        const hay = (String(u.nombre || '') + ' ' + String(u.user_id || '')).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      if (sVal === 'pct_asc') return (a.porcentajeAvance || 0) - (b.porcentajeAvance || 0);
+      if (sVal === 'recaudado_desc') return (b.recaudadoTotal || 0) - (a.recaudadoTotal || 0);
+      if (sVal === 'nombre_asc') return String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es');
+      return (b.porcentajeAvance || 0) - (a.porcentajeAvance || 0);
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:24px;">No hay estudiantes que coincidan con el filtro.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map((u) => {
+      const pct = Math.min(100, Math.max(0, Number(u.porcentajeAvance || 0)));
+      const fillCls = pct >= 70 ? 'ov-fill-high' : (pct >= 30 ? 'ov-fill-mid' : 'ov-fill-low');
+      const roleLabel = u.rol === 'master' ? 'Maestro' : 'Estudiante';
+      const roleCls = 'role-badge role-badge-' + escapeHtml(u.rol || 'estudiante');
+      const statusHtml = u.activo
+        ? '<span class="badge badge-vendida">Activo</span>'
+        : '<span class="badge badge-disponible">Inactivo</span>';
+      const pubUrl = getPublicPageUrl(u.user_id);
+      const waDigits = String(u.whatsapp || '').replace(/\D/g, '');
+      const waMsg = encodeURIComponent(
+        'Hola ' + (u.nombre || u.user_id) + '! Te escribimos respecto a la Misión Académica a Panamá UNIAJC. Llevas un ' + pct + '% de avance (' + (u.vendidas || 0) + ' de ' + (u.totalBoletas || 0) + ' boletas vendidas). ¿Cómo podemos apoyarte?'
+      );
+      const waBtn = waDigits
+        ? '<a href="https://wa.me/' + escapeHtml(waDigits) + '?text=' + waMsg + '" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm">💬</a>'
+        : '';
+
+      return (
+        '<tr>' +
+          '<td><strong>' + escapeHtml(u.nombre || u.user_id) + '</strong><div><span class="' + roleCls + '">' + roleLabel + '</span></div></td>' +
+          '<td><code>?' + (u.user_id === 'cesar' ? '' : 'u=' + escapeHtml(u.user_id)) + '</code></td>' +
+          '<td>' + Number(u.totalBoletas || 0) + '</td>' +
+          '<td><strong style="color:#16A34A;">' + Number(u.vendidas || 0) + '</strong> / <span style="color:#D97706;">' + Number(u.reservadas || 0) + '</span></td>' +
+          '<td>' +
+            '<div class="ov-progress-wrap">' +
+              '<div class="ov-progress-bar"><div class="ov-progress-fill ' + fillCls + '" style="width:' + pct + '%;"></div></div>' +
+              '<span class="ov-progress-pct">' + pct + '%</span>' +
+            '</div>' +
+          '</td>' +
+          '<td><strong>' + formatCOP(u.recaudadoTotal) + '</strong></td>' +
+          '<td>' + statusHtml + '</td>' +
+          '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            '<a href="' + escapeHtml(pubUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Abrir página del estudiante">🌎</a>' +
+            waBtn +
+          '</div></td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  function renderMasterUsersTable() {
+    const tbody = document.getElementById('masterUsersBody');
+    if (!tbody) return;
+    const list = Array.isArray(adminData.users) ? adminData.users : [];
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:20px;">No hay usuarios registrados.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map((u) => {
+      const roleCls = 'role-badge role-badge-' + escapeHtml(u.rol || 'estudiante');
+      const roleLabel = u.rol === 'master' ? '👑 Maestro' : (u.rol === 'profesor' ? '👩‍🏫 Profesor' : '🎓 Estudiante');
+      const statusHtml = u.activo === 'true'
+        ? '<span class="badge badge-vendida">Activa</span>'
+        : '<span class="badge badge-disponible">Inactiva</span>';
+      const isMainMaster = u.user_id === 'cesar';
+      const waDigits = String(u.whatsapp || '').replace(/\D/g, '');
+      const knownPwd = recentPasswords[u.user_id] || '';
+      const pubUrl = getPublicPageUrl(u.user_id);
+      const waAccessBtn = waDigits
+        ? '<button type="button" class="btn btn-success btn-sm btn-wa-user" data-id="' + escapeHtml(u.user_id) + '" title="Enviar credenciales por WhatsApp">' + (knownPwd ? '📲 WA' : '💬 WA') + '</button>'
+        : '';
+
+      return (
+        '<tr>' +
+          '<td><strong>' + escapeHtml(u.user_id) + '</strong></td>' +
+          '<td>' + escapeHtml(u.nombre || '') + '</td>' +
+          '<td><span class="' + roleCls + '">' + roleLabel + '</span></td>' +
+          '<td>' + escapeHtml(u.whatsapp || '—') + '</td>' +
+          '<td>' + statusHtml + '</td>' +
+          '<td style="max-width:200px;">' + escapeHtml(u.notas || '—') + '</td>' +
+          '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            '<a href="' + escapeHtml(pubUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Ver página">🌎</a>' +
+            '<button type="button" class="btn btn-ghost btn-sm btn-copy-usrlink" data-id="' + escapeHtml(u.user_id) + '" title="Copiar enlace público">🔗</button>' +
+            waAccessBtn +
+            '<button type="button" class="btn btn-ghost btn-sm btn-edit-user" data-id="' + escapeHtml(u.user_id) + '" title="Editar usuario / contraseña">✏️</button>' +
+            (isMainMaster ? '' : '<button type="button" class="btn btn-danger btn-sm btn-del-user" data-id="' + escapeHtml(u.user_id) + '" title="Eliminar usuario">🗑️</button>') +
+          '</div></td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  function resetUserForm() {
+    const form = document.getElementById('userForm');
+    if (form) form.reset();
+    document.getElementById('usrEditMode').value = 'create';
+    document.getElementById('usrId').readOnly = false;
+    document.getElementById('usrId').style.background = '';
+    document.getElementById('usrActivo').value = 'true';
+    document.getElementById('userFormTitle').textContent = '👥 Crear / Administrar Usuarios (Estudiantes y Docentes)';
+    document.getElementById('btnSaveUser').textContent = '💾 Crear usuario';
+    document.getElementById('btnCancelUserEdit').style.display = 'none';
+  }
+
   function renderPlansTable() {
     const tbody = document.getElementById('adminPlansBody');
     if (!tbody) return;
@@ -351,12 +641,13 @@
   function fillConfigForm() {
     const c = adminData.config || {};
     const d = window.PANAMA_CONFIG.DEFAULTS;
+    const isMaster = isMasterRole();
     document.getElementById('cfgPrecio').value = c.precio_boleta || '50000';
     document.getElementById('bulkPrice').value = c.precio_boleta || '50000';
     document.getElementById('rangePrice').value = c.precio_boleta || '50000';
     document.getElementById('cfgMeta').value = c.meta_dinero || '5000000';
-    document.getElementById('cfgNequi').value = c.nequi_numero || '';
-    document.getElementById('cfgBreb').value = c.breb_llave || '1116243119';
+    document.getElementById('cfgNequi').value = c.nequi_numero != null ? c.nequi_numero : '';
+    document.getElementById('cfgBreb').value = c.breb_llave != null ? c.breb_llave : (isMaster ? '1116243119' : '');
     document.getElementById('cfgNequiTitular').value = c.nequi_titular || '';
     document.getElementById('cfgWhatsapp').value = c.whatsapp_numero || '';
     document.getElementById('cfgSponsorName').value = c.sponsor_nombre || '';
@@ -415,34 +706,61 @@
     document.getElementById('togModoDemoMapa').checked = c.modo_demo_mapa !== 'false';
 
     // Imágenes de los 3 estados del mapa + fotos principales
+    const defaultMapImg = isMaster
+      ? window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE
+      : (window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE);
+    const defaultPlaneImg = isMaster
+      ? window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE
+      : (window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE);
+    const defaultPanamaImg = isMaster
+      ? window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE
+      : (window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE);
+
     document.getElementById('cfgColombiaUrl').value = c.colombia_imagen_url || '';
-    document.getElementById('colombiaPreviewImg').src = c.colombia_imagen_url || window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE;
+    document.getElementById('colombiaPreviewImg').src = c.colombia_imagen_url || defaultMapImg;
     document.getElementById('cfgPlaneUrl').value = c.avion_imagen_url || '';
-    document.getElementById('planePreviewImg').src = c.avion_imagen_url || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
+    document.getElementById('planePreviewImg').src = c.avion_imagen_url || defaultPlaneImg;
     document.getElementById('cfgPanamaUrl').value = c.panama_imagen_url || '';
-    document.getElementById('panamaPreviewImg').src = c.panama_imagen_url || window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE;
+    document.getElementById('panamaPreviewImg').src = c.panama_imagen_url || defaultPanamaImg;
 
     document.getElementById('cfgCouplePhotoUrl').value = c.foto_pareja_url || '';
-    document.getElementById('couplePhotoPreview').src = c.foto_pareja_url || window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg';
+    document.getElementById('couplePhotoPreview').src = c.foto_pareja_url || (
+      isMaster
+        ? (window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg')
+        : (window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || '')
+    );
     document.getElementById('cfgMissionImageUrl').value = c.mision_imagen_url || '';
     document.getElementById('missionPosterPreview').src = c.mision_imagen_url || window.PANAMA_CONFIG.DEFAULT_MISSION_POSTER || window.PANAMA_POSTER_DATA || 'img/mision-panama-uniajc.jpg';
 
+    const togSync = document.getElementById('togSyncPlanesMaster');
+    if (togSync) togSync.checked = c.sync_planes_master !== 'false';
+
     currentPlans = parseRewardPlans(c.planes_aportes_json);
     renderPlansTable();
+    syncPlanSyncUI();
   }
 
   async function refreshAdmin() {
     try {
-      const res = await window.PanamaAPI.getAdminData(adminPin);
+      const res = await window.PanamaAPI.getAdminData(adminAuth);
       if (!res.ok) throw new Error(res.error || 'No autorizado');
       adminData = res;
+      if (res.currentUser) applyRoleUI(res.currentUser);
       document.getElementById('demoBanner').style.display = window.PanamaAPI.isDemoMode() ? 'block' : 'none';
-      renderFinance();
-      renderTicketsTable();
-      renderDonationsTable();
-      renderGalleryTable();
-      renderWinnersTable();
-      fillConfigForm();
+      if (isMasterRole() || isProfRole()) {
+        renderMasterOverview();
+      }
+      if (isMasterRole()) {
+        renderMasterUsersTable();
+      }
+      if (!isProfRole()) {
+        renderFinance();
+        renderTicketsTable();
+        renderDonationsTable();
+        renderGalleryTable();
+        renderWinnersTable();
+        fillConfigForm();
+      }
     } catch (err) {
       showToast(err.message);
     }
@@ -487,6 +805,7 @@
     // Login
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const user = document.getElementById('userInput').value.trim().toLowerCase();
       const pin = document.getElementById('pinInput').value.trim();
       const errEl = document.getElementById('loginError');
       errEl.style.display = 'none';
@@ -495,10 +814,11 @@
       btn.textContent = 'Verificando...';
 
       try {
-        const res = await window.PanamaAPI.adminLogin(pin);
-        if (!res.ok) throw new Error(res.error || 'PIN incorrecto');
-        adminPin = pin;
-        sessionStorage.setItem('panama_admin_pin', pin);
+        const res = await window.PanamaAPI.adminLogin(user, pin);
+        if (!res.ok) throw new Error(res.error || 'Usuario o contraseña incorrectos');
+        saveAdminSession(res.user ? res.user.user_id : user, pin);
+        hasSetInitialTab = false;
+        if (res.user) applyRoleUI(res.user);
         await enterPanel();
       } catch (err) {
         errEl.textContent = err.message;
@@ -510,8 +830,18 @@
     });
 
     document.getElementById('btnLogout').addEventListener('click', () => {
-      sessionStorage.removeItem('panama_admin_pin');
+      clearAdminSession();
       location.reload();
+    });
+
+    document.getElementById('btnCopyPublicLink').addEventListener('click', async () => {
+      const url = getPublicPageUrl(currentUser && currentUser.user_id);
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('Enlace copiado: ' + url);
+      } catch {
+        showToast('Tu enlace: ' + url);
+      }
     });
 
     document.getElementById('btnRefreshAdmin').addEventListener('click', refreshAdmin);
@@ -519,11 +849,129 @@
     // Tabs
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(btn.dataset.tab).classList.add('active');
+        switchTab(btn.dataset.tab);
       });
+    });
+
+    // Tablero Maestro / Profesor (filtros y orden)
+    ['ovFilter', 'ovSort', 'ovSearch'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener(id === 'ovSearch' ? 'input' : 'change', renderMasterOverview);
+    });
+
+    // Gestión de Usuarios (solo Maestro)
+    document.getElementById('btnGenPassword').addEventListener('click', () => {
+      const code = 'PAN-' + Math.floor(1000 + Math.random() * 9000);
+      document.getElementById('usrPassword').value = code;
+    });
+
+    document.getElementById('btnCancelUserEdit').addEventListener('click', resetUserForm);
+
+    document.getElementById('userForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const mode = document.getElementById('usrEditMode').value;
+      const userId = document.getElementById('usrId').value.trim().toLowerCase();
+      const nombre = document.getElementById('usrNombre').value.trim();
+      const rol = document.getElementById('usrRol').value;
+      const password = document.getElementById('usrPassword').value.trim();
+      const whatsapp = document.getElementById('usrWhatsapp').value.trim();
+      const activo = document.getElementById('usrActivo').value;
+      const notas = document.getElementById('usrNotas').value.trim();
+      const btn = document.getElementById('btnSaveUser');
+
+      if (!userId || !nombre) return showToast('Ingresa usuario y nombre.');
+      if (mode === 'create' && !password) return showToast('Ingresa o genera una contraseña para el nuevo usuario.');
+
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+      try {
+        const payload = { user_id: userId, nombre, rol, whatsapp, activo, notas };
+        if (password) payload.password = password;
+
+        const res = mode === 'edit'
+          ? await window.PanamaAPI.updateUser(adminAuth, payload)
+          : await window.PanamaAPI.createUser(adminAuth, payload);
+        if (!res.ok) throw new Error(res.error || 'Error guardando usuario');
+
+        if (password) recentPasswords[userId] = password;
+        resetUserForm();
+        showToast(res.message || 'Usuario guardado.');
+        await refreshAdmin();
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        if (document.getElementById('usrEditMode').value === 'create') {
+          btn.textContent = '💾 Crear usuario';
+        }
+      }
+    });
+
+    document.getElementById('masterUsersBody').addEventListener('click', async (e) => {
+      const copyBtn = e.target.closest('.btn-copy-usrlink');
+      if (copyBtn) {
+        const uUrl = getPublicPageUrl(copyBtn.dataset.id);
+        try {
+          await navigator.clipboard.writeText(uUrl);
+          showToast('Enlace público copiado: ' + uUrl);
+        } catch {
+          showToast(uUrl);
+        }
+        return;
+      }
+
+      const waBtn = e.target.closest('.btn-wa-user');
+      if (waBtn) {
+        const u = (adminData.users || []).find((x) => x.user_id === waBtn.dataset.id);
+        if (!u) return;
+        const waDigits = String(u.whatsapp || '').replace(/\D/g, '');
+        const pubUrl = getPublicPageUrl(u.user_id);
+        const adminUrl = window.location.href.split('?')[0];
+        const pwd = recentPasswords[u.user_id];
+        const msg = u.rol === 'profesor'
+          ? ('Hola ' + (u.nombre || '') + '! Aquí está tu acceso al Tablero de Seguimiento UNIAJC Panamá 2027:\n' +
+             'Panel Admin: ' + adminUrl + '\n' +
+             'Usuario: ' + u.user_id + '\n' +
+             (pwd ? ('Contraseña: ' + pwd + '\n') : ''))
+          : ('Hola ' + (u.nombre || '') + '! Ya está lista tu página de boletas Rumbo a Panamá 2027:\n' +
+             'Tu página pública para vender: ' + pubUrl + '\n' +
+             'Tu panel para administrar: ' + adminUrl + '\n' +
+             'Usuario: ' + u.user_id + '\n' +
+             (pwd ? ('Contraseña: ' + pwd + '\n') : ''));
+        window.open('https://wa.me/' + waDigits + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+        return;
+      }
+
+      const editBtn = e.target.closest('.btn-edit-user');
+      if (editBtn) {
+        const u = (adminData.users || []).find((x) => x.user_id === editBtn.dataset.id);
+        if (!u) return;
+        document.getElementById('usrEditMode').value = 'edit';
+        document.getElementById('usrId').value = u.user_id;
+        document.getElementById('usrId').readOnly = true;
+        document.getElementById('usrId').style.background = '#F1F5F9';
+        document.getElementById('usrNombre').value = u.nombre || '';
+        document.getElementById('usrRol').value = u.rol || 'estudiante';
+        document.getElementById('usrPassword').value = '';
+        document.getElementById('usrWhatsapp').value = u.whatsapp || '';
+        document.getElementById('usrActivo').value = u.activo === 'false' ? 'false' : 'true';
+        document.getElementById('usrNotas').value = u.notas || '';
+        document.getElementById('userFormTitle').textContent = '✏️ Editando usuario: ' + u.user_id + ' (deja contraseña vacía para no cambiarla)';
+        document.getElementById('btnSaveUser').textContent = '💾 Actualizar usuario';
+        document.getElementById('btnCancelUserEdit').style.display = 'inline-flex';
+        document.getElementById('usrNombre').focus();
+        return;
+      }
+
+      const delBtn = e.target.closest('.btn-del-user');
+      if (delBtn) {
+        const targetId = delBtn.dataset.id;
+        if (!confirm('¿Seguro que deseas eliminar la cuenta "' + targetId + '"?')) return;
+        const res = await window.PanamaAPI.deleteUser(adminAuth, targetId);
+        if (!res.ok) return showToast(res.error || 'No se pudo eliminar');
+        showToast(res.message || 'Usuario eliminado.');
+        await refreshAdmin();
+      }
     });
 
     // Cerrar modales
@@ -539,7 +987,7 @@
       if (numeros.length === 0) return showToast('Ingresa al menos una boleta.');
       const precio = Number(document.getElementById('bulkPrice').value || 50000);
 
-      const res = await window.PanamaAPI.addTickets(adminPin, numeros, precio);
+      const res = await window.PanamaAPI.addTickets(adminAuth, numeros, precio);
       if (!res.ok) return showToast(res.error || 'Error agregando boletas');
       document.getElementById('bulkNumbers').value = '';
       showToast(`Se agregaron ${res.added} boletas (${res.skipped} ya existían).`);
@@ -549,7 +997,7 @@
     // Borrar todas las boletas (para limpiar muestras antes de cargar las reales)
     document.getElementById('btnClearAllTickets').addEventListener('click', async () => {
       if (!confirm('¿Seguro que deseas borrar TODAS las boletas actuales (por ejemplo, las de muestra) para cargar los números reales?')) return;
-      const res = await window.PanamaAPI.clearAllTickets(adminPin);
+      const res = await window.PanamaAPI.clearAllTickets(adminAuth);
       if (!res.ok) return showToast(res.error || 'No se pudieron borrar');
       showToast(res.message || 'Boletas eliminadas.');
       await refreshAdmin();
@@ -570,7 +1018,7 @@
       for (let i = start; i <= end; i++) {
         numeros.push(String(i).padStart(pad, '0'));
       }
-      const res = await window.PanamaAPI.addTickets(adminPin, numeros, precio);
+      const res = await window.PanamaAPI.addTickets(adminAuth, numeros, precio);
       if (!res.ok) return showToast(res.error || 'Error generando rango');
       showToast(`Rango creado: ${res.added} boletas nuevas (${res.skipped} omitidas).`);
       await refreshAdmin();
@@ -607,7 +1055,7 @@
       const delBtn = e.target.closest('.btn-del-ticket');
       if (delBtn) {
         if (!confirm(`¿Eliminar la boleta #${delBtn.dataset.num}?`)) return;
-        const res = await window.PanamaAPI.deleteTicket(adminPin, delBtn.dataset.num);
+        const res = await window.PanamaAPI.deleteTicket(adminAuth, delBtn.dataset.num);
         if (res.ok) { showToast('Boleta eliminada.'); await refreshAdmin(); }
       }
     });
@@ -625,7 +1073,7 @@
     document.getElementById('btnClearBuyer').addEventListener('click', async () => {
       const numero = document.getElementById('etNumero').value;
       if (!confirm(`¿Liberar la boleta #${numero} y borrar los datos del comprador?`)) return;
-      const res = await window.PanamaAPI.updateTicket(adminPin, { numero, estado: 'disponible', clearBuyer: true });
+      const res = await window.PanamaAPI.updateTicket(adminAuth, { numero, estado: 'disponible', clearBuyer: true });
       if (res.ok) {
         closeModal('editTicketModal');
         showToast(`Boleta #${numero} liberada.`);
@@ -651,7 +1099,7 @@
         fecha_pago: document.getElementById('etFechaPago').value,
         notas: document.getElementById('etNotas').value.trim()
       };
-      const res = await window.PanamaAPI.updateTicket(adminPin, payload);
+      const res = await window.PanamaAPI.updateTicket(adminAuth, payload);
       if (!res.ok) return showToast(res.error || 'Error guardando boleta');
       closeModal('editTicketModal');
       showToast(`Boleta #${payload.numero} actualizada.`);
@@ -669,7 +1117,7 @@
     document.getElementById('adminDonationsBody').addEventListener('click', async (e) => {
       const confBtn = e.target.closest('.btn-confirm-don');
       if (confBtn) {
-        const res = await window.PanamaAPI.saveDonation(adminPin, { id: confBtn.dataset.id, estado: 'confirmado' });
+        const res = await window.PanamaAPI.saveDonation(adminAuth, { id: confBtn.dataset.id, estado: 'confirmado' });
         if (res.ok) { showToast('Aporte confirmado.'); await refreshAdmin(); }
         return;
       }
@@ -693,7 +1141,7 @@
       const delBtn = e.target.closest('.btn-del-don');
       if (delBtn) {
         if (!confirm('¿Eliminar este aporte?')) return;
-        const res = await window.PanamaAPI.deleteDonation(adminPin, delBtn.dataset.id);
+        const res = await window.PanamaAPI.deleteDonation(adminAuth, delBtn.dataset.id);
         if (res.ok) { showToast('Aporte eliminado.'); await refreshAdmin(); }
       }
     });
@@ -710,7 +1158,7 @@
         estado: document.getElementById('edEstado').value,
         notas: document.getElementById('edNotas').value.trim()
       };
-      const res = await window.PanamaAPI.saveDonation(adminPin, payload);
+      const res = await window.PanamaAPI.saveDonation(adminAuth, payload);
       if (!res.ok) return showToast(res.error || 'Error guardando aporte');
       closeModal('editDonationModal');
       showToast('Aporte guardado.');
@@ -738,7 +1186,7 @@
           payload.mimeType = 'image/jpeg';
           payload.fileName = 'caribe-' + Date.now() + '.jpg';
         }
-        const res = await window.PanamaAPI.addGalleryItem(adminPin, payload);
+        const res = await window.PanamaAPI.addGalleryItem(adminAuth, payload);
         if (!res.ok) throw new Error(res.error || 'Error agregando a la galería');
         document.getElementById('addGalleryForm').reset();
         showToast('¡Agregado al slider de Costa Caribe 2.0!');
@@ -755,7 +1203,7 @@
       const delBtn = e.target.closest('.btn-del-gal');
       if (!delBtn) return;
       if (!confirm('¿Eliminar este elemento del slider?')) return;
-      const res = await window.PanamaAPI.deleteGalleryItem(adminPin, delBtn.dataset.id);
+      const res = await window.PanamaAPI.deleteGalleryItem(adminAuth, delBtn.dataset.id);
       if (res.ok) { showToast('Elemento eliminado.'); await refreshAdmin(); }
     });
 
@@ -773,7 +1221,7 @@
       try {
         for (let i = 0; i < files.length; i++) {
           const b64 = await compressPhotoForGallery(files[i]);
-          const res = await window.PanamaAPI.uploadWinnerPhoto(adminPin, {
+          const res = await window.PanamaAPI.uploadWinnerPhoto(adminAuth, {
             base64Data: b64,
             mimeType: 'image/jpeg',
             fileName: 'ganador-' + Date.now() + '-' + i + '.jpg'
@@ -826,7 +1274,7 @@
       btn.disabled = true;
       btn.textContent = 'Guardando...';
       try {
-        const res = await window.PanamaAPI.saveWinner(adminPin, payload);
+        const res = await window.PanamaAPI.saveWinner(adminAuth, payload);
         if (!res.ok) throw new Error(res.error || 'Error guardando ganador');
         resetWinnerForm();
         showToast('Ganador publicado correctamente.');
@@ -861,7 +1309,7 @@
       const delBtn = e.target.closest('.btn-del-win');
       if (delBtn) {
         if (!confirm('¿Eliminar este ganador publicado?')) return;
-        const res = await window.PanamaAPI.deleteWinner(adminPin, delBtn.dataset.id);
+        const res = await window.PanamaAPI.deleteWinner(adminAuth, delBtn.dataset.id);
         if (res.ok) { showToast('Ganador eliminado.'); await refreshAdmin(); }
       }
     });
@@ -887,7 +1335,7 @@
       btn.textContent = 'Subiendo logo...';
       try {
         const base64Data = await compressSponsorLogo(file);
-        const res = await window.PanamaAPI.uploadSponsorLogo(adminPin, {
+        const res = await window.PanamaAPI.uploadSponsorLogo(adminAuth, {
           base64Data,
           mimeType: 'image/png',
           fileName: 'patrocinador-logo-' + Date.now() + '.png'
@@ -906,7 +1354,7 @@
     });
 
     document.getElementById('btnClearSponsorLogo').addEventListener('click', async () => {
-      const res = await window.PanamaAPI.updateConfig(adminPin, { sponsor_logo_url: '' });
+      const res = await window.PanamaAPI.updateConfig(adminAuth, { sponsor_logo_url: '' });
       if (res.ok) {
         document.getElementById('cfgSponsorLogoUrl').value = '';
         document.getElementById('sponsorLogoFile').value = '';
@@ -915,6 +1363,29 @@
       }
     });
 
+    // Sincronización de planes de estudiante con el Maestro
+    const togSyncPlanes = document.getElementById('togSyncPlanesMaster');
+    if (togSyncPlanes) {
+      togSyncPlanes.addEventListener('change', syncPlanSyncUI);
+    }
+    const btnSaveSync = document.getElementById('btnSavePlanSync');
+    if (btnSaveSync) {
+      btnSaveSync.addEventListener('click', async () => {
+        btnSaveSync.disabled = true;
+        try {
+          const syncedVal = document.getElementById('togSyncPlanesMaster').checked ? 'true' : 'false';
+          const res = await window.PanamaAPI.updateConfig(adminAuth, { sync_planes_master: syncedVal });
+          if (!res.ok) throw new Error(res.error || 'Error guardando modo');
+          showToast(syncedVal === 'true' ? 'Planes sincronizados con César Gutiérrez.' : 'Modo planes propios activado (máximo 3).');
+          await refreshAdmin();
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          btnSaveSync.disabled = false;
+        }
+      });
+    }
+
     // Planes de recompensa de aportes: crear, editar, eliminar
     document.getElementById('btnCancelPlanEdit').addEventListener('click', resetPlanForm);
 
@@ -922,6 +1393,9 @@
       e.preventDefault();
       const btn = document.getElementById('btnSavePlan');
       const id = document.getElementById('planId').value.trim();
+      if (!isMasterRole() && !id && currentPlans.length >= 3) {
+        return showToast('Las cuentas de estudiante pueden tener máximo 3 planes propios.');
+      }
       const planObj = {
         id: id || ('plan-' + Date.now().toString().slice(-6)),
         icono: document.getElementById('planIcono').value.trim() || '✨',
@@ -943,9 +1417,9 @@
       btn.disabled = true;
       btn.textContent = 'Guardando...';
       try {
-        const res = await window.PanamaAPI.updateConfig(adminPin, {
-          planes_aportes_json: JSON.stringify(nextPlans)
-        });
+        const cfgPayload = { planes_aportes_json: JSON.stringify(nextPlans) };
+        if (!isMasterRole()) cfgPayload.sync_planes_master = 'false';
+        const res = await window.PanamaAPI.updateConfig(adminAuth, cfgPayload);
         if (!res.ok) throw new Error(res.error || 'Error guardando plan');
         resetPlanForm();
         showToast('Plan de recompensa guardado.');
@@ -980,7 +1454,7 @@
       if (delBtn) {
         if (!confirm('¿Eliminar este plan de recompensa?')) return;
         const nextPlans = currentPlans.filter((x) => x.id !== delBtn.dataset.id);
-        const res = await window.PanamaAPI.updateConfig(adminPin, {
+        const res = await window.PanamaAPI.updateConfig(adminAuth, {
           planes_aportes_json: JSON.stringify(nextPlans)
         });
         if (res.ok) { showToast('Plan eliminado.'); await refreshAdmin(); }
@@ -994,18 +1468,24 @@
       btn.disabled = true;
       btn.textContent = 'Guardando...';
       try {
-        const updates = {
-          sec_boletas: document.getElementById('togSecBoletas').checked ? 'true' : 'false',
-          sec_ganadores: document.getElementById('togSecGanadores').checked ? 'true' : 'false',
-          sec_aportes: document.getElementById('togSecAportes').checked ? 'true' : 'false',
-          sec_patrocinador_plan: document.getElementById('togSecPatrocinador').checked ? 'true' : 'false',
-          sec_historia: document.getElementById('togSecHistoria').checked ? 'true' : 'false',
-          sec_carrusel: document.getElementById('togSecCarrusel').checked ? 'true' : 'false',
-          sec_mision: document.getElementById('togSecMision').checked ? 'true' : 'false',
-          sec_terminos: document.getElementById('togSecTerminos').checked ? 'true' : 'false',
-          modo_demo_mapa: document.getElementById('togModoDemoMapa').checked ? 'true' : 'false'
-        };
-        const res = await window.PanamaAPI.updateConfig(adminPin, updates);
+        const updates = isMasterRole()
+          ? {
+              sec_boletas: document.getElementById('togSecBoletas').checked ? 'true' : 'false',
+              sec_ganadores: document.getElementById('togSecGanadores').checked ? 'true' : 'false',
+              sec_aportes: document.getElementById('togSecAportes').checked ? 'true' : 'false',
+              sec_patrocinador_plan: document.getElementById('togSecPatrocinador').checked ? 'true' : 'false',
+              sec_historia: document.getElementById('togSecHistoria').checked ? 'true' : 'false',
+              sec_carrusel: document.getElementById('togSecCarrusel').checked ? 'true' : 'false',
+              sec_mision: document.getElementById('togSecMision').checked ? 'true' : 'false',
+              sec_terminos: document.getElementById('togSecTerminos').checked ? 'true' : 'false',
+              modo_demo_mapa: document.getElementById('togModoDemoMapa').checked ? 'true' : 'false'
+            }
+          : {
+              sec_boletas: document.getElementById('togSecBoletas').checked ? 'true' : 'false',
+              sec_aportes: document.getElementById('togSecAportes').checked ? 'true' : 'false',
+              sec_historia: document.getElementById('togSecHistoria').checked ? 'true' : 'false'
+            };
+        const res = await window.PanamaAPI.updateConfig(adminAuth, updates);
         if (!res.ok) throw new Error(res.error || 'Error guardando visibilidad');
         showToast('Visibilidad de secciones actualizada.');
         await refreshAdmin();
@@ -1048,7 +1528,7 @@
           const base64Data = opts.normalize1000
             ? await normalizeImageTo1000(file)
             : await compressPhotoForGallery(file);
-          const res = await window.PanamaAPI.uploadAssetImage(adminPin, {
+          const res = await window.PanamaAPI.uploadAssetImage(adminAuth, {
             configKey: opts.configKey,
             base64Data,
             mimeType: opts.normalize1000 ? 'image/png' : 'image/jpeg',
@@ -1071,11 +1551,11 @@
       resetBtn.addEventListener('click', async () => {
         const upd = {};
         upd[opts.configKey] = '';
-        const res = await window.PanamaAPI.updateConfig(adminPin, upd);
+        const res = await window.PanamaAPI.updateConfig(adminAuth, upd);
         if (res.ok) {
           urlEl.value = '';
           fileEl.value = '';
-          previewEl.src = opts.defaultUrl;
+          previewEl.src = opts.getDefaultUrl ? opts.getDefaultUrl() : opts.defaultUrl;
           showToast(opts.label + ' restaurada por defecto.');
           await refreshAdmin();
         }
@@ -1090,6 +1570,7 @@
       urlInputId: 'cfgColombiaUrl',
       configKey: 'colombia_imagen_url',
       defaultUrl: window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE,
+      getDefaultUrl: () => isMasterRole() ? window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE : (window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE),
       normalize1000: true,
       filePrefix: 'colombia-mapa',
       label: 'Imagen de Colombia (0%)'
@@ -1103,6 +1584,7 @@
       urlInputId: 'cfgPlaneUrl',
       configKey: 'avion_imagen_url',
       defaultUrl: window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE,
+      getDefaultUrl: () => isMasterRole() ? window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE : (window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE),
       normalize1000: true,
       filePrefix: 'avion-panama',
       label: 'Imagen del avión (1–99%)'
@@ -1116,6 +1598,7 @@
       urlInputId: 'cfgPanamaUrl',
       configKey: 'panama_imagen_url',
       defaultUrl: window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE,
+      getDefaultUrl: () => isMasterRole() ? window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE : (window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE),
       normalize1000: true,
       filePrefix: 'panama-llegada',
       label: 'Imagen de Panamá (100%)'
@@ -1129,6 +1612,9 @@
       urlInputId: 'cfgCouplePhotoUrl',
       configKey: 'foto_pareja_url',
       defaultUrl: window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg',
+      getDefaultUrl: () => isMasterRole()
+        ? (window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg')
+        : (window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || ''),
       normalize1000: false,
       filePrefix: 'pareja-historia',
       label: 'Foto principal (Nuestra Historia)'
@@ -1201,12 +1687,15 @@
         mision_imagen_url: document.getElementById('cfgMissionImageUrl').value.trim()
       };
       if (newPin) config.admin_pin = newPin;
+      if (!isMasterRole()) {
+        config.nequi_numero = document.getElementById('cfgNequi').value.trim();
+        config.breb_llave = document.getElementById('cfgBreb').value.trim();
+      }
 
-      const res = await window.PanamaAPI.updateConfig(adminPin, config);
+      const res = await window.PanamaAPI.updateConfig(adminAuth, config);
       if (!res.ok) return showToast(res.error || 'Error guardando configuración');
       if (newPin) {
-        adminPin = newPin;
-        sessionStorage.setItem('panama_admin_pin', newPin);
+        saveAdminSession(adminAuth.user, newPin);
         document.getElementById('cfgNewPin').value = '';
       }
       showToast('Configuración guardada correctamente.');
@@ -1216,13 +1705,13 @@
 
   document.addEventListener('DOMContentLoaded', async () => {
     initEvents();
-    if (adminPin) {
-      const check = await window.PanamaAPI.adminLogin(adminPin);
+    if (adminAuth.pin) {
+      const check = await window.PanamaAPI.adminLogin(adminAuth.user || 'cesar', adminAuth.pin);
       if (check.ok) {
+        if (check.user) applyRoleUI(check.user);
         await enterPanel();
       } else {
-        sessionStorage.removeItem('panama_admin_pin');
-        adminPin = '';
+        clearAdminSession();
       }
     }
   });

@@ -3,6 +3,12 @@
  * Lógica principal de la página pública de Crowdfunding (index.html)
  */
 (function () {
+  const tenantId = (
+    window.PANAMA_TENANT_ID ||
+    new URLSearchParams(window.location.search).get('u') ||
+    'cesar'
+  ).trim().toLowerCase() || 'cesar';
+
   let state = {
     config: Object.assign({}, window.PANAMA_CONFIG.DEFAULTS),
     tickets: [],
@@ -74,6 +80,7 @@
     if (!grid) return;
 
     const plans = parseRewardPlans(c.planes_aportes_json);
+    const isMaster = c.is_master_page !== false && c.is_master_page !== 'false';
     const wa = String(c.whatsapp_numero || '573188741217').replace(/\D/g, '');
 
     let html = plans.map(function (p) {
@@ -95,7 +102,7 @@
       );
     }).join('');
 
-    if (c.sec_patrocinador_plan !== 'false') {
+    if (isMaster && c.sec_patrocinador_plan !== 'false') {
       const spBadge = c.patrocinador_badge || '📱 Patrocinador Oficial';
       const spTitle = c.patrocinador_titulo || 'Patrocinador de Contenido · iPhone Pro';
       const spSub = c.patrocinador_subtitulo || 'Patrocinio en especie (iPhone de última categoría Pro)';
@@ -139,12 +146,13 @@
   function applyConfig() {
     const c = state.config;
     const d = window.PANAMA_CONFIG.DEFAULTS;
+    const isMaster = c.is_master_page !== false && c.is_master_page !== 'false';
 
     // Visibilidad de secciones y enlaces
     const showBoletas = c.sec_boletas !== 'false';
     const showAportes = c.sec_aportes !== 'false';
     const showHistoria = c.sec_historia !== 'false';
-    const showCarrusel = c.sec_carrusel !== 'false';
+    const showCarrusel = isMaster && c.sec_carrusel !== 'false';
     const showMision = c.sec_mision !== 'false';
     const showTerminos = c.sec_terminos !== 'false';
 
@@ -171,21 +179,66 @@
     document.getElementById('ticketPriceDisplay').textContent = formatCOP(c.precio_boleta || 50000);
     document.getElementById('ticketBonusNote').textContent = c.info_sorteo || '';
 
-    const rawNequi = String(c.nequi_numero || '3188741217').replace(/\D/g, '');
+    const rawNequi = String(c.nequi_numero != null ? c.nequi_numero : (isMaster ? '3188741217' : '')).replace(/\D/g, '');
     const formattedNequi = rawNequi.length === 10
       ? rawNequi.slice(0, 3) + ' ' + rawNequi.slice(3, 6) + ' ' + rawNequi.slice(6)
       : rawNequi;
-    const rawBreb = String(c.breb_llave || '1116243119').trim();
-    document.getElementById('nequiNumberDisplay').textContent = formattedNequi;
-    document.getElementById('brebKeyDisplay').textContent = rawBreb;
-    document.getElementById('nequiHolderDisplay').textContent = 'Titular: ' + (c.nequi_titular || '');
-    document.getElementById('modalNequiNum').textContent = formattedNequi;
-    document.getElementById('modalBrebKey').textContent = rawBreb;
+    const rawBreb = String(c.breb_llave != null ? c.breb_llave : (isMaster ? '1116243119' : '')).trim();
 
-    const wa = String(c.whatsapp_numero || '573188741217').replace(/\D/g, '');
+    document.getElementById('nequiNumberDisplay').textContent = formattedNequi || 'No registrado';
+    document.getElementById('brebKeyDisplay').textContent = rawBreb || 'No registrada';
+    document.getElementById('nequiHolderDisplay').textContent = c.nequi_titular ? ('Titular: ' + c.nequi_titular) : '';
+    setVisible('nequiMethodCard', !!rawNequi, 'flex');
+    setVisible('brebMethodCard', !!rawBreb, 'flex');
+
+    const payParts = [];
+    if (formattedNequi) payParts.push('Nequi <strong>' + escapeHtml(formattedNequi) + '</strong>');
+    if (rawBreb) payParts.push('llave Bre-B <strong>' + escapeHtml(rawBreb) + '</strong>');
+    const payMethodsHtml = payParts.length ? payParts.join(' o ') : 'coordinación directa por WhatsApp';
+
+    const reservePayText = document.getElementById('reserveSuccessPaymentText');
+    if (reservePayText) {
+      reservePayText.innerHTML = 'Muchas gracias por apoyarnos. Puedes coordinar el pago en efectivo o por ' + payMethodsHtml + '. Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊';
+    }
+    const donModalInfo = document.getElementById('donationModalPaymentInfo');
+    if (donModalInfo) {
+      donModalInfo.innerHTML = 'Realiza tu transferencia por ' + payMethodsHtml + ' y regístrala aquí para agregarte a tu recompensa. <em>Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊</em>';
+    }
+    const donMethodEl = document.getElementById('donMethod');
+    if (donMethodEl) {
+      const nequiOpt = donMethodEl.querySelector('option[value="Nequi"]');
+      const brebOpt = donMethodEl.querySelector('option[value="Bre-B"]');
+      if (nequiOpt) {
+        nequiOpt.textContent = formattedNequi ? ('Nequi (' + formattedNequi + ')') : 'Nequi';
+        nequiOpt.style.display = formattedNequi ? '' : 'none';
+      }
+      if (brebOpt) {
+        brebOpt.textContent = rawBreb ? ('Llave Bre-B (' + rawBreb + ')') : 'Llave Bre-B';
+        brebOpt.style.display = rawBreb ? '' : 'none';
+      }
+    }
+
+    const wa = String(c.whatsapp_numero || (isMaster ? '573188741217' : '')).replace(/\D/g, '');
     const videoCallBtn = document.getElementById('btnVideoCallWa');
-    if (videoCallBtn && wa) {
-      videoCallBtn.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hola! Quisiera hacer una videollamada rápida antes de consignar para el viaje a Panamá 😊');
+    if (videoCallBtn) {
+      if (wa) {
+        videoCallBtn.style.display = 'inline-flex';
+        videoCallBtn.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hola! Quisiera hacer una videollamada rápida antes de consignar para el viaje a Panamá 😊');
+      } else {
+        videoCallBtn.style.display = 'none';
+      }
+    }
+
+    const footerWa = document.getElementById('footerGetAppWa');
+    if (footerWa) {
+      const creatorWa = String(c.creator_whatsapp || d.creator_whatsapp || '573188741217').replace(/\D/g, '');
+      footerWa.href = 'https://wa.me/' + creatorWa + '?text=' + encodeURIComponent('Hola César! Soy estudiante UNIAJC y quiero adquirir mi propia página de boletas para Panamá 2027.');
+    }
+
+    if (!isMaster && c.nombres_pareja) {
+      document.title = c.nombres_pareja + ' · Rumbo a Panamá 2027 · UNIAJC';
+    } else {
+      document.title = 'Rumbo a Panamá 2027 · Misión Académica UNIAJC';
     }
 
     document.getElementById('aportesTitle').textContent = c.aportes_titulo || d.aportes_titulo;
@@ -220,12 +273,20 @@
 
     // Nuestra Historia y Carrusel
     document.getElementById('historiaTag').textContent = c.historia_tag || d.historia_tag;
-    document.getElementById('coupleNames').textContent = c.nombres_pareja || d.nombres_pareja;
-    document.getElementById('coupleCareer').textContent = c.carrera_pareja || d.carrera_pareja;
-    document.getElementById('coupleMainPhoto').src = (c.foto_pareja_url && c.foto_pareja_url.trim())
-      ? c.foto_pareja_url.trim()
-      : (window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg');
-    document.getElementById('couplePhotoCaption').textContent = c.foto_pareja_caption || d.foto_pareja_caption;
+    document.getElementById('coupleNames').textContent = c.nombres_pareja || (isMaster ? d.nombres_pareja : '');
+    document.getElementById('coupleCareer').textContent = c.carrera_pareja || (isMaster ? d.carrera_pareja : '');
+    const customMainPhoto = (c.foto_pareja_url && c.foto_pareja_url.trim()) ? c.foto_pareja_url.trim() : '';
+    const couplePhotoCard = document.getElementById('couplePhotoCard');
+    const coupleLayout = document.getElementById('coupleLayout');
+    if (customMainPhoto || isMaster) {
+      document.getElementById('coupleMainPhoto').src = customMainPhoto || (window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg');
+      if (couplePhotoCard) couplePhotoCard.style.display = '';
+      if (coupleLayout) coupleLayout.style.gridTemplateColumns = '';
+    } else {
+      if (couplePhotoCard) couplePhotoCard.style.display = 'none';
+      if (coupleLayout) coupleLayout.style.gridTemplateColumns = '1fr';
+    }
+    document.getElementById('couplePhotoCaption').textContent = c.foto_pareja_caption || (isMaster ? d.foto_pareja_caption : '');
     document.getElementById('historiaMeta1').textContent = c.historia_meta1 || d.historia_meta1;
     document.getElementById('historiaTitulo1').textContent = c.historia_titulo1 || d.historia_titulo1;
     document.getElementById('coupleStory').textContent = c.historia_pareja || d.historia_pareja;
@@ -265,12 +326,17 @@
         flightMap.loadColombiaImage(single);
         flightMap.loadPlaneImage(single);
         flightMap.loadPanamaImage(single);
-      } else {
+      } else if (isMaster) {
         flightMap.loadColombiaImage(customCol || window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE);
         flightMap.loadPlaneImage(customPlane || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE);
         flightMap.loadPanamaImage(customPan || window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE);
+      } else {
+        const genericPlane = window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
+        flightMap.loadColombiaImage(customCol || genericPlane);
+        flightMap.loadPlaneImage(customPlane || genericPlane);
+        flightMap.loadPanamaImage(customPan || genericPlane);
       }
-      flightMap.setDemoClickEnabled(c.modo_demo_mapa !== 'false');
+      flightMap.setDemoClickEnabled(isMaster && c.modo_demo_mapa !== 'false');
     }
   }
 
@@ -456,8 +522,24 @@
 
   async function loadData() {
     try {
-      const res = await window.PanamaAPI.getPublicData();
-      if (!res.ok) throw new Error(res.error || 'Error cargando datos');
+      const res = await window.PanamaAPI.getPublicData(tenantId);
+      const errBanner = document.getElementById('tenantErrorBanner');
+      if (!res.ok) {
+        if (errBanner) {
+          errBanner.textContent = res.error || 'Esta página de estudiante no existe o está desactivada.';
+          errBanner.style.display = 'block';
+        }
+        ['boletas', 'aportes', 'ganadores', 'nosotros', 'universidad', 'terminos'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.style.display = 'none';
+        });
+        const mapCard = document.querySelector('.map-card');
+        if (mapCard) mapCard.style.display = 'none';
+        const heroActions = document.querySelector('.hero-actions');
+        if (heroActions) heroActions.style.display = 'none';
+        return;
+      }
+      if (errBanner) errBanner.style.display = 'none';
       state.config = Object.assign({}, window.PANAMA_CONFIG.DEFAULTS, res.config || {});
       state.tickets = res.tickets || [];
       state.gallery = res.gallery || [];
@@ -586,7 +668,7 @@
       submitBtn.textContent = 'Reservando...';
 
       try {
-        const res = await window.PanamaAPI.reserveTicket({ numero, nombre, celular });
+        const res = await window.PanamaAPI.reserveTicket({ u: tenantId, numero, nombre, celular });
         if (!res.ok) throw new Error(res.error || 'No se pudo reservar');
 
         document.getElementById('successTicketNum').textContent = displayLabel;
@@ -608,7 +690,8 @@
 
     // Copiar Nequi y Bre-B
     document.getElementById('btnCopyNequi').addEventListener('click', async () => {
-      const num = state.config.nequi_numero || '3188741217';
+      const num = state.config.nequi_numero || '';
+      if (!num) return;
       try {
         await navigator.clipboard.writeText(num);
         showToast('Número Nequi copiado: ' + num);
@@ -618,7 +701,8 @@
     });
 
     document.getElementById('btnCopyBreb').addEventListener('click', async () => {
-      const key = state.config.breb_llave || '1116243119';
+      const key = state.config.breb_llave || '';
+      if (!key) return;
       try {
         await navigator.clipboard.writeText(key);
         showToast('Llave Bre-B copiada: ' + key);
@@ -655,6 +739,7 @@
       e.preventDefault();
       const btn = document.getElementById('btnSubmitDonation');
       const payload = {
+        u: tenantId,
         categoria: document.getElementById('donCategory').value,
         metodo_pago: document.getElementById('donMethod').value,
         monto: Number(document.getElementById('donAmount').value),
@@ -687,15 +772,21 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     flightMap = new window.PanamaFlightMap.FlightMap('flightMapCanvas', {
-      // [TEMPORAL MUESTRA UNIVERSIDAD] Alternar los 3 estados haciendo clic en el mapa
-      demoClickEnabled: true,
+      demoClickEnabled: tenantId === 'cesar',
       onDemoStateChange: (demoPct, label) => {
         document.getElementById('progressPct').textContent = demoPct + '%';
         document.getElementById('progressBarFill').style.width = demoPct + '%';
         showToast(label);
       }
     });
-    applyConfig();
+    if (tenantId === 'cesar') {
+      applyConfig();
+    } else if (flightMap) {
+      const genericPlane = window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
+      flightMap.loadColombiaImage(genericPlane);
+      flightMap.loadPlaneImage(genericPlane);
+      flightMap.loadPanamaImage(genericPlane);
+    }
     initEvents();
     loadData();
   });
