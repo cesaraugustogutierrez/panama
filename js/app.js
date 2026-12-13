@@ -231,13 +231,13 @@
     const footerWa = document.getElementById('footerGetAppWa');
     if (footerWa) {
       const creatorWa = String(c.creator_whatsapp || d.creator_whatsapp || '573188741217').replace(/\D/g, '');
-      footerWa.href = 'https://wa.me/' + creatorWa + '?text=' + encodeURIComponent('Hola César! Soy estudiante UNIAJC y quiero adquirir mi propia página de boletas para Panamá 2027.');
+      footerWa.href = 'https://wa.me/' + creatorWa + '?text=' + encodeURIComponent('Hola César! Quiero usar Rifity para crear mi propia página de boletas y crowdfunding.');
     }
 
     if (!isMaster && c.nombres_pareja) {
-      document.title = c.nombres_pareja + ' · Rumbo a Panamá 2027 · UNIAJC';
+      document.title = c.nombres_pareja + ' · Rifity';
     } else {
-      document.title = 'Rumbo a Panamá 2027 · Misión Académica UNIAJC';
+      document.title = 'Rifity · Rumbo a Panamá 2027';
     }
 
     document.getElementById('aportesTitle').textContent = c.aportes_titulo || d.aportes_titulo;

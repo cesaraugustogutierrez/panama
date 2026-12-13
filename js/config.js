@@ -3,6 +3,9 @@
  * Pega aquí la URL de tu Web App de Google Apps Script cuando la publiques.
  */
 window.PANAMA_CONFIG = {
+  APP_NAME: 'Rifity',
+  PUBLIC_SITE_URL: 'https://rifity.cesargutierrez.app',
+
   // URL de la Web App de Google Apps Script (Deployment @1)
   GAS_API_URL: 'https://script.google.com/macros/s/AKfycbxksT0L3wSrX-xZ9M5efT_VMbUZH9GYd3tGyTrzMhK0-F6P3AS_apnbAooYx-rG3Jsn/exec',
 

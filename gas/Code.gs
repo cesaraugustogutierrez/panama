@@ -958,7 +958,7 @@ function doGet(e) {
       const tplAdmin = HtmlService.createTemplateFromFile('Admin');
       tplAdmin.appUrl = ScriptApp.getService().getUrl();
       return tplAdmin.evaluate()
-        .setTitle('Panel de Administración · Rumbo a Panamá 2027')
+        .setTitle('Rifity · Panel de Administración')
         .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
         .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
     }
@@ -967,7 +967,7 @@ function doGet(e) {
     tplIndex.appUrl = ScriptApp.getService().getUrl();
     tplIndex.tenantId = normalizeUserId(params.u) || MASTER_USER_ID;
     return tplIndex.evaluate()
-      .setTitle('Rumbo a Panamá 2027 · Misión Académica UNIAJC')
+      .setTitle('Rifity · Control de Boletas y Crowdfunding')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
       .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
   } catch (err) {

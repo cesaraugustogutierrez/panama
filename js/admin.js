@@ -35,14 +35,27 @@
   }
 
   function getPublicPageUrl(uid) {
+    const publicBase = (window.PANAMA_CONFIG && window.PANAMA_CONFIG.PUBLIC_SITE_URL)
+      ? window.PANAMA_CONFIG.PUBLIC_SITE_URL.replace(/\/+$/, '')
+      : '';
     const viewBtn = document.getElementById('btnViewPublicPage');
     if (viewBtn && !viewBtn.dataset.baseHref) {
       viewBtn.dataset.baseHref = viewBtn.href || 'index.html';
     }
-    const base = (viewBtn && viewBtn.dataset.baseHref) ? viewBtn.dataset.baseHref : 'index.html';
+    const base = publicBase
+      ? (publicBase + '/')
+      : ((viewBtn && viewBtn.dataset.baseHref) ? viewBtn.dataset.baseHref : 'index.html');
     const id = String(uid || (currentUser && currentUser.user_id) || 'cesar').trim().toLowerCase();
     if (!id || id === 'cesar') return base;
     return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'u=' + encodeURIComponent(id);
+  }
+
+  function getAdminShareUrl() {
+    const publicBase = (window.PANAMA_CONFIG && window.PANAMA_CONFIG.PUBLIC_SITE_URL)
+      ? window.PANAMA_CONFIG.PUBLIC_SITE_URL.replace(/\/+$/, '')
+      : '';
+    if (publicBase) return publicBase + '/admin.html';
+    return window.location.href.split('?')[0];
   }
 
   function switchTab(tabId) {
@@ -519,7 +532,7 @@
       const pubUrl = getPublicPageUrl(u.user_id);
       const waDigits = String(u.whatsapp || '').replace(/\D/g, '');
       const waMsg = encodeURIComponent(
-        'Hola ' + (u.nombre || u.user_id) + '! Te escribimos respecto a la Misión Académica a Panamá UNIAJC. Llevas un ' + pct + '% de avance (' + (u.vendidas || 0) + ' de ' + (u.totalBoletas || 0) + ' boletas vendidas). ¿Cómo podemos apoyarte?'
+        'Hola ' + (u.nombre || u.user_id) + '! Te escribimos desde el seguimiento de Rifity. Llevas un ' + pct + '% de avance (' + (u.vendidas || 0) + ' de ' + (u.totalBoletas || 0) + ' boletas vendidas). ¿Cómo podemos apoyarte?'
       );
       const waBtn = waDigits
         ? '<a href="https://wa.me/' + escapeHtml(waDigits) + '?text=' + waMsg + '" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm">💬</a>'
@@ -860,7 +873,7 @@
 
     // Gestión de Usuarios (solo Maestro)
     document.getElementById('btnGenPassword').addEventListener('click', () => {
-      const code = 'PAN-' + Math.floor(1000 + Math.random() * 9000);
+      const code = 'RFT-' + Math.floor(1000 + Math.random() * 9000);
       document.getElementById('usrPassword').value = code;
     });
 
@@ -925,14 +938,14 @@
         if (!u) return;
         const waDigits = String(u.whatsapp || '').replace(/\D/g, '');
         const pubUrl = getPublicPageUrl(u.user_id);
-        const adminUrl = window.location.href.split('?')[0];
+        const adminUrl = getAdminShareUrl();
         const pwd = recentPasswords[u.user_id];
         const msg = u.rol === 'profesor'
-          ? ('Hola ' + (u.nombre || '') + '! Aquí está tu acceso al Tablero de Seguimiento UNIAJC Panamá 2027:\n' +
+          ? ('Hola ' + (u.nombre || '') + '! Aquí está tu acceso al Tablero de Seguimiento Rifity:\n' +
              'Panel Admin: ' + adminUrl + '\n' +
              'Usuario: ' + u.user_id + '\n' +
              (pwd ? ('Contraseña: ' + pwd + '\n') : ''))
-          : ('Hola ' + (u.nombre || '') + '! Ya está lista tu página de boletas Rumbo a Panamá 2027:\n' +
+          : ('Hola ' + (u.nombre || '') + '! Ya está lista tu página en Rifity:\n' +
              'Tu página pública para vender: ' + pubUrl + '\n' +
              'Tu panel para administrar: ' + adminUrl + '\n' +
              'Usuario: ' + u.user_id + '\n' +
