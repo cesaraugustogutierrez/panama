@@ -307,6 +307,14 @@ window.PanamaAPI = (function () {
       return Promise.resolve({ ok: true, url: body.base64Data });
     }
 
+    if (action === 'uploadAssetImage') {
+      if (body.configKey) {
+        store.config[body.configKey] = body.base64Data;
+        saveDemoStore(store);
+      }
+      return Promise.resolve({ ok: true, url: body.base64Data, configKey: body.configKey });
+    }
+
     return Promise.resolve({ ok: false, error: 'Acción desconocida' });
   }
 
@@ -331,6 +339,7 @@ window.PanamaAPI = (function () {
     saveWinner: (pin, winnerData) => requestPost(Object.assign({ action: 'saveWinner', pin }, winnerData)),
     deleteWinner: (pin, id) => requestPost({ action: 'deleteWinner', pin, id }),
     uploadWinnerPhoto: (pin, imgData) => requestPost(Object.assign({ action: 'uploadWinnerPhoto', pin }, imgData)),
-    uploadSponsorLogo: (pin, imgData) => requestPost(Object.assign({ action: 'uploadSponsorLogo', pin }, imgData))
+    uploadSponsorLogo: (pin, imgData) => requestPost(Object.assign({ action: 'uploadSponsorLogo', pin }, imgData)),
+    uploadAssetImage: (pin, imgData) => requestPost(Object.assign({ action: 'uploadAssetImage', pin }, imgData))
   };
 })();

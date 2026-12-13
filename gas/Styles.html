@@ -1520,12 +1520,123 @@ footer {
   cursor: pointer;
 }
 
+/* ---- Interruptores de secciones (CMS) ---- */
+.toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.toggle-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.toggle-item strong {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--uniajc-navy);
+}
+
+.toggle-item span {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.toggle-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: #CBD5E1;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.toggle-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease;
+}
+
+.toggle-switch:checked {
+  background: #16A34A;
+}
+
+.toggle-switch:checked::after {
+  transform: translateX(20px);
+}
+
+/* ---- Tarjetas de los 3 estados del mapa y fotos principales ---- */
+.map-states-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.media-upload-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.map-state-card {
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.map-state-card h4 {
+  margin: 0 0 12px;
+  font-size: 0.94rem;
+  color: var(--uniajc-navy);
+}
+
+.map-state-preview {
+  width: 100%;
+  height: 170px;
+  border-radius: 12px;
+  border: 2px dashed #94A3B8;
+  background: repeating-conic-gradient(#E2E8F0 0% 25%, #FFFFFF 0% 50%) 50% / 18px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 8px;
+}
+
+.map-state-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
 @media (max-width: 1020px) {
   .finance-grid { grid-template-columns: repeat(2, 1fr); }
+  .toggle-grid, .map-states-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 720px) {
-  .finance-grid, .form-grid-2, .form-grid-3, .plane-upload-grid {
+  .finance-grid, .form-grid-2, .form-grid-3, .plane-upload-grid, .toggle-grid, .map-states-grid, .media-upload-grid-2 {
     grid-template-columns: 1fr;
   }
   .plane-preview-box { margin: 0 auto; }

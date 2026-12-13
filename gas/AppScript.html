@@ -50,10 +50,124 @@
     return /^https?:\/\/.+/i.test(String(url || '').trim());
   }
 
+  function setVisible(id, visible, displayVal) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.display = visible ? (displayVal || '') : 'none';
+  }
+
+  function parseRewardPlans(rawJson) {
+    try {
+      const parsed = JSON.parse(String(rawJson || '[]'));
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    } catch (e) {}
+    try {
+      return JSON.parse(window.PANAMA_CONFIG.DEFAULTS.planes_aportes_json || '[]');
+    } catch (e2) {
+      return [];
+    }
+  }
+
+  function renderTiers() {
+    const c = state.config;
+    const grid = document.getElementById('tiersGrid');
+    if (!grid) return;
+
+    const plans = parseRewardPlans(c.planes_aportes_json);
+    const wa = String(c.whatsapp_numero || '573188741217').replace(/\D/g, '');
+
+    let html = plans.map(function (p) {
+      const monto = Number(p.monto || 0);
+      const montoFmt = '$' + monto.toLocaleString('es-CO');
+      const catVal = (p.titulo || 'Plan') + ' (' + montoFmt + ')';
+      const featuredCls = p.destacado ? ' featured' : '';
+      const badgeHtml = p.badge ? '<span class="tier-badge">' + escapeHtml(p.badge) + '</span>' : '';
+      const btnCls = p.destacado ? 'btn-gold' : 'btn-primary';
+      return (
+        '<div class="tier-card' + featuredCls + '">' +
+          badgeHtml +
+          '<div class="tier-icon">' + escapeHtml(p.icono || '✨') + '</div>' +
+          '<h3>' + escapeHtml(p.titulo || '') + '</h3>' +
+          '<div class="tier-amount">' + montoFmt + '</div>' +
+          '<p>' + escapeHtml(p.descripcion || '') + '</p>' +
+          '<button type="button" class="btn ' + btnCls + ' btn-tier" data-amount="' + monto + '" data-cat="' + escapeHtml(catVal) + '">Aportar ' + montoFmt + '</button>' +
+        '</div>'
+      );
+    }).join('');
+
+    if (c.sec_patrocinador_plan !== 'false') {
+      const spBadge = c.patrocinador_badge || '📱 Patrocinador Oficial';
+      const spTitle = c.patrocinador_titulo || 'Patrocinador de Contenido · iPhone Pro';
+      const spSub = c.patrocinador_subtitulo || 'Patrocinio en especie (iPhone de última categoría Pro)';
+      const spDesc = c.patrocinador_descripcion || '';
+      const spBenefits = String(c.patrocinador_beneficios || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+      const spWaUrl = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hola! Estoy interesado en ser Patrocinador Oficial con el iPhone Pro para el viaje a Panamá.');
+
+      html +=
+        '<div class="tier-card tier-sponsor">' +
+          '<span class="tier-badge">' + escapeHtml(spBadge) + '</span>' +
+          '<div class="sponsor-card-main">' +
+            '<div class="tier-icon">📱</div>' +
+            '<h3>' + escapeHtml(spTitle) + '</h3>' +
+            '<div class="tier-amount sponsor-sub-amount">' + escapeHtml(spSub) + '</div>' +
+            '<p>' + escapeHtml(spDesc) + '</p>' +
+            '<a id="btnSponsorWa" href="' + escapeHtml(spWaUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-gold">💬 Quiero ser Patrocinador Oficial (WhatsApp)</a>' +
+          '</div>' +
+          '<div class="sponsor-benefits">' +
+            '<h4>¿Qué recibe nuestro Patrocinador Oficial?</h4>' +
+            '<ul>' +
+              spBenefits.map(function (b) { return '<li>' + escapeHtml(b) + '</li>'; }).join('') +
+            '</ul>' +
+          '</div>' +
+        '</div>';
+    }
+
+    grid.innerHTML = html;
+
+    const sel = document.getElementById('donCategory');
+    if (sel) {
+      let opts = plans.map(function (p) {
+        const montoFmt = '$' + Number(p.monto || 0).toLocaleString('es-CO');
+        const label = (p.titulo || 'Plan') + ' (' + montoFmt + ')';
+        return '<option value="' + escapeHtml(label) + '">' + escapeHtml(label) + '</option>';
+      }).join('');
+      opts += '<option value="Aporte Libre">Aporte Libre</option>';
+      sel.innerHTML = opts;
+    }
+  }
+
   function applyConfig() {
     const c = state.config;
-    document.getElementById('heroTitle').textContent = c.titulo_hero || window.PANAMA_CONFIG.DEFAULTS.titulo_hero;
-    document.getElementById('heroSubtitle').textContent = c.subtitulo_hero || window.PANAMA_CONFIG.DEFAULTS.subtitulo_hero;
+    const d = window.PANAMA_CONFIG.DEFAULTS;
+
+    // Visibilidad de secciones y enlaces
+    const showBoletas = c.sec_boletas !== 'false';
+    const showAportes = c.sec_aportes !== 'false';
+    const showHistoria = c.sec_historia !== 'false';
+    const showCarrusel = c.sec_carrusel !== 'false';
+    const showMision = c.sec_mision !== 'false';
+    const showTerminos = c.sec_terminos !== 'false';
+
+    setVisible('boletas', showBoletas, 'block');
+    setVisible('navBoletasLink', showBoletas, '');
+    setVisible('heroBtnBoletas', showBoletas, 'inline-flex');
+
+    setVisible('aportes', showAportes, 'block');
+    setVisible('navAportesLink', showAportes, '');
+    setVisible('heroBtnAportes', showAportes, 'inline-flex');
+
+    setVisible('nosotros', showHistoria, 'block');
+    setVisible('navNosotrosLink', showHistoria, '');
+    setVisible('galleryWrapper', showCarrusel, 'block');
+
+    setVisible('universidad', showMision, 'block');
+    setVisible('navUniversidadLink', showMision, '');
+
+    setVisible('terminos', showTerminos, 'block');
+    setVisible('navTerminosLink', showTerminos, '');
+
+    document.getElementById('heroTitle').textContent = c.titulo_hero || d.titulo_hero;
+    document.getElementById('heroSubtitle').textContent = c.subtitulo_hero || d.subtitulo_hero;
     document.getElementById('ticketPriceDisplay').textContent = formatCOP(c.precio_boleta || 50000);
     document.getElementById('ticketBonusNote').textContent = c.info_sorteo || '';
 
@@ -73,10 +187,10 @@
     if (videoCallBtn && wa) {
       videoCallBtn.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hola! Quisiera hacer una videollamada rápida antes de consignar para el viaje a Panamá 😊');
     }
-    const sponsorWaBtn = document.getElementById('btnSponsorWa');
-    if (sponsorWaBtn && wa) {
-      sponsorWaBtn.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hola! Estoy interesado en ser Patrocinador Oficial con el iPhone Pro para el viaje a Panamá.');
-    }
+
+    document.getElementById('aportesTitle').textContent = c.aportes_titulo || d.aportes_titulo;
+    document.getElementById('aportesSubtitle').textContent = c.aportes_subtitulo || d.aportes_subtitulo;
+    renderTiers();
 
     const sponsorBanner = document.getElementById('sponsorBanner');
     const sponsorContent = document.getElementById('sponsorBannerContent');
@@ -104,18 +218,59 @@
       }
     }
 
-    document.getElementById('coupleNames').textContent = c.nombres_pareja || '';
-    document.getElementById('coupleCareer').textContent = c.carrera_pareja || '';
-    document.getElementById('coupleStory').textContent = c.historia_pareja || '';
-    document.getElementById('tripMeaning').textContent = c.significado_viaje || '';
+    // Nuestra Historia y Carrusel
+    document.getElementById('historiaTag').textContent = c.historia_tag || d.historia_tag;
+    document.getElementById('coupleNames').textContent = c.nombres_pareja || d.nombres_pareja;
+    document.getElementById('coupleCareer').textContent = c.carrera_pareja || d.carrera_pareja;
+    document.getElementById('coupleMainPhoto').src = (c.foto_pareja_url && c.foto_pareja_url.trim())
+      ? c.foto_pareja_url.trim()
+      : (window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg');
+    document.getElementById('couplePhotoCaption').textContent = c.foto_pareja_caption || d.foto_pareja_caption;
+    document.getElementById('historiaMeta1').textContent = c.historia_meta1 || d.historia_meta1;
+    document.getElementById('historiaTitulo1').textContent = c.historia_titulo1 || d.historia_titulo1;
+    document.getElementById('coupleStory').textContent = c.historia_pareja || d.historia_pareja;
+    document.getElementById('historiaMeta2').textContent = c.historia_meta2 || d.historia_meta2;
+    document.getElementById('historiaTitulo2').textContent = c.historia_titulo2 || d.historia_titulo2;
+    document.getElementById('tripMeaning').textContent = c.significado_viaje || d.significado_viaje;
+    document.getElementById('carruselTitulo').textContent = c.carrusel_titulo || d.carrusel_titulo;
 
-    document.getElementById('termsPremios').textContent = c.terminos_premios || window.PANAMA_CONFIG.DEFAULTS.terminos_premios;
-    document.getElementById('termsSorteos').textContent = c.terminos_sorteos || window.PANAMA_CONFIG.DEFAULTS.terminos_sorteos;
-    document.getElementById('termsReclamo').textContent = c.terminos_reclamo || window.PANAMA_CONFIG.DEFAULTS.terminos_reclamo;
-    document.getElementById('termsGenerales').textContent = c.terminos_generales || window.PANAMA_CONFIG.DEFAULTS.terminos_generales;
+    // Misión Académica / UNIAJC
+    document.getElementById('uniajcPosterImg').src = (c.mision_imagen_url && c.mision_imagen_url.trim())
+      ? c.mision_imagen_url.trim()
+      : (window.PANAMA_CONFIG.DEFAULT_MISSION_POSTER || window.PANAMA_POSTER_DATA || 'img/mision-panama-uniajc.jpg');
+    document.getElementById('misionTag').textContent = c.mision_tag || d.mision_tag;
+    document.getElementById('misionTitulo').textContent = c.mision_titulo || d.mision_titulo;
+    document.getElementById('misionDesc').textContent = c.mision_descripcion || d.mision_descripcion;
+    document.getElementById('misionFecha').textContent = c.mision_fecha || d.mision_fecha;
+    document.getElementById('misionDirigido').textContent = c.mision_dirigido || d.mision_dirigido;
+    document.getElementById('misionDuracion').textContent = c.mision_duracion || d.mision_duracion;
+    document.getElementById('misionEnfoque').textContent = c.mision_enfoque || d.mision_enfoque;
 
+    // Términos y Condiciones
+    document.getElementById('termsTitle').textContent = c.terminos_titulo || d.terminos_titulo;
+    document.getElementById('termsSubtitle').textContent = c.terminos_subtitulo || d.terminos_subtitulo;
+    document.getElementById('termsPremios').textContent = c.terminos_premios || d.terminos_premios;
+    document.getElementById('termsSorteos').textContent = c.terminos_sorteos || d.terminos_sorteos;
+    document.getElementById('termsReclamo').textContent = c.terminos_reclamo || d.terminos_reclamo;
+    document.getElementById('termsGenerales').textContent = c.terminos_generales || d.terminos_generales;
+
+    // 3 estados del mapa (si solo se sube 1 imagen, se usa para los 3 estados)
     if (flightMap) {
-      flightMap.loadPlaneImage(c.avion_imagen_url || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE);
+      const customCol = String(c.colombia_imagen_url || '').trim();
+      const customPlane = String(c.avion_imagen_url || '').trim();
+      const customPan = String(c.panama_imagen_url || '').trim();
+      const uploaded = [customCol, customPlane, customPan].filter(Boolean);
+      if (uploaded.length === 1) {
+        const single = uploaded[0];
+        flightMap.loadColombiaImage(single);
+        flightMap.loadPlaneImage(single);
+        flightMap.loadPanamaImage(single);
+      } else {
+        flightMap.loadColombiaImage(customCol || window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE);
+        flightMap.loadPlaneImage(customPlane || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE);
+        flightMap.loadPanamaImage(customPan || window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE);
+      }
+      flightMap.setDemoClickEnabled(c.modo_demo_mapa !== 'false');
     }
   }
 
@@ -196,8 +351,10 @@
       ? state.gallery
       : [{
           tipo: 'foto',
-          url: window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg',
-          titulo: 'César & Nathaly · Costa Caribe 2.0 (2026-1)',
+          url: (state.config.foto_pareja_url && state.config.foto_pareja_url.trim())
+            ? state.config.foto_pareja_url.trim()
+            : (window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg'),
+          titulo: state.config.foto_pareja_caption || 'César & Nathaly · Costa Caribe 2.0 (2026-1)',
           descripcion: 'Recuerdo de nuestra experiencia en la Movilidad Académica Costa Caribe 2.0 (2026-1).'
         }];
 
@@ -232,7 +389,7 @@
     if (!section || !listEl) return;
 
     const list = state.winners || [];
-    if (list.length === 0) {
+    if (state.config.sec_ganadores === 'false' || list.length === 0) {
       section.style.display = 'none';
       if (navLink) navLink.style.display = 'none';
       listEl.innerHTML = '';
@@ -480,11 +637,14 @@
       openModal('donationModal');
     }
 
-    document.querySelectorAll('.btn-tier').forEach((btn) => {
-      btn.addEventListener('click', () => {
+    const tiersGridEl = document.getElementById('tiersGrid');
+    if (tiersGridEl) {
+      tiersGridEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-tier');
+        if (!btn) return;
         openDonationWith(btn.dataset.amount, btn.dataset.cat);
       });
-    });
+    }
 
     document.getElementById('btnCustomDonation').addEventListener('click', () => {
       openDonationWith('', 'Aporte Libre');
@@ -535,6 +695,7 @@
         showToast(label);
       }
     });
+    applyConfig();
     initEvents();
     loadData();
   });

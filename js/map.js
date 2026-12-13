@@ -88,6 +88,13 @@ window.PanamaFlightMap = (function () {
       this.themeMode = mode;
     }
 
+    setDemoClickEnabled(enabled) {
+      this.demoClickEnabled = Boolean(enabled);
+      if (!this.demoClickEnabled && !this.hoverTarget && this.canvas) {
+        this.canvas.style.cursor = 'default';
+      }
+    }
+
     loadImageAsset(targetSrc, fallbackSrc, onReady) {
       const img = new Image();
       if (!targetSrc.startsWith('data:')) {

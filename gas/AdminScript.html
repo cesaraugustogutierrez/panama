@@ -6,6 +6,7 @@
   let adminPin = sessionStorage.getItem('panama_admin_pin') || '';
   let adminData = { tickets: [], donations: [], gallery: [], winners: [], config: {}, stats: {} };
   let currentWinnerPhotos = [];
+  let currentPlans = [];
 
   function escapeHtml(str) {
     return String(str || '')
@@ -279,8 +280,77 @@
     }
   }
 
+  function parseRewardPlans(rawJson) {
+    try {
+      const parsed = JSON.parse(String(rawJson || '[]'));
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    } catch (e) {}
+    try {
+      return JSON.parse(window.PANAMA_CONFIG.DEFAULTS.planes_aportes_json || '[]');
+    } catch (e2) {
+      return [];
+    }
+  }
+
+  function syncDonationCategoryOptions() {
+    const sel = document.getElementById('edCategoria');
+    if (!sel) return;
+    const prev = sel.value;
+    let opts = currentPlans.map((p) => {
+      const label = (p.titulo || 'Plan') + ' ($' + Number(p.monto || 0).toLocaleString('es-CO') + ')';
+      return '<option value="' + escapeHtml(label) + '">' + escapeHtml(label) + '</option>';
+    }).join('');
+    opts += '<option value="Aporte Libre">Aporte Libre</option>';
+    sel.innerHTML = opts;
+    if (prev) {
+      const hasPrev = Array.from(sel.options).some((o) => o.value === prev);
+      if (!hasPrev) {
+        const extra = document.createElement('option');
+        extra.value = prev;
+        extra.textContent = prev;
+        sel.insertBefore(extra, sel.lastChild);
+      }
+      sel.value = prev;
+    }
+  }
+
+  function renderPlansTable() {
+    const tbody = document.getElementById('adminPlansBody');
+    if (!tbody) return;
+    if (currentPlans.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:18px;">No hay planes creados. Usa el formulario superior para crear uno.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = currentPlans.map((p) =>
+      '<tr>' +
+        '<td style="font-size:1.35rem;">' + escapeHtml(p.icono || '✨') + '</td>' +
+        '<td><div><strong>' + escapeHtml(p.titulo || '') + '</strong></div>' +
+          (p.badge ? '<div style="font-size:0.75rem;color:#B45309;font-weight:700;">' + escapeHtml(p.badge) + '</div>' : '') +
+        '</td>' +
+        '<td><strong>' + formatCOP(p.monto) + '</strong></td>' +
+        '<td style="max-width:280px;">' + escapeHtml(p.descripcion || '') + '</td>' +
+        '<td><div style="display:flex;gap:6px;">' +
+          '<button type="button" class="btn btn-ghost btn-sm btn-edit-plan" data-id="' + escapeHtml(p.id) + '">✏️</button>' +
+          '<button type="button" class="btn btn-danger btn-sm btn-del-plan" data-id="' + escapeHtml(p.id) + '">🗑️</button>' +
+        '</div></td>' +
+      '</tr>'
+    ).join('');
+    syncDonationCategoryOptions();
+  }
+
+  function resetPlanForm() {
+    const form = document.getElementById('planForm');
+    if (form) form.reset();
+    document.getElementById('planId').value = '';
+    document.getElementById('planIcono').value = '✨';
+    document.getElementById('planFormTitle').textContent = '🎁 Crear / Editar Plan de Recompensa';
+    document.getElementById('btnSavePlan').textContent = '💾 Guardar plan';
+    document.getElementById('btnCancelPlanEdit').style.display = 'none';
+  }
+
   function fillConfigForm() {
     const c = adminData.config || {};
+    const d = window.PANAMA_CONFIG.DEFAULTS;
     document.getElementById('cfgPrecio').value = c.precio_boleta || '50000';
     document.getElementById('bulkPrice').value = c.precio_boleta || '50000';
     document.getElementById('rangePrice').value = c.precio_boleta || '50000';
@@ -293,19 +363,72 @@
     document.getElementById('cfgSponsorLogoUrl').value = c.sponsor_logo_url || '';
     document.getElementById('cfgSponsorWeb').value = c.sponsor_web_url || '';
     updateSponsorLogoPreview(c.sponsor_logo_url || '');
-    document.getElementById('cfgHeroTitle').value = c.titulo_hero || '';
-    document.getElementById('cfgHeroSub').value = c.subtitulo_hero || '';
-    document.getElementById('cfgCoupleNames').value = c.nombres_pareja || '';
-    document.getElementById('cfgCoupleCareer').value = c.carrera_pareja || '';
-    document.getElementById('cfgCoupleStory').value = c.historia_pareja || '';
-    document.getElementById('cfgTripMeaning').value = c.significado_viaje || '';
-    document.getElementById('cfgSorteo').value = c.info_sorteo || '';
-    document.getElementById('cfgTermsPremios').value = c.terminos_premios || window.PANAMA_CONFIG.DEFAULTS.terminos_premios;
-    document.getElementById('cfgTermsSorteos').value = c.terminos_sorteos || window.PANAMA_CONFIG.DEFAULTS.terminos_sorteos;
-    document.getElementById('cfgTermsReclamo').value = c.terminos_reclamo || window.PANAMA_CONFIG.DEFAULTS.terminos_reclamo;
-    document.getElementById('cfgTermsGenerales').value = c.terminos_generales || window.PANAMA_CONFIG.DEFAULTS.terminos_generales;
+
+    document.getElementById('cfgHeroTitle').value = c.titulo_hero || d.titulo_hero;
+    document.getElementById('cfgHeroSub').value = c.subtitulo_hero || d.subtitulo_hero;
+    document.getElementById('cfgSorteo').value = c.info_sorteo || d.info_sorteo;
+
+    document.getElementById('cfgAportesTitulo').value = c.aportes_titulo || d.aportes_titulo;
+    document.getElementById('cfgAportesSubtitulo').value = c.aportes_subtitulo || d.aportes_subtitulo;
+    document.getElementById('cfgPatBadge').value = c.patrocinador_badge || d.patrocinador_badge;
+    document.getElementById('cfgPatTitulo').value = c.patrocinador_titulo || d.patrocinador_titulo;
+    document.getElementById('cfgPatSubtitulo').value = c.patrocinador_subtitulo || d.patrocinador_subtitulo;
+    document.getElementById('cfgPatDesc').value = c.patrocinador_descripcion || d.patrocinador_descripcion;
+    document.getElementById('cfgPatBeneficios').value = c.patrocinador_beneficios || d.patrocinador_beneficios;
+
+    document.getElementById('cfgHistoriaTag').value = c.historia_tag || d.historia_tag;
+    document.getElementById('cfgCoupleNames').value = c.nombres_pareja || d.nombres_pareja;
+    document.getElementById('cfgCoupleCareer').value = c.carrera_pareja || d.carrera_pareja;
+    document.getElementById('cfgCouplePhotoCaption').value = c.foto_pareja_caption || d.foto_pareja_caption;
+    document.getElementById('cfgCarruselTitulo').value = c.carrusel_titulo || d.carrusel_titulo;
+    document.getElementById('cfgHistoriaMeta1').value = c.historia_meta1 || d.historia_meta1;
+    document.getElementById('cfgHistoriaTitulo1').value = c.historia_titulo1 || d.historia_titulo1;
+    document.getElementById('cfgCoupleStory').value = c.historia_pareja || d.historia_pareja;
+    document.getElementById('cfgHistoriaMeta2').value = c.historia_meta2 || d.historia_meta2;
+    document.getElementById('cfgHistoriaTitulo2').value = c.historia_titulo2 || d.historia_titulo2;
+    document.getElementById('cfgTripMeaning').value = c.significado_viaje || d.significado_viaje;
+
+    document.getElementById('cfgMisionTag').value = c.mision_tag || d.mision_tag;
+    document.getElementById('cfgMisionTitulo').value = c.mision_titulo || d.mision_titulo;
+    document.getElementById('cfgMisionDesc').value = c.mision_descripcion || d.mision_descripcion;
+    document.getElementById('cfgMisionFecha').value = c.mision_fecha || d.mision_fecha;
+    document.getElementById('cfgMisionDirigido').value = c.mision_dirigido || d.mision_dirigido;
+    document.getElementById('cfgMisionDuracion').value = c.mision_duracion || d.mision_duracion;
+    document.getElementById('cfgMisionEnfoque').value = c.mision_enfoque || d.mision_enfoque;
+
+    document.getElementById('cfgTermsTitulo').value = c.terminos_titulo || d.terminos_titulo;
+    document.getElementById('cfgTermsSubtitulo').value = c.terminos_subtitulo || d.terminos_subtitulo;
+    document.getElementById('cfgTermsPremios').value = c.terminos_premios || d.terminos_premios;
+    document.getElementById('cfgTermsSorteos').value = c.terminos_sorteos || d.terminos_sorteos;
+    document.getElementById('cfgTermsReclamo').value = c.terminos_reclamo || d.terminos_reclamo;
+    document.getElementById('cfgTermsGenerales').value = c.terminos_generales || d.terminos_generales;
+
+    // Visibilidad de secciones
+    document.getElementById('togSecBoletas').checked = c.sec_boletas !== 'false';
+    document.getElementById('togSecGanadores').checked = c.sec_ganadores !== 'false';
+    document.getElementById('togSecAportes').checked = c.sec_aportes !== 'false';
+    document.getElementById('togSecPatrocinador').checked = c.sec_patrocinador_plan !== 'false';
+    document.getElementById('togSecHistoria').checked = c.sec_historia !== 'false';
+    document.getElementById('togSecCarrusel').checked = c.sec_carrusel !== 'false';
+    document.getElementById('togSecMision').checked = c.sec_mision !== 'false';
+    document.getElementById('togSecTerminos').checked = c.sec_terminos !== 'false';
+    document.getElementById('togModoDemoMapa').checked = c.modo_demo_mapa !== 'false';
+
+    // Imágenes de los 3 estados del mapa + fotos principales
+    document.getElementById('cfgColombiaUrl').value = c.colombia_imagen_url || '';
+    document.getElementById('colombiaPreviewImg').src = c.colombia_imagen_url || window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE;
     document.getElementById('cfgPlaneUrl').value = c.avion_imagen_url || '';
     document.getElementById('planePreviewImg').src = c.avion_imagen_url || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
+    document.getElementById('cfgPanamaUrl').value = c.panama_imagen_url || '';
+    document.getElementById('panamaPreviewImg').src = c.panama_imagen_url || window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE;
+
+    document.getElementById('cfgCouplePhotoUrl').value = c.foto_pareja_url || '';
+    document.getElementById('couplePhotoPreview').src = c.foto_pareja_url || window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg';
+    document.getElementById('cfgMissionImageUrl').value = c.mision_imagen_url || '';
+    document.getElementById('missionPosterPreview').src = c.mision_imagen_url || window.PANAMA_CONFIG.DEFAULT_MISSION_POSTER || window.PANAMA_POSTER_DATA || 'img/mision-panama-uniajc.jpg';
+
+    currentPlans = parseRewardPlans(c.planes_aportes_json);
+    renderPlansTable();
   }
 
   async function refreshAdmin() {
@@ -792,51 +915,236 @@
       }
     });
 
-    // Subir imagen del avión 1000x1000 px
-    document.getElementById('planeFileInput').addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      try {
-        const previewData = await normalizeImageTo1000(file);
-        document.getElementById('planePreviewImg').src = previewData;
-      } catch (err) {
-        showToast(err.message);
-      }
-    });
+    // Planes de recompensa de aportes: crear, editar, eliminar
+    document.getElementById('btnCancelPlanEdit').addEventListener('click', resetPlanForm);
 
-    document.getElementById('btnUploadPlane').addEventListener('click', async () => {
-      const file = document.getElementById('planeFileInput').files[0];
-      const btn = document.getElementById('btnUploadPlane');
-      if (!file) return showToast('Primero selecciona un archivo de imagen.');
+    document.getElementById('planForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnSavePlan');
+      const id = document.getElementById('planId').value.trim();
+      const planObj = {
+        id: id || ('plan-' + Date.now().toString().slice(-6)),
+        icono: document.getElementById('planIcono').value.trim() || '✨',
+        titulo: document.getElementById('planTitulo').value.trim(),
+        monto: Number(document.getElementById('planMonto').value || 0),
+        badge: document.getElementById('planBadge').value.trim(),
+        destacado: document.getElementById('planDestacado').checked,
+        descripcion: document.getElementById('planDesc').value.trim()
+      };
+      if (!planObj.titulo || planObj.monto <= 0) {
+        return showToast('Ingresa título y monto válido para el plan.');
+      }
+
+      const nextPlans = currentPlans.slice();
+      const idx = id ? nextPlans.findIndex((x) => x.id === id) : -1;
+      if (idx >= 0) nextPlans[idx] = planObj;
+      else nextPlans.push(planObj);
 
       btn.disabled = true;
-      btn.textContent = 'Subiendo 1000×1000...';
+      btn.textContent = 'Guardando...';
       try {
-        const base64Data = await normalizeImageTo1000(file);
-        const res = await window.PanamaAPI.uploadPlaneImage(adminPin, {
-          base64Data,
-          mimeType: 'image/png',
-          fileName: 'avion-panama-1000x1000.png'
+        const res = await window.PanamaAPI.updateConfig(adminPin, {
+          planes_aportes_json: JSON.stringify(nextPlans)
         });
-        if (!res.ok) throw new Error(res.error || 'Error subiendo imagen');
-        document.getElementById('cfgPlaneUrl').value = res.url || '';
-        document.getElementById('planePreviewImg').src = res.url || base64Data;
-        showToast('¡Imagen 1000×1000 px actualizada en el mapa!');
+        if (!res.ok) throw new Error(res.error || 'Error guardando plan');
+        resetPlanForm();
+        showToast('Plan de recompensa guardado.');
+        await refreshAdmin();
       } catch (err) {
         showToast(err.message);
       } finally {
         btn.disabled = false;
-        btn.textContent = '⬆️ Subir y aplicar imagen';
+        btn.textContent = '💾 Guardar plan';
       }
     });
 
-    document.getElementById('btnResetPlane').addEventListener('click', async () => {
-      const res = await window.PanamaAPI.updateConfig(adminPin, { avion_imagen_url: '' });
-      if (res.ok) {
-        document.getElementById('cfgPlaneUrl').value = '';
-        document.getElementById('planePreviewImg').src = window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
-        showToast('Imagen restaurada al avión por defecto.');
+    document.getElementById('adminPlansBody').addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('.btn-edit-plan');
+      if (editBtn) {
+        const p = currentPlans.find((x) => x.id === editBtn.dataset.id);
+        if (!p) return;
+        document.getElementById('planId').value = p.id;
+        document.getElementById('planIcono').value = p.icono || '✨';
+        document.getElementById('planTitulo').value = p.titulo || '';
+        document.getElementById('planMonto').value = p.monto || 50000;
+        document.getElementById('planBadge').value = p.badge || '';
+        document.getElementById('planDestacado').checked = Boolean(p.destacado);
+        document.getElementById('planDesc').value = p.descripcion || '';
+        document.getElementById('planFormTitle').textContent = '✏️ Editar Plan de Recompensa';
+        document.getElementById('btnSavePlan').textContent = '💾 Actualizar plan';
+        document.getElementById('btnCancelPlanEdit').style.display = 'inline-flex';
+        return;
       }
+
+      const delBtn = e.target.closest('.btn-del-plan');
+      if (delBtn) {
+        if (!confirm('¿Eliminar este plan de recompensa?')) return;
+        const nextPlans = currentPlans.filter((x) => x.id !== delBtn.dataset.id);
+        const res = await window.PanamaAPI.updateConfig(adminPin, {
+          planes_aportes_json: JSON.stringify(nextPlans)
+        });
+        if (res.ok) { showToast('Plan eliminado.'); await refreshAdmin(); }
+      }
+    });
+
+    // Interruptores de visibilidad de secciones y modo demo
+    document.getElementById('sectionsToggleForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveSections');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+      try {
+        const updates = {
+          sec_boletas: document.getElementById('togSecBoletas').checked ? 'true' : 'false',
+          sec_ganadores: document.getElementById('togSecGanadores').checked ? 'true' : 'false',
+          sec_aportes: document.getElementById('togSecAportes').checked ? 'true' : 'false',
+          sec_patrocinador_plan: document.getElementById('togSecPatrocinador').checked ? 'true' : 'false',
+          sec_historia: document.getElementById('togSecHistoria').checked ? 'true' : 'false',
+          sec_carrusel: document.getElementById('togSecCarrusel').checked ? 'true' : 'false',
+          sec_mision: document.getElementById('togSecMision').checked ? 'true' : 'false',
+          sec_terminos: document.getElementById('togSecTerminos').checked ? 'true' : 'false',
+          modo_demo_mapa: document.getElementById('togModoDemoMapa').checked ? 'true' : 'false'
+        };
+        const res = await window.PanamaAPI.updateConfig(adminPin, updates);
+        if (!res.ok) throw new Error(res.error || 'Error guardando visibilidad');
+        showToast('Visibilidad de secciones actualizada.');
+        await refreshAdmin();
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 Guardar visibilidad y modo demo';
+      }
+    });
+
+    // Helper unificado para subir / previsualizar / restaurar imágenes del mapa e historia/misión
+    function bindAssetImageControl(opts) {
+      const fileEl = document.getElementById(opts.fileInputId);
+      const uploadBtn = document.getElementById(opts.uploadBtnId);
+      const resetBtn = document.getElementById(opts.resetBtnId);
+      const previewEl = document.getElementById(opts.previewId);
+      const urlEl = document.getElementById(opts.urlInputId);
+      const origLabel = uploadBtn.textContent;
+
+      fileEl.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const previewData = opts.normalize1000
+            ? await normalizeImageTo1000(file)
+            : await compressPhotoForGallery(file);
+          previewEl.src = previewData;
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      uploadBtn.addEventListener('click', async () => {
+        const file = fileEl.files[0];
+        if (!file) return showToast('Primero selecciona un archivo de imagen.');
+        uploadBtn.disabled = true;
+        uploadBtn.textContent = 'Subiendo...';
+        try {
+          const base64Data = opts.normalize1000
+            ? await normalizeImageTo1000(file)
+            : await compressPhotoForGallery(file);
+          const res = await window.PanamaAPI.uploadAssetImage(adminPin, {
+            configKey: opts.configKey,
+            base64Data,
+            mimeType: opts.normalize1000 ? 'image/png' : 'image/jpeg',
+            fileName: opts.filePrefix + '-' + Date.now() + (opts.normalize1000 ? '.png' : '.jpg')
+          });
+          if (!res.ok) throw new Error(res.error || 'Error subiendo imagen');
+          urlEl.value = res.url || '';
+          previewEl.src = res.url || base64Data;
+          fileEl.value = '';
+          showToast(opts.label + ' actualizada.');
+          await refreshAdmin();
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          uploadBtn.disabled = false;
+          uploadBtn.textContent = origLabel;
+        }
+      });
+
+      resetBtn.addEventListener('click', async () => {
+        const upd = {};
+        upd[opts.configKey] = '';
+        const res = await window.PanamaAPI.updateConfig(adminPin, upd);
+        if (res.ok) {
+          urlEl.value = '';
+          fileEl.value = '';
+          previewEl.src = opts.defaultUrl;
+          showToast(opts.label + ' restaurada por defecto.');
+          await refreshAdmin();
+        }
+      });
+    }
+
+    bindAssetImageControl({
+      fileInputId: 'colombiaFileInput',
+      uploadBtnId: 'btnUploadColombia',
+      resetBtnId: 'btnResetColombia',
+      previewId: 'colombiaPreviewImg',
+      urlInputId: 'cfgColombiaUrl',
+      configKey: 'colombia_imagen_url',
+      defaultUrl: window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE,
+      normalize1000: true,
+      filePrefix: 'colombia-mapa',
+      label: 'Imagen de Colombia (0%)'
+    });
+
+    bindAssetImageControl({
+      fileInputId: 'planeFileInput',
+      uploadBtnId: 'btnUploadPlane',
+      resetBtnId: 'btnResetPlane',
+      previewId: 'planePreviewImg',
+      urlInputId: 'cfgPlaneUrl',
+      configKey: 'avion_imagen_url',
+      defaultUrl: window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE,
+      normalize1000: true,
+      filePrefix: 'avion-panama',
+      label: 'Imagen del avión (1–99%)'
+    });
+
+    bindAssetImageControl({
+      fileInputId: 'panamaFileInput',
+      uploadBtnId: 'btnUploadPanama',
+      resetBtnId: 'btnResetPanama',
+      previewId: 'panamaPreviewImg',
+      urlInputId: 'cfgPanamaUrl',
+      configKey: 'panama_imagen_url',
+      defaultUrl: window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE,
+      normalize1000: true,
+      filePrefix: 'panama-llegada',
+      label: 'Imagen de Panamá (100%)'
+    });
+
+    bindAssetImageControl({
+      fileInputId: 'couplePhotoFile',
+      uploadBtnId: 'btnUploadCouplePhoto',
+      resetBtnId: 'btnResetCouplePhoto',
+      previewId: 'couplePhotoPreview',
+      urlInputId: 'cfgCouplePhotoUrl',
+      configKey: 'foto_pareja_url',
+      defaultUrl: window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg',
+      normalize1000: false,
+      filePrefix: 'pareja-historia',
+      label: 'Foto principal (Nuestra Historia)'
+    });
+
+    bindAssetImageControl({
+      fileInputId: 'missionPosterFile',
+      uploadBtnId: 'btnUploadMissionPoster',
+      resetBtnId: 'btnResetMissionPoster',
+      previewId: 'missionPosterPreview',
+      urlInputId: 'cfgMissionImageUrl',
+      configKey: 'mision_imagen_url',
+      defaultUrl: window.PANAMA_CONFIG.DEFAULT_MISSION_POSTER || window.PANAMA_POSTER_DATA || 'img/mision-panama-uniajc.jpg',
+      normalize1000: false,
+      filePrefix: 'mision-academica',
+      label: 'Imagen Misión Académica'
     });
 
     // Guardar configuración general
@@ -854,16 +1162,43 @@
         sponsor_web_url: document.getElementById('cfgSponsorWeb').value.trim(),
         titulo_hero: document.getElementById('cfgHeroTitle').value.trim(),
         subtitulo_hero: document.getElementById('cfgHeroSub').value.trim(),
+        info_sorteo: document.getElementById('cfgSorteo').value.trim(),
+        aportes_titulo: document.getElementById('cfgAportesTitulo').value.trim(),
+        aportes_subtitulo: document.getElementById('cfgAportesSubtitulo').value.trim(),
+        patrocinador_badge: document.getElementById('cfgPatBadge').value.trim(),
+        patrocinador_titulo: document.getElementById('cfgPatTitulo').value.trim(),
+        patrocinador_subtitulo: document.getElementById('cfgPatSubtitulo').value.trim(),
+        patrocinador_descripcion: document.getElementById('cfgPatDesc').value.trim(),
+        patrocinador_beneficios: document.getElementById('cfgPatBeneficios').value.trim(),
+        historia_tag: document.getElementById('cfgHistoriaTag').value.trim(),
         nombres_pareja: document.getElementById('cfgCoupleNames').value.trim(),
         carrera_pareja: document.getElementById('cfgCoupleCareer').value.trim(),
+        foto_pareja_caption: document.getElementById('cfgCouplePhotoCaption').value.trim(),
+        carrusel_titulo: document.getElementById('cfgCarruselTitulo').value.trim(),
+        historia_meta1: document.getElementById('cfgHistoriaMeta1').value.trim(),
+        historia_titulo1: document.getElementById('cfgHistoriaTitulo1').value.trim(),
         historia_pareja: document.getElementById('cfgCoupleStory').value.trim(),
+        historia_meta2: document.getElementById('cfgHistoriaMeta2').value.trim(),
+        historia_titulo2: document.getElementById('cfgHistoriaTitulo2').value.trim(),
         significado_viaje: document.getElementById('cfgTripMeaning').value.trim(),
-        info_sorteo: document.getElementById('cfgSorteo').value.trim(),
+        mision_tag: document.getElementById('cfgMisionTag').value.trim(),
+        mision_titulo: document.getElementById('cfgMisionTitulo').value.trim(),
+        mision_descripcion: document.getElementById('cfgMisionDesc').value.trim(),
+        mision_fecha: document.getElementById('cfgMisionFecha').value.trim(),
+        mision_dirigido: document.getElementById('cfgMisionDirigido').value.trim(),
+        mision_duracion: document.getElementById('cfgMisionDuracion').value.trim(),
+        mision_enfoque: document.getElementById('cfgMisionEnfoque').value.trim(),
+        terminos_titulo: document.getElementById('cfgTermsTitulo').value.trim(),
+        terminos_subtitulo: document.getElementById('cfgTermsSubtitulo').value.trim(),
         terminos_premios: document.getElementById('cfgTermsPremios').value.trim(),
         terminos_sorteos: document.getElementById('cfgTermsSorteos').value.trim(),
         terminos_reclamo: document.getElementById('cfgTermsReclamo').value.trim(),
         terminos_generales: document.getElementById('cfgTermsGenerales').value.trim(),
-        avion_imagen_url: document.getElementById('cfgPlaneUrl').value.trim()
+        colombia_imagen_url: document.getElementById('cfgColombiaUrl').value.trim(),
+        avion_imagen_url: document.getElementById('cfgPlaneUrl').value.trim(),
+        panama_imagen_url: document.getElementById('cfgPanamaUrl').value.trim(),
+        foto_pareja_url: document.getElementById('cfgCouplePhotoUrl').value.trim(),
+        mision_imagen_url: document.getElementById('cfgMissionImageUrl').value.trim()
       };
       if (newPin) config.admin_pin = newPin;
 

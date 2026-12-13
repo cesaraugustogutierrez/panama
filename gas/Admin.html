@@ -86,10 +86,11 @@
       <!-- Pestañas -->
       <div class="admin-tabs">
         <button class="tab-btn active" data-tab="tabBoletas">🎟️ Boletas y Cobros</button>
-        <button class="tab-btn" data-tab="tabAportes">💜 Aportes Voluntarios</button>
+        <button class="tab-btn" data-tab="tabAportes">💜 Aportes y Planes</button>
         <button class="tab-btn" data-tab="tabGanadores">🏆 Ganadores</button>
-        <button class="tab-btn" data-tab="tabGaleria">📸 Galería Costa Caribe 2.0</button>
-        <button class="tab-btn" data-tab="tabConfig">✈️ Imagen Avión y Configuración</button>
+        <button class="tab-btn" data-tab="tabGaleria">📸 Carrusel Fotos/Videos</button>
+        <button class="tab-btn" data-tab="tabSecciones">👁️ Secciones y Mapa</button>
+        <button class="tab-btn" data-tab="tabConfig">⚙️ Textos, Fotos y Ajustes</button>
       </div>
 
       <!-- TAB 1: BOLETAS -->
@@ -173,11 +174,70 @@
         </div>
       </div>
 
-      <!-- TAB 2: APORTES NEQUI -->
+      <!-- TAB 2: APORTES Y PLANES -->
       <div id="tabAportes" class="tab-panel">
         <div class="card-panel">
+          <h3 id="planFormTitle">🎁 Crear / Editar Plan de Recompensa</h3>
+          <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
+            Crea nuevos montos o modifica los planes existentes (ej. $50.000, $100.000, $300.000) que aparecen en la sección de Aportes Voluntarios.
+          </p>
+          <form id="planForm">
+            <input type="hidden" id="planId" />
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="planIcono">Ícono / Emoji</label>
+                <input id="planIcono" class="form-control" type="text" placeholder="Ej. ☕" value="✨" />
+              </div>
+              <div class="form-group">
+                <label for="planTitulo">Título del plan</label>
+                <input id="planTitulo" class="form-control" type="text" required placeholder="Ej. Café Geisha de Panamá" />
+              </div>
+              <div class="form-group">
+                <label for="planMonto">Monto (COP)</label>
+                <input id="planMonto" class="form-control" type="number" min="1000" step="1000" required placeholder="Ej. 50000" />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="planBadge">Etiqueta superior (opcional)</label>
+                <input id="planBadge" class="form-control" type="text" placeholder="Ej. ⭐ Edición Especial" />
+              </div>
+              <div class="form-group" style="display:flex;align-items:center;padding-top:22px;">
+                <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+                  <input id="planDestacado" type="checkbox" />
+                  <span>Resaltar tarjeta con borde dorado</span>
+                </label>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="planDesc">Descripción / Recompensa</label>
+              <textarea id="planDesc" class="form-control" rows="2" required placeholder="Describe qué incluye este aporte..."></textarea>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button id="btnSavePlan" type="submit" class="btn btn-primary">💾 Guardar plan</button>
+              <button id="btnCancelPlanEdit" type="button" class="btn btn-ghost" style="display:none;">Cancelar edición</button>
+            </div>
+          </form>
+
+          <div class="table-wrap" style="margin-top:18px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ícono</th>
+                  <th>Plan</th>
+                  <th>Monto</th>
+                  <th>Descripción</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="adminPlansBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card-panel">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
-            <h3 style="margin:0;">💜 Aportes Voluntarios Nequi</h3>
+            <h3 style="margin:0;">💜 Registro de Aportes Recibidos</h3>
             <button id="btnNewDonation" class="btn btn-primary btn-sm">+ Registrar aporte manual</button>
           </div>
           <div class="table-wrap">
@@ -336,30 +396,107 @@
         </div>
       </div>
 
-      <!-- TAB 4: IMAGEN AVIÓN 1000x1000 Y CONFIG -->
-      <div id="tabConfig" class="tab-panel">
+      <!-- TAB 5: SECCIONES Y MAPA (3 ESTADOS) -->
+      <div id="tabSecciones" class="tab-panel">
         <div class="card-panel">
-          <h3>✈️ Imagen del Avión / Caricatura (1000 × 1000 px)</h3>
-          <p style="color:var(--text-muted);font-size:0.9rem;margin-top:0;">
-            Sube tu diseño de ti y tu esposa sobre el avión (recomendado PNG con fondo transparente de <strong>1000×1000 px</strong>). El sistema la ajusta automáticamente a 1000×1000 px y la escala en el mapa sin afectar el diseño.
+          <h3>👁️ Activar / Desactivar Secciones de la Página Pública</h3>
+          <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
+            Enciende o apaga cualquier bloque de tu página pública al instante (también oculta o muestra su enlace en el menú superior).
           </p>
-          <div class="plane-upload-grid">
-            <div class="plane-preview-box">
-              <img id="planePreviewImg" src="" alt="Vista previa avión" />
+          <form id="sectionsToggleForm">
+            <div class="toggle-grid">
+              <label class="toggle-item">
+                <div><strong>🎟️ Venta de Boletas</strong><span>Tablero de números y reservas</span></div>
+                <input id="togSecBoletas" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>🏆 Ganadores del Sorteo</strong><span>Solo visible si ya hay ganadores publicados</span></div>
+                <input id="togSecGanadores" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>💜 Aportes Voluntarios</strong><span>Nequi, Bre-B y planes de recompensa</span></div>
+                <input id="togSecAportes" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>📱 Plan Patrocinador iPhone Pro</strong><span>Tarjeta de patrocinio dentro de Aportes</span></div>
+                <input id="togSecPatrocinador" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>👫 Nuestra Historia</strong><span>Foto principal y relatos de la pareja</span></div>
+                <input id="togSecHistoria" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>📸 Carrusel Fotos y Videos</strong><span>Slider de Costa Caribe 2.0</span></div>
+                <input id="togSecCarrusel" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>🎓 Misión Académica UNIAJC</strong><span>Afiche y ficha informativa del viaje</span></div>
+                <input id="togSecMision" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>📋 Términos y Condiciones</strong><span>Reglas, premios y reclamos</span></div>
+                <input id="togSecTerminos" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>🖱️ Modo Demo Clic en el Mapa</strong><span>Alternar 0% / 50% / 100% al hacer clic</span></div>
+                <input id="togModoDemoMapa" type="checkbox" class="toggle-switch" checked />
+              </label>
             </div>
-            <div>
-              <div class="form-group">
-                <label for="planeFileInput">Subir nueva imagen (PNG / JPG — se normaliza a 1000×1000 px)</label>
+            <div style="margin-top:16px;">
+              <button id="btnSaveSections" type="submit" class="btn btn-primary">💾 Guardar visibilidad y modo demo</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card-panel">
+          <h3>🗺️ Imágenes de los 3 Estados del Vuelo (Mapa)</h3>
+          <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
+            Personaliza la imagen de cada etapa (PNG transparente recomendado). <strong>Regla automática:</strong> si subes o configuras <strong>una sola imagen personalizada</strong> entre los 3 espacios, el sistema la usará para los 3 estados del vuelo.
+          </p>
+          <div class="map-states-grid">
+            <div class="map-state-card">
+              <h4>1️⃣ Inicio · Colombia (0%)</h4>
+              <div class="map-state-preview">
+                <img id="colombiaPreviewImg" src="" alt="Vista previa Colombia" />
+              </div>
+              <div class="form-group" style="margin-top:12px;">
+                <input id="colombiaFileInput" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <button id="btnUploadColombia" type="button" class="btn btn-gold btn-sm">⬆️ Subir Colombia</button>
+                <button id="btnResetColombia" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
+              </div>
+              <input id="cfgColombiaUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
+            </div>
+
+            <div class="map-state-card">
+              <h4>2️⃣ En Vuelo · Avión (1% – 99%)</h4>
+              <div class="map-state-preview">
+                <img id="planePreviewImg" src="" alt="Vista previa avión" />
+              </div>
+              <div class="form-group" style="margin-top:12px;">
                 <input id="planeFileInput" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
               </div>
-              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-                <button id="btnUploadPlane" type="button" class="btn btn-gold">⬆️ Subir y aplicar imagen</button>
-                <button id="btnResetPlane" type="button" class="btn btn-ghost">Restaurar imagen por defecto</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <button id="btnUploadPlane" type="button" class="btn btn-gold btn-sm">⬆️ Subir Avión</button>
+                <button id="btnResetPlane" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
               </div>
-              <div class="form-group" style="margin-bottom:0;">
-                <label for="cfgPlaneUrl">O pegar URL directa de imagen (1000×1000 px)</label>
-                <input id="cfgPlaneUrl" class="form-control" type="url" placeholder="https://..." />
+              <input id="cfgPlaneUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
+            </div>
+
+            <div class="map-state-card">
+              <h4>3️⃣ Llegada · Panamá (100%)</h4>
+              <div class="map-state-preview">
+                <img id="panamaPreviewImg" src="" alt="Vista previa Panamá" />
               </div>
+              <div class="form-group" style="margin-top:12px;">
+                <input id="panamaFileInput" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <button id="btnUploadPanama" type="button" class="btn btn-gold btn-sm">⬆️ Subir Panamá</button>
+                <button id="btnResetPanama" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
+              </div>
+              <input id="cfgPanamaUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
             </div>
           </div>
         </div>
@@ -383,6 +520,44 @@
                 <button id="btnUploadSponsorLogo" type="button" class="btn btn-gold">⬆️ Subir y publicar logo</button>
                 <button id="btnClearSponsorLogo" type="button" class="btn btn-ghost">Quitar logo</button>
               </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 6: TEXTOS, FOTOS Y CONFIG -->
+      <div id="tabConfig" class="tab-panel">
+        <div class="card-panel">
+          <h3>🖼️ Fotos Principales (Nuestra Historia y Misión Académica)</h3>
+          <div class="media-upload-grid-2">
+            <div class="map-state-card">
+              <h4>👫 Foto Principal (Nuestra Historia)</h4>
+              <div class="map-state-preview">
+                <img id="couplePhotoPreview" src="" alt="Foto principal pareja" />
+              </div>
+              <div class="form-group" style="margin-top:12px;">
+                <input id="couplePhotoFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" />
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <button id="btnUploadCouplePhoto" type="button" class="btn btn-gold btn-sm">⬆️ Subir foto pareja</button>
+                <button id="btnResetCouplePhoto" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
+              </div>
+              <input id="cfgCouplePhotoUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
+            </div>
+
+            <div class="map-state-card">
+              <h4>🎓 Imagen Misión Académica (UNIAJC)</h4>
+              <div class="map-state-preview">
+                <img id="missionPosterPreview" src="" alt="Imagen misión académica" />
+              </div>
+              <div class="form-group" style="margin-top:12px;">
+                <input id="missionPosterFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" />
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <button id="btnUploadMissionPoster" type="button" class="btn btn-gold btn-sm">⬆️ Subir imagen misión</button>
+                <button id="btnResetMissionPoster" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
+              </div>
+              <input id="cfgMissionImageUrl" class="form-control" type="url" placeholder="URL directa opcional (https://...)" />
             </div>
           </div>
         </div>
@@ -427,51 +602,15 @@
               </div>
             </div>
 
-            <div class="form-grid-3">
-              <div class="form-group">
-                <label for="cfgSponsorName">Nombre del Patrocinador (opcional)</label>
-                <input id="cfgSponsorName" class="form-control" type="text" placeholder="Ej. TechStore Cali" />
-              </div>
-              <div class="form-group">
-                <label for="cfgSponsorLogoUrl">URL del logo patrocinador (opcional)</label>
-                <input id="cfgSponsorLogoUrl" class="form-control" type="url" placeholder="https://..." />
-              </div>
-              <div class="form-group">
-                <label for="cfgSponsorWeb">Enlace web / Instagram patrocinador (opcional)</label>
-                <input id="cfgSponsorWeb" class="form-control" type="url" placeholder="https://..." />
-              </div>
-            </div>
-
             <div class="form-grid-2">
               <div class="form-group">
-                <label for="cfgHeroTitle">Título principal</label>
+                <label for="cfgHeroTitle">Título principal (Hero)</label>
                 <input id="cfgHeroTitle" class="form-control" type="text" />
               </div>
               <div class="form-group">
-                <label for="cfgHeroSub">Subtítulo principal</label>
+                <label for="cfgHeroSub">Subtítulo principal (Hero)</label>
                 <input id="cfgHeroSub" class="form-control" type="text" />
               </div>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="cfgCoupleNames">Nombres (Quiénes somos)</label>
-                <input id="cfgCoupleNames" class="form-control" type="text" />
-              </div>
-              <div class="form-group">
-                <label for="cfgCoupleCareer">Carrera / Semestre</label>
-                <input id="cfgCoupleCareer" class="form-control" type="text" />
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="cfgCoupleStory">Historia de ustedes (Quiénes somos y qué estudiamos)</label>
-              <textarea id="cfgCoupleStory" class="form-control" rows="3"></textarea>
-            </div>
-
-            <div class="form-group">
-              <label for="cfgTripMeaning">Qué significa para nosotros la movilidad académica a Panamá</label>
-              <textarea id="cfgTripMeaning" class="form-control" rows="3"></textarea>
             </div>
 
             <div class="form-group">
@@ -480,8 +619,159 @@
             </div>
 
             <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
+            <h4 style="margin:0 0 12px;color:var(--uniajc-navy);">💜 Encabezado de Aportes y Patrocinador iPhone Pro</h4>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cfgAportesTitulo">Título de Aportes Voluntarios</label>
+                <input id="cfgAportesTitulo" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgAportesSubtitulo">Subtítulo de Aportes Voluntarios</label>
+                <input id="cfgAportesSubtitulo" class="form-control" type="text" />
+              </div>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="cfgSponsorName">Nombre del Patrocinador (boletas)</label>
+                <input id="cfgSponsorName" class="form-control" type="text" placeholder="Ej. TechStore Cali" />
+              </div>
+              <div class="form-group">
+                <label for="cfgSponsorLogoUrl">URL del logo patrocinador</label>
+                <input id="cfgSponsorLogoUrl" class="form-control" type="url" placeholder="https://..." />
+              </div>
+              <div class="form-group">
+                <label for="cfgSponsorWeb">Enlace web / Instagram patrocinador</label>
+                <input id="cfgSponsorWeb" class="form-control" type="url" placeholder="https://..." />
+              </div>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="cfgPatBadge">Etiqueta plan patrocinador</label>
+                <input id="cfgPatBadge" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgPatTitulo">Título plan patrocinador</label>
+                <input id="cfgPatTitulo" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgPatSubtitulo">Subtítulo plan patrocinador</label>
+                <input id="cfgPatSubtitulo" class="form-control" type="text" />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cfgPatDesc">Descripción plan patrocinador</label>
+                <textarea id="cfgPatDesc" class="form-control" rows="3"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="cfgPatBeneficios">Beneficios del patrocinador (uno por línea)</label>
+                <textarea id="cfgPatBeneficios" class="form-control" rows="3"></textarea>
+              </div>
+            </div>
+
+            <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
+            <h4 style="margin:0 0 12px;color:var(--uniajc-navy);">👫 Nuestra Historia y Carrusel</h4>
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="cfgHistoriaTag">Etiqueta superior</label>
+                <input id="cfgHistoriaTag" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgCoupleNames">Nombres (Título sección)</label>
+                <input id="cfgCoupleNames" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgCoupleCareer">Carrera / Semestre</label>
+                <input id="cfgCoupleCareer" class="form-control" type="text" />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cfgCouplePhotoCaption">Pie de foto principal</label>
+                <input id="cfgCouplePhotoCaption" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgCarruselTitulo">Título del carrusel de fotos/videos</label>
+                <input id="cfgCarruselTitulo" class="form-control" type="text" />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cfgHistoriaMeta1">Etiqueta tarjeta 1</label>
+                <input id="cfgHistoriaMeta1" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgHistoriaTitulo1">Título tarjeta 1</label>
+                <input id="cfgHistoriaTitulo1" class="form-control" type="text" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="cfgCoupleStory">Texto tarjeta 1 (Quiénes somos y qué estudiamos)</label>
+              <textarea id="cfgCoupleStory" class="form-control" rows="3"></textarea>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cfgHistoriaMeta2">Etiqueta tarjeta 2</label>
+                <input id="cfgHistoriaMeta2" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgHistoriaTitulo2">Título tarjeta 2</label>
+                <input id="cfgHistoriaTitulo2" class="form-control" type="text" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="cfgTripMeaning">Texto tarjeta 2 (Qué significa el viaje a Panamá)</label>
+              <textarea id="cfgTripMeaning" class="form-control" rows="3"></textarea>
+            </div>
+
+            <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
+            <h4 style="margin:0 0 12px;color:var(--uniajc-navy);">🎓 Misión Académica / UNIAJC</h4>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cfgMisionTag">Etiqueta universidad / institución</label>
+                <input id="cfgMisionTag" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgMisionTitulo">Título de la misión académica</label>
+                <input id="cfgMisionTitulo" class="form-control" type="text" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="cfgMisionDesc">Descripción de la misión</label>
+              <textarea id="cfgMisionDesc" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cfgMisionFecha">Fecha oficial</label>
+                <input id="cfgMisionFecha" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgMisionDirigido">Dirigido a</label>
+                <input id="cfgMisionDirigido" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgMisionDuracion">Duración</label>
+                <input id="cfgMisionDuracion" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgMisionEnfoque">Enfoque académico</label>
+                <input id="cfgMisionEnfoque" class="form-control" type="text" />
+              </div>
+            </div>
+
+            <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
             <h4 style="margin:0 0 12px;color:var(--uniajc-navy);">📋 Términos y Condiciones del Sorteo</h4>
             <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cfgTermsTitulo">Título sección términos</label>
+                <input id="cfgTermsTitulo" class="form-control" type="text" />
+              </div>
+              <div class="form-group">
+                <label for="cfgTermsSubtitulo">Subtítulo sección términos</label>
+                <input id="cfgTermsSubtitulo" class="form-control" type="text" />
+              </div>
               <div class="form-group">
                 <label for="cfgTermsPremios">🏆 Premios que pueden ganar</label>
                 <textarea id="cfgTermsPremios" class="form-control" rows="3"></textarea>

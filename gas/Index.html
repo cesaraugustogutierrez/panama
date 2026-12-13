@@ -20,12 +20,12 @@
       </a>
       <nav class="nav-links">
         <a href="#vuelo">El Vuelo</a>
-        <a href="#boletas">Boletas</a>
+        <a href="#boletas" id="navBoletasLink">Boletas</a>
         <a href="#ganadores" id="navGanadoresLink" style="display:none;">🏆 Ganadores</a>
-        <a href="#terminos">Términos</a>
-        <a href="#aportes">Aportes</a>
-        <a href="#nosotros">Quiénes Somos</a>
-        <a href="#universidad">UNIAJC</a>
+        <a href="#terminos" id="navTerminosLink">Términos</a>
+        <a href="#aportes" id="navAportesLink">Aportes</a>
+        <a href="#nosotros" id="navNosotrosLink">Quiénes Somos</a>
+        <a href="#universidad" id="navUniversidadLink">UNIAJC</a>
         <a href="<?= appUrl ?>?page=admin" target="_top" class="btn-nav-admin">🔐 Admin</a>
       </nav>
     </div>
@@ -39,8 +39,8 @@
         <h1 id="heroTitle">¡Ayúdanos a volar a Panamá!</h1>
         <p id="heroSubtitle" class="hero-sub">Misión Académica y Empresarial Internacional UNIAJC 2027-1</p>
         <div class="hero-actions">
-          <a href="#boletas" class="btn btn-gold">🎟️ Elegir mi boleta</a>
-          <a href="#aportes" class="btn btn-outline-white">💜 Aportar (Nequi / Bre-B)</a>
+          <a href="#boletas" id="heroBtnBoletas" class="btn btn-gold">🎟️ Elegir mi boleta</a>
+          <a href="#aportes" id="heroBtnAportes" class="btn btn-outline-white">💜 Aportar (Nequi / Bre-B)</a>
         </div>
       </div>
 
@@ -151,8 +151,8 @@
     <div class="container">
       <div class="section-head">
         <span class="section-tag">Aportes Voluntarios</span>
-        <h2>¿Quieres apoyarnos sin comprar boleta?</h2>
-        <p>Puedes realizar un aporte voluntario a nuestro <strong>Nequi</strong> o por <strong>llave Bre-B</strong> y recibir recompensas especiales de nuestro viaje a Panamá.</p>
+        <h2 id="aportesTitle">¿Quieres apoyarnos sin comprar boleta?</h2>
+        <p id="aportesSubtitle">Puedes realizar un aporte voluntario a nuestro <strong>Nequi</strong> o por <strong>llave Bre-B</strong> y recibir recompensas especiales de nuestro viaje a Panamá.</p>
       </div>
 
       <div class="nequi-box">
@@ -180,53 +180,7 @@
         </div>
       </div>
 
-      <div class="tiers-grid">
-        <div class="tier-card">
-          <div class="tier-icon">📲</div>
-          <h3>Grupo Día a Día</h3>
-          <div class="tier-amount">$50.000</div>
-          <p>Te agregamos al grupo exclusivo donde compartiremos fotos, videos y el día a día de toda nuestra experiencia académica en Panamá. <em>(También aplica para quienes compren boleta).</em></p>
-          <button class="btn btn-primary btn-tier" data-amount="50000" data-cat="Grupo Día a Día ($50k)">Aportar $50.000</button>
-        </div>
-
-        <div class="tier-card">
-          <div class="tier-icon">🎁</div>
-          <h3>Recuerdo de Panamá</h3>
-          <div class="tier-amount">$100.000</div>
-          <p>Te traemos un <strong>souvenir / recuerdo auténtico de Panamá</strong> de nuestro viaje, además de tu acceso al grupo exclusivo Día a Día.</p>
-          <button class="btn btn-primary btn-tier" data-amount="100000" data-cat="Souvenir Panamá ($100k)">Aportar $100.000</button>
-        </div>
-
-        <div class="tier-card featured">
-          <span class="tier-badge">⭐ Edición Especial</span>
-          <div class="tier-icon">☕</div>
-          <h3>Café Geisha de Panamá</h3>
-          <div class="tier-amount">$300.000</div>
-          <p>Te traemos el exclusivo <strong>café Geisha de Panamá</strong>, reconocido mundialmente como uno de los mejores cafés de especialidad, más acceso al grupo Día a Día.</p>
-          <button class="btn btn-gold btn-tier" data-amount="300000" data-cat="Café Geisha ($300k)">Aportar $300.000</button>
-        </div>
-
-        <div class="tier-card tier-sponsor">
-          <span class="tier-badge">📱 Patrocinador Oficial</span>
-          <div class="sponsor-card-main">
-            <div class="tier-icon">📱</div>
-            <h3>Patrocinador de Contenido · iPhone Pro</h3>
-            <div class="tier-amount sponsor-sub-amount">Patrocinio en especie (iPhone de última categoría Pro)</div>
-            <p>
-              Sabemos la importancia de compartir contenido de alta calidad de toda nuestra experiencia académica y empresarial en Panamá. Por ese motivo buscamos un patrocinador con un <strong>iPhone de última categoría Pro</strong> para poder grabar y compartir el mejor contenido.
-            </p>
-            <a id="btnSponsorWa" href="https://wa.me/573188741217?text=Hola!%20Estoy%20interesado%20en%20ser%20Patrocinador%20Oficial%20con%20el%20iPhone%20Pro%20para%20el%20viaje%20a%20Panam%C3%A1." target="_blank" rel="noopener noreferrer" class="btn btn-gold">💬 Quiero ser Patrocinador Oficial (WhatsApp)</a>
-          </div>
-          <div class="sponsor-benefits">
-            <h4>¿Qué recibe nuestro Patrocinador Oficial?</h4>
-            <ul>
-              <li>🏷️ <strong>Tu logo en nuestras páginas de boletas</strong> visible durante toda la campaña.</li>
-              <li>🎬 <strong>Tu logo al final de cada video</strong> que publiquemos de la misión.</li>
-              <li>📣 <strong>Publicación y pauta de un comercial publicitario</strong> después de cada publicación del contenido exclusivo.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
+      <div id="tiersGrid" class="tiers-grid"></div>
     </div>
   </section>
 
@@ -234,7 +188,7 @@
   <section id="nosotros" class="section">
     <div class="container">
       <div class="section-head">
-        <span class="section-tag">Nuestra Historia</span>
+        <span id="historiaTag" class="section-tag">Nuestra Historia</span>
         <h2 id="coupleNames">César &amp; Nathaly</h2>
         <p id="coupleCareer">Estudiantes de 10mo semestre — Facultad de Ingenierías, UNIAJC</p>
       </div>
@@ -242,28 +196,28 @@
       <div class="couple-layout">
         <div class="couple-photo-card">
           <img id="coupleMainPhoto" src="https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/cesar-nathaly-caribe.jpg" alt="César y Nathaly — Movilidad Académica Costa Caribe 2.0" />
-          <div class="couple-photo-caption">🇨🇴 César &amp; Nathaly · Costa Caribe 2.0 (2026-1)</div>
+          <div id="couplePhotoCaption" class="couple-photo-caption">🇨🇴 César &amp; Nathaly · Costa Caribe 2.0 (2026-1)</div>
         </div>
         <div class="story-stack">
           <div class="story-card">
-            <span class="story-meta">👫 Quiénes somos y qué estudiamos</span>
-            <h3>Un sueño compartido</h3>
+            <span id="historiaMeta1" class="story-meta">👫 Quiénes somos y qué estudiamos</span>
+            <h3 id="historiaTitulo1">Un sueño compartido</h3>
             <p id="coupleStory"></p>
           </div>
           <div class="story-card">
-            <span class="story-meta">✈️ Qué significa para nosotros</span>
-            <h3>Por qué ir a Panamá</h3>
+            <span id="historiaMeta2" class="story-meta">✈️ Qué significa para nosotros</span>
+            <h3 id="historiaTitulo2">Por qué ir a Panamá</h3>
             <p id="tripMeaning"></p>
           </div>
         </div>
       </div>
 
       <!-- Slider Fotos y Videos Costa Caribe 2.0 (2026-1) -->
-      <div class="gallery-wrapper">
+      <div id="galleryWrapper" class="gallery-wrapper">
         <div class="gallery-head">
           <div>
             <span class="section-tag" style="margin-bottom:6px;">📸 Fotos y Videos</span>
-            <h3 style="margin:0;color:var(--uniajc-navy);font-size:1.25rem;">Nuestra Movilidad Académica Costa Caribe 2.0 (2026-1)</h3>
+            <h3 id="carruselTitulo" style="margin:0;color:var(--uniajc-navy);font-size:1.25rem;">Nuestra Movilidad Académica Costa Caribe 2.0 (2026-1)</h3>
           </div>
           <span id="galleryCounter" style="font-size:0.86rem;font-weight:700;color:var(--text-muted);">1 / 1</span>
         </div>
@@ -294,11 +248,11 @@
           <img id="uniajcPosterImg" src="" alt="Misión Académica y Empresarial Internacional Panamá 2027-1 UNIAJC" />
         </div>
         <div>
-          <span class="section-tag">Institución Universitaria Antonio José Camacho</span>
-          <h2 style="color:var(--uniajc-navy);margin:0 0 8px;font-size:clamp(1.5rem,2.8vw,2.1rem);">
+          <span id="misionTag" class="section-tag">Institución Universitaria Antonio José Camacho</span>
+          <h2 id="misionTitulo" style="color:var(--uniajc-navy);margin:0 0 8px;font-size:clamp(1.5rem,2.8vw,2.1rem);">
             Misión Académica y Empresarial Internacional: Panamá 2027 - 1
           </h2>
-          <p style="color:var(--text-muted);margin-top:0;">
+          <p id="misionDesc" style="color:var(--text-muted);margin-top:0;">
             <em>"Tu punto de encuentro con la innovación global."</em> Una experiencia internacional organizada por la <strong>UNIAJC</strong> para conectar a futuros ingenieros y egresados con la infraestructura logística y empresarial más importante de la región.
           </p>
 
@@ -307,28 +261,28 @@
               <div class="fact-icon">📅</div>
               <div>
                 <strong>Fecha oficial</strong>
-                <span>Martes 25 al domingo 30 de mayo de 2027</span>
+                <span id="misionFecha">Martes 25 al domingo 30 de mayo de 2027</span>
               </div>
             </div>
             <div class="fact-item">
               <div class="fact-icon">🎓</div>
               <div>
                 <strong>Dirigido a</strong>
-                <span>Estudiantes de 10mo semestre de la Facultad de Ingenierías y Egresados de la UNIAJC</span>
+                <span id="misionDirigido">Estudiantes de 10mo semestre de la Facultad de Ingenierías y Egresados de la UNIAJC</span>
               </div>
             </div>
             <div class="fact-item">
               <div class="fact-icon">🏨</div>
               <div>
                 <strong>Duración</strong>
-                <span>6 días — 5 noches en Ciudad de Panamá</span>
+                <span id="misionDuracion">6 días — 5 noches en Ciudad de Panamá</span>
               </div>
             </div>
             <div class="fact-item">
               <div class="fact-icon">🚢</div>
               <div>
                 <strong>Enfoque académico</strong>
-                <span>Innovación global, logística internacional, Canal de Panamá y visitas empresariales</span>
+                <span id="misionEnfoque">Innovación global, logística internacional, Canal de Panamá y visitas empresariales</span>
               </div>
             </div>
           </div>
@@ -342,8 +296,8 @@
     <div class="container">
       <div class="section-head">
         <span class="section-tag">Información del Sorteo</span>
-        <h2>Términos y Condiciones</h2>
-        <p>Conoce los premios que puedes ganar, los días de sorteo y cómo reclamar tu premio con total transparencia.</p>
+        <h2 id="termsTitle">Términos y Condiciones</h2>
+        <p id="termsSubtitle">Conoce los premios que puedes ganar, los días de sorteo y cómo reclamar tu premio con total transparencia.</p>
       </div>
 
       <div class="terms-grid">
