@@ -5,8 +5,23 @@
   const tenantId = (
     window.PANAMA_TENANT_ID ||
     new URLSearchParams(window.location.search).get('u') ||
-    'cesar'
-  ).trim().toLowerCase() || 'cesar';
+    ''
+  ).trim().toLowerCase();
+
+  const campaignId = (
+    window.PANAMA_CAMPAIGN_ID ||
+    new URLSearchParams(window.location.search).get('c') ||
+    ''
+  ).trim().toLowerCase();
+
+  function activeSellerUid() {
+    return (state.config && state.config.tenant_id) || tenantId || 'cesar';
+  }
+
+  function isCampaignReadOnly() {
+    const c = state.config || {};
+    return c.campaign_is_readonly === true || c.campaign_is_readonly === 'true';
+  }
 
   let state = {
     config: Object.assign({}, window.PANAMA_CONFIG.DEFAULTS),
@@ -236,9 +251,70 @@
 
     if (!isMaster && c.nombres_pareja) {
       document.title = c.nombres_pareja + ' · Rifity';
+    } else if (c.campaign_nombre) {
+      document.title = 'Rifity · ' + c.campaign_nombre;
     } else {
       document.title = 'Rifity · Rumbo a Panamá 2027';
     }
+
+    const brandBadge = document.getElementById('brandCampaignBadge');
+    if (brandBadge) brandBadge.textContent = c.campaign_nombre || 'Rumbo a Panamá 2027';
+
+    const heroPill = document.getElementById('heroPill');
+    if (heroPill) heroPill.textContent = c.campaign_hero_pill || '🎓 Movilidad Académica y Empresarial Internacional · Mayo 2027';
+
+    const isRifaMode = c.campaign_visual_mode === 'rifa';
+    const mapTitle = document.getElementById('mapCardTitle');
+    if (mapTitle) {
+      mapTitle.textContent = isRifaMode
+        ? (c.campaign_ruta_titulo || ('🎟️ ' + (c.campaign_nombre || 'Campaña Oficial')))
+        : (c.campaign_ruta_titulo || '🌎 Ruta Cali (Colombia) → Ciudad de Panamá');
+    }
+
+    const mapWrap = document.getElementById('mapCanvasWrap');
+    const rifaBanner = document.getElementById('rifaVisualBanner');
+    if (mapWrap) mapWrap.style.display = isRifaMode ? 'none' : 'block';
+    if (rifaBanner) {
+      rifaBanner.style.display = isRifaMode ? 'block' : 'none';
+      if (isRifaMode) {
+        const bannerImg = document.getElementById('rifaBannerImg');
+        const bannerTitle = document.getElementById('rifaBannerTitle');
+        const bannerMeta = document.getElementById('rifaBannerMeta');
+        const src = (c.campaign_banner_url && c.campaign_banner_url.trim())
+          ? c.campaign_banner_url.trim()
+          : ((c.mision_imagen_url && c.mision_imagen_url.trim()) ? c.mision_imagen_url.trim() : (window.PANAMA_CONFIG.DEFAULT_MISSION_POSTER || window.PANAMA_POSTER_DATA || 'img/mision-panama-uniajc.jpg'));
+        if (bannerImg) bannerImg.src = src;
+        if (bannerTitle) bannerTitle.textContent = c.campaign_nombre || '';
+        if (bannerMeta) {
+          const parts = [];
+          if (c.campaign_institucion) parts.push(c.campaign_institucion);
+          if (c.campaign_fecha_fin) parts.push('Cierre: ' + c.campaign_fecha_fin);
+          bannerMeta.textContent = parts.join(' · ') || 'Avance en tiempo real';
+        }
+      }
+    }
+
+    const progLabel = document.getElementById('progressHeaderLabel');
+    if (progLabel) {
+      progLabel.innerHTML = isRifaMode
+        ? '<strong>Avance de la meta</strong> (actualizado con cada boleta vendida)'
+        : '<strong>Progreso del vuelo</strong> (el avión avanza con cada boleta vendida)';
+    }
+
+    const closed = isCampaignReadOnly();
+    const closedBanner = document.getElementById('campaignClosedBanner');
+    if (closedBanner) {
+      if (closed) {
+        closedBanner.innerHTML = '🏁 <strong>Campaña Finalizada</strong>' +
+          (c.campaign_fecha_fin ? ' (cierre: ' + escapeHtml(c.campaign_fecha_fin) + ')' : '') +
+          ' · Las reservas y aportes están cerrados. Puedes consultar el avance final y los ganadores por transparencia.';
+        closedBanner.style.display = 'block';
+      } else {
+        closedBanner.style.display = 'none';
+      }
+    }
+    const btnCustomDon = document.getElementById('btnCustomDonation');
+    if (btnCustomDon) btnCustomDon.disabled = closed;
 
     document.getElementById('aportesTitle').textContent = c.aportes_titulo || d.aportes_titulo;
     document.getElementById('aportesSubtitle').textContent = c.aportes_subtitulo || d.aportes_subtitulo;
@@ -335,7 +411,7 @@
         flightMap.loadPlaneImage(customPlane || genericPlane);
         flightMap.loadPanamaImage(customPan || genericPlane);
       }
-      flightMap.setDemoClickEnabled(isMaster && c.modo_demo_mapa !== 'false');
+      flightMap.setDemoClickEnabled(!isRifaMode && isMaster && c.modo_demo_mapa !== 'false');
     }
   }
 
@@ -521,7 +597,7 @@
 
   async function loadData() {
     try {
-      const res = await window.PanamaAPI.getPublicData(tenantId);
+      const res = await window.PanamaAPI.getPublicData(tenantId, campaignId);
       const errBanner = document.getElementById('tenantErrorBanner');
       if (!res.ok) {
         if (errBanner) {
@@ -633,6 +709,10 @@
       const displayLabel = num2 ? `${num} / ${num2}` : num;
 
       if (est === 'disponible') {
+        if (isCampaignReadOnly()) {
+          showToast('Esta campaña ha finalizado y ya no acepta reservas nuevas.');
+          return;
+        }
         document.getElementById('modalTicketNum').textContent = displayLabel;
         document.getElementById('reserveTicketInput').value = num;
         document.getElementById('reserveTicketInput').dataset.num2 = num2 || '';
@@ -667,7 +747,7 @@
       submitBtn.textContent = 'Reservando...';
 
       try {
-        const res = await window.PanamaAPI.reserveTicket({ u: tenantId, numero, nombre, celular });
+        const res = await window.PanamaAPI.reserveTicket({ u: activeSellerUid(), numero, nombre, celular });
         if (!res.ok) throw new Error(res.error || 'No se pudo reservar');
 
         document.getElementById('successTicketNum').textContent = displayLabel;
@@ -712,6 +792,10 @@
 
     // Abrir modal de aporte desde categorías o botón libre
     function openDonationWith(amount, cat) {
+      if (isCampaignReadOnly()) {
+        showToast('Esta campaña ha finalizado y ya no recibe nuevos aportes.');
+        return;
+      }
       document.getElementById('donationForm').reset();
       document.getElementById('donCategory').value = cat;
       if (amount) document.getElementById('donAmount').value = amount;
@@ -738,7 +822,7 @@
       e.preventDefault();
       const btn = document.getElementById('btnSubmitDonation');
       const payload = {
-        u: tenantId,
+        u: activeSellerUid(),
         categoria: document.getElementById('donCategory').value,
         metodo_pago: document.getElementById('donMethod').value,
         monto: Number(document.getElementById('donAmount').value),
@@ -770,15 +854,16 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    const isDefaultMasterBoot = (!tenantId || tenantId === 'cesar') && (!campaignId || campaignId === 'panama-uniajc-2027');
     flightMap = new window.PanamaFlightMap.FlightMap('flightMapCanvas', {
-      demoClickEnabled: tenantId === 'cesar',
+      demoClickEnabled: isDefaultMasterBoot,
       onDemoStateChange: (demoPct, label) => {
         document.getElementById('progressPct').textContent = demoPct + '%';
         document.getElementById('progressBarFill').style.width = demoPct + '%';
         showToast(label);
       }
     });
-    if (tenantId === 'cesar') {
+    if (isDefaultMasterBoot) {
       applyConfig();
     } else if (flightMap) {
       const genericPlane = window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;

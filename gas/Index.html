@@ -16,7 +16,7 @@
     <div class="container navbar-inner">
       <a href="#vuelo" class="brand">
         <span>🎟️ Rifity</span>
-        <span class="brand-badge">Rumbo a Panamá 2027</span>
+        <span id="brandCampaignBadge" class="brand-badge">Rumbo a Panamá 2027</span>
       </a>
       <nav class="nav-links">
         <a href="#vuelo">El Vuelo</a>
@@ -35,8 +35,9 @@
   <section id="vuelo" class="hero">
     <div class="container">
       <div id="tenantErrorBanner" style="display:none;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:14px;padding:16px 20px;margin-bottom:18px;text-align:center;font-weight:700;"></div>
+      <div id="campaignClosedBanner" class="campaign-closed-banner" style="display:none;"></div>
       <div class="hero-header">
-        <div class="hero-pill">🎓 Movilidad Académica y Empresarial Internacional · Mayo 2027</div>
+        <div id="heroPill" class="hero-pill">🎓 Movilidad Académica y Empresarial Internacional · Mayo 2027</div>
         <h1 id="heroTitle">¡Ayúdanos a volar a Panamá!</h1>
         <p id="heroSubtitle" class="hero-sub">Misión Académica y Empresarial Internacional UNIAJC 2027-1</p>
         <div class="hero-actions">
@@ -48,17 +49,25 @@
       <div class="map-card">
         <div class="map-toolbar">
           <div class="map-title-group">
-            <span>🌎 Ruta Cali (Colombia) → Ciudad de Panamá</span>
+            <span id="mapCardTitle">🌎 Ruta Cali (Colombia) → Ciudad de Panamá</span>
           </div>
         </div>
 
-        <div class="map-canvas-wrap">
+        <div id="mapCanvasWrap" class="map-canvas-wrap">
           <canvas id="flightMapCanvas"></canvas>
+        </div>
+
+        <div id="rifaVisualBanner" class="rifa-visual-banner" style="display:none;">
+          <img id="rifaBannerImg" src="" alt="Imagen oficial de la campaña" />
+          <div class="rifa-visual-caption">
+            <div id="rifaBannerTitle" class="rifa-visual-title"></div>
+            <div id="rifaBannerMeta" class="rifa-visual-meta"></div>
+          </div>
         </div>
 
         <div class="progress-strip">
           <div class="progress-header">
-            <span><strong>Progreso del vuelo</strong> (el avión avanza con cada boleta vendida)</span>
+            <span id="progressHeaderLabel"><strong>Progreso del vuelo</strong> (el avión avanza con cada boleta vendida)</span>
             <span id="progressPct" class="progress-pct">0%</span>
           </div>
           <div class="progress-bar-bg">
@@ -467,7 +476,7 @@
 
   <div id="toast" class="toast"></div>
 
-  <script>window.PANAMA_TENANT_ID = '<?= tenantId ?>';</script>
+  <script>window.PANAMA_TENANT_ID = '<?= tenantId ?>'; window.PANAMA_CAMPAIGN_ID = '<?= campaignId ?>';</script>
   <?!= include('Assets'); ?>
   <?!= include('MapScript'); ?>
   <?!= include('AppScript'); ?>

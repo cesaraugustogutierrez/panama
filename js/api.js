@@ -34,6 +34,24 @@ window.PanamaAPI = (function () {
         activo: 'true',
         whatsapp: '573188741217',
         notas: 'Usuario Maestro (Creador)',
+        created_at: '2026-12-12',
+        campaign_id: 'panama-uniajc-2027'
+      }],
+      campaigns: [{
+        campaign_id: 'panama-uniajc-2027',
+        nombre: 'Rumbo a Panamá 2027',
+        institucion: 'UNIAJC',
+        estado: 'activa',
+        effective_estado: 'activa',
+        fecha_inicio: '',
+        fecha_fin: '',
+        dias_gracia: 30,
+        visual_mode: 'mapa',
+        banner_imagen_url: '',
+        ruta_titulo: '🌎 Ruta Cali (Colombia) → Ciudad de Panamá',
+        hero_pill: '🎓 Movilidad Académica y Empresarial Internacional · Mayo 2027',
+        config: {},
+        ultima_purga: '',
         created_at: '2026-12-12'
       }]
     };
@@ -121,24 +139,72 @@ window.PanamaAPI = (function () {
     return res.json();
   }
 
+  function ensureDemoCampaigns(store) {
+    if (!Array.isArray(store.campaigns) || store.campaigns.length === 0) {
+      store.campaigns = [{
+        campaign_id: 'panama-uniajc-2027',
+        nombre: 'Rumbo a Panamá 2027',
+        institucion: 'UNIAJC',
+        estado: 'activa',
+        effective_estado: 'activa',
+        fecha_inicio: '',
+        fecha_fin: '',
+        dias_gracia: 30,
+        visual_mode: 'mapa',
+        banner_imagen_url: '',
+        ruta_titulo: '🌎 Ruta Cali (Colombia) → Ciudad de Panamá',
+        hero_pill: '🎓 Movilidad Académica y Empresarial Internacional · Mayo 2027',
+        config: {},
+        ultima_purga: '',
+        created_at: '2026-12-12'
+      }];
+    }
+    store.campaigns.forEach((c) => {
+      const today = new Date().toISOString().slice(0, 10);
+      const expired = Boolean(c.fecha_fin && today > c.fecha_fin);
+      let eff = c.estado || 'activa';
+      if (eff === 'activa' && expired) eff = 'finalizada';
+      c.effective_estado = eff;
+      c.is_readonly = eff !== 'activa';
+      c.is_purge_due = false;
+      c.days_until_purge = null;
+    });
+  }
+
   function handleDemoGet(params) {
     const store = getDemoStore();
     store.winners = store.winners || [];
     store.users = store.users || [];
+    ensureDemoCampaigns(store);
     const uid = String((params && params.u) || 'cesar').trim().toLowerCase() || 'cesar';
+    const userRec = store.users.find((u) => u.user_id === uid);
+    const campId = (params && params.c) || (userRec && userRec.campaign_id) || 'panama-uniajc-2027';
+    const camp = store.campaigns.find((c) => c.campaign_id === campId) || store.campaigns[0];
     const tickets = store.tickets.filter((t) => (t.user_id || 'cesar') === uid);
-    const cfg = Object.assign({}, store.config, {
+    const cfg = Object.assign({}, store.config, (camp && camp.config) || {}, {
       tenant_id: uid,
       is_master_page: uid === 'cesar',
-      creator_whatsapp: '573188741217'
+      creator_whatsapp: '573188741217',
+      campaign_id: camp ? camp.campaign_id : 'panama-uniajc-2027',
+      campaign_nombre: camp ? camp.nombre : 'Rumbo a Panamá 2027',
+      campaign_institucion: camp ? camp.institucion : 'UNIAJC',
+      campaign_visual_mode: camp ? (camp.visual_mode || 'mapa') : 'mapa',
+      campaign_banner_url: camp ? (camp.banner_imagen_url || '') : '',
+      campaign_ruta_titulo: camp ? (camp.ruta_titulo || '') : '',
+      campaign_hero_pill: camp ? (camp.hero_pill || '') : '',
+      campaign_estado: camp ? camp.effective_estado : 'activa',
+      campaign_fecha_fin: camp ? (camp.fecha_fin || '') : '',
+      campaign_is_readonly: camp ? Boolean(camp.is_readonly) : false
     });
     const stats = computeLocalStats({ tickets, donations: store.donations.filter((d) => (d.user_id || 'cesar') === uid), config: cfg });
     return Promise.resolve({
       ok: true,
       demo: true,
       tenant_id: uid,
+      campaign_id: cfg.campaign_id,
+      campaign: camp,
       config: cfg,
-      winners: store.winners,
+      winners: store.winners.filter((w) => (w.campaign_id || 'panama-uniajc-2027') === cfg.campaign_id),
       tickets: tickets.map((t) => ({ numero: t.numero, numero2: t.numero2 || '', estado: t.estado })),
       stats
     });
@@ -147,8 +213,9 @@ window.PanamaAPI = (function () {
   function handleDemoPost(body) {
     const store = getDemoStore();
     store.users = store.users || [{
-      user_id: 'cesar', nombre: 'César Augusto Gutiérrez', rol: 'master', password: store.pin || 'panama2027', activo: 'true', whatsapp: '573188741217', notas: ''
+      user_id: 'cesar', nombre: 'César Augusto Gutiérrez', rol: 'master', password: store.pin || 'panama2027', activo: 'true', whatsapp: '573188741217', notas: '', campaign_id: 'panama-uniajc-2027'
     }];
+    ensureDemoCampaigns(store);
     const action = body.action;
     const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
     const tenantUid = String(body.u || 'cesar').trim().toLowerCase() || 'cesar';
@@ -202,24 +269,45 @@ window.PanamaAPI = (function () {
       store.winners = store.winners || [];
       const userTickets = store.tickets.filter((t) => (t.user_id || 'cesar') === reqUser);
       const userDonations = store.donations.filter((d) => (d.user_id || 'cesar') === reqUser);
-      const students = store.users.filter((u) => u.rol !== 'profesor').map((u) => {
-        const st = computeLocalStats({
-          tickets: store.tickets.filter((t) => (t.user_id || 'cesar') === u.user_id),
-          donations: store.donations.filter((d) => (d.user_id || 'cesar') === u.user_id),
-          config: store.config
+      const userCampId = userRec.campaign_id || 'panama-uniajc-2027';
+      const userCamp = store.campaigns.find((c) => c.campaign_id === userCampId) || store.campaigns[0];
+      const overviewRows = store.users
+        .filter((u) => u.rol !== 'profesor')
+        .filter((u) => userRec.rol !== 'profesor' || (u.campaign_id || 'panama-uniajc-2027') === userCampId)
+        .map((u) => {
+          const cid = u.campaign_id || 'panama-uniajc-2027';
+          const cObj = store.campaigns.find((c) => c.campaign_id === cid);
+          const st = computeLocalStats({
+            tickets: store.tickets.filter((t) => (t.user_id || 'cesar') === u.user_id),
+            donations: store.donations.filter((d) => (d.user_id || 'cesar') === u.user_id),
+            config: store.config
+          });
+          return Object.assign({
+            user_id: u.user_id,
+            nombre: u.nombre,
+            rol: u.rol,
+            activo: u.activo === 'true',
+            campaign_id: cid,
+            campaign_nombre: cObj ? cObj.nombre : cid,
+            whatsapp: u.whatsapp,
+            recaudadoTotal: st.totalRecaudado
+          }, st);
         });
-        return Object.assign({ user_id: u.user_id, nombre: u.nombre, rol: u.rol, activo: u.activo, whatsapp: u.whatsapp }, st);
-      });
+      const publicUser = { user_id: userRec.user_id, nombre: userRec.nombre, rol: userRec.rol, whatsapp: userRec.whatsapp, campaign_id: userCampId };
       return Promise.resolve({
         ok: true,
         demo: true,
-        user: { user_id: userRec.user_id, nombre: userRec.nombre, rol: userRec.rol, whatsapp: userRec.whatsapp },
+        user: publicUser,
+        currentUser: publicUser,
+        campaign: userCamp,
+        campaigns: userRec.rol === 'master' ? store.campaigns : [],
         tickets: userTickets,
         donations: userDonations,
         winners: store.winners,
         users: userRec.rol === 'master' ? store.users : [],
-        overview: { students, summary: { totalEstudiantes: students.length, estudiantesActivos: students.length, totalBoletas: 0, totalVendidas: 0, totalReservadas: 0, totalRecaudado: 0, promedioAvance: 0 } },
-        config: Object.assign({}, store.config, { tenant_id: reqUser, is_master_page: reqUser === 'cesar' }),
+        overview: overviewRows,
+        hasPurgeTrigger: false,
+        config: Object.assign({}, store.config, { tenant_id: reqUser, is_master_page: reqUser === 'cesar', campaign_id: userCampId }),
         stats: computeLocalStats({ tickets: userTickets, donations: userDonations, config: store.config })
       });
     }
@@ -227,7 +315,7 @@ window.PanamaAPI = (function () {
     if (action === 'createUser') {
       const uid = String(body.user_id || '').trim().toLowerCase();
       if (!uid || store.users.some((u) => u.user_id === uid)) return Promise.resolve({ ok: false, error: 'Usuario ya existe.' });
-      store.users.push({ user_id: uid, nombre: body.nombre, rol: body.rol || 'estudiante', password: body.password, activo: body.activo || 'true', whatsapp: body.whatsapp || '', notas: body.notas || '', created_at: now });
+      store.users.push({ user_id: uid, nombre: body.nombre, rol: body.rol || 'estudiante', password: body.password, activo: body.activo || 'true', whatsapp: body.whatsapp || '', notas: body.notas || '', campaign_id: body.campaign_id || 'panama-uniajc-2027', created_at: now });
       saveDemoStore(store);
       return Promise.resolve({ ok: true, user_id: uid });
     }
@@ -244,6 +332,58 @@ window.PanamaAPI = (function () {
       store.users = store.users.filter((x) => x.user_id !== body.user_id);
       saveDemoStore(store);
       return Promise.resolve({ ok: true });
+    }
+
+    if (action === 'saveCampaign') {
+      const cid = String(body.campaign_id || '').trim().toLowerCase();
+      if (!cid) return Promise.resolve({ ok: false, error: 'ID de campaña inválido.' });
+      const idx = store.campaigns.findIndex((c) => c.campaign_id === cid);
+      const item = {
+        campaign_id: cid,
+        nombre: body.nombre || cid,
+        institucion: body.institucion || '',
+        estado: body.estado || 'activa',
+        fecha_inicio: body.fecha_inicio || '',
+        fecha_fin: body.fecha_fin || '',
+        dias_gracia: Number(body.dias_gracia || 30),
+        visual_mode: body.visual_mode || 'mapa',
+        banner_imagen_url: body.banner_imagen_url || '',
+        ruta_titulo: body.ruta_titulo || '',
+        hero_pill: body.hero_pill || '',
+        config: body.config || {},
+        ultima_purga: idx >= 0 ? (store.campaigns[idx].ultima_purga || '') : '',
+        created_at: idx >= 0 ? (store.campaigns[idx].created_at || now) : now
+      };
+      if (idx >= 0) store.campaigns[idx] = item;
+      else store.campaigns.push(item);
+      ensureDemoCampaigns(store);
+      saveDemoStore(store);
+      return Promise.resolve({ ok: true, campaign_id: cid, message: 'Campaña guardada.' });
+    }
+
+    if (action === 'purgeCampaignData') {
+      const cid = String(body.campaign_id || '').trim().toLowerCase();
+      const studentSet = {};
+      store.users.forEach((u) => {
+        if ((u.campaign_id || 'panama-uniajc-2027') === cid && u.user_id !== 'cesar' && u.rol === 'estudiante') {
+          studentSet[u.user_id] = true;
+        }
+      });
+      store.tickets = store.tickets.filter((t) => !studentSet[t.user_id]);
+      store.donations = store.donations.filter((d) => !studentSet[d.user_id]);
+      store.users = store.users.filter((u) => !studentSet[u.user_id]);
+      store.winners = (store.winners || []).filter((w) => (w.campaign_id || 'panama-uniajc-2027') !== cid);
+      const camp = store.campaigns.find((c) => c.campaign_id === cid);
+      if (camp) {
+        camp.estado = 'archivada';
+        camp.ultima_purga = now;
+      }
+      saveDemoStore(store);
+      return Promise.resolve({ ok: true, message: 'Estudiantes y bases de datos de la campaña purgados.' });
+    }
+
+    if (action === 'installPurgeTrigger') {
+      return Promise.resolve({ ok: true, hasPurgeTrigger: true, message: 'Trigger simulado en modo local.' });
     }
 
     if (action === 'addTickets') {
@@ -392,7 +532,7 @@ window.PanamaAPI = (function () {
   return {
     isDemoMode,
     getApiUrl,
-    getPublicData: (u) => requestGet({ action: 'public', u: u || 'cesar' }),
+    getPublicData: (u, c) => requestGet({ action: 'public', u: u || '', c: c || '' }),
     reserveTicket: (data) => requestPost(Object.assign({ action: 'reserveTicket' }, data)),
     createDonation: (data) => requestPost(Object.assign({ action: 'createDonation' }, data)),
     adminLogin: (user, pin) => requestPost({ action: 'adminLogin', user: user || 'cesar', pin }),
@@ -414,6 +554,9 @@ window.PanamaAPI = (function () {
     uploadAssetImage: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadAssetImage' }, imgData))),
     createUser: (auth, userData) => requestPost(withAuth(auth, Object.assign({ action: 'createUser' }, userData))),
     updateUser: (auth, userData) => requestPost(withAuth(auth, Object.assign({ action: 'updateUser' }, userData))),
-    deleteUser: (auth, user_id) => requestPost(withAuth(auth, { action: 'deleteUser', user_id }))
+    deleteUser: (auth, user_id) => requestPost(withAuth(auth, { action: 'deleteUser', user_id })),
+    saveCampaign: (auth, campaignData) => requestPost(withAuth(auth, Object.assign({ action: 'saveCampaign' }, campaignData))),
+    purgeCampaignData: (auth, campaign_id) => requestPost(withAuth(auth, { action: 'purgeCampaignData', campaign_id })),
+    installPurgeTrigger: (auth) => requestPost(withAuth(auth, { action: 'installPurgeTrigger' }))
   };
 })();

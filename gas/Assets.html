@@ -104,13 +104,13 @@ window.PANAMA_CONFIG = {
 };
 
 window.PanamaAPI = (function () {
-  function runServer(fnName, arg) {
+  function runServer(fnName) {
+    var args = Array.prototype.slice.call(arguments, 1);
     return new Promise(function (resolve, reject) {
       var runner = google.script.run
         .withSuccessHandler(function (res) { resolve(res); })
         .withFailureHandler(function (err) { reject(new Error(err && err.message ? err.message : String(err))); });
-      if (arg === undefined) runner[fnName]();
-      else runner[fnName](arg);
+      runner[fnName].apply(runner, args);
     });
   }
 
@@ -124,7 +124,7 @@ window.PanamaAPI = (function () {
   return {
     isDemoMode: function () { return false; },
     getApiUrl: function () { return 'native'; },
-    getPublicData: function (u) { return runServer('apiGetPublicData', u || 'cesar'); },
+    getPublicData: function (u, c) { return runServer('apiGetPublicData', u || '', c || ''); },
     reserveTicket: function (data) { return runServer('apiDispatch', Object.assign({ action: 'reserveTicket' }, data)); },
     createDonation: function (data) { return runServer('apiDispatch', Object.assign({ action: 'createDonation' }, data)); },
     adminLogin: function (user, pin) { return runServer('apiDispatch', { action: 'adminLogin', user: user || 'cesar', pin: pin }); },
@@ -146,7 +146,10 @@ window.PanamaAPI = (function () {
     uploadAssetImage: function (auth, imgData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'uploadAssetImage' }, imgData))); },
     createUser: function (auth, userData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'createUser' }, userData))); },
     updateUser: function (auth, userData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'updateUser' }, userData))); },
-    deleteUser: function (auth, user_id) { return runServer('apiDispatch', withAuth(auth, { action: 'deleteUser', user_id: user_id })); }
+    deleteUser: function (auth, user_id) { return runServer('apiDispatch', withAuth(auth, { action: 'deleteUser', user_id: user_id })); },
+    saveCampaign: function (auth, campaignData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'saveCampaign' }, campaignData))); },
+    purgeCampaignData: function (auth, campaign_id) { return runServer('apiDispatch', withAuth(auth, { action: 'purgeCampaignData', campaign_id: campaign_id })); },
+    installPurgeTrigger: function (auth) { return runServer('apiDispatch', withAuth(auth, { action: 'installPurgeTrigger' })); }
   };
 })();
 </script>

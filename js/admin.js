@@ -9,7 +9,7 @@
   let currentUser = null;
   let hasSetInitialTab = false;
   let recentPasswords = {};
-  let adminData = { tickets: [], donations: [], gallery: [], winners: [], users: [], overview: [], masterPlans: [], config: {}, stats: {} };
+  let adminData = { tickets: [], donations: [], gallery: [], winners: [], users: [], campaigns: [], campaign: null, overview: [], masterPlans: [], config: {}, stats: {} };
   let currentWinnerPhotos = [];
   let currentPlans = [];
 
@@ -241,6 +241,8 @@
     const form = document.getElementById('winnerForm');
     if (form) form.reset();
     document.getElementById('winId').value = '';
+    const winCampEl = document.getElementById('winCampaign');
+    if (winCampEl && winCampEl.options.length > 0) winCampEl.value = 'panama-uniajc-2027';
     document.getElementById('winnerFormTitle').textContent = '🏆 Publicar Ganador del Sorteo';
     document.getElementById('btnSaveWinner').textContent = '💾 Guardar y publicar ganador';
     document.getElementById('btnCancelWinnerEdit').style.display = 'none';
@@ -264,7 +266,7 @@
       return '<tr>' +
         '<td>' + thumb + '</td>' +
         '<td><div><strong>' + escapeHtml(w.nombre) + '</strong></div><div style="font-size:0.78rem;color:var(--text-muted);">' + (w.boleta ? 'Boleta #' + escapeHtml(w.boleta) : '—') + '</div></td>' +
-        '<td><div><strong>' + escapeHtml(w.premio) + '</strong></div><div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(w.fecha_sorteo || '—') + '</div></td>' +
+        '<td><div><strong>' + escapeHtml(w.premio) + '</strong></div><div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(w.fecha_sorteo || '—') + ' · ' + escapeHtml(getCampaignLabel(w.campaign_id)) + '</div></td>' +
         '<td style="max-width:260px;"><div>' + escapeHtml(w.resena || '—') + '</div><div style="font-size:0.76rem;color:var(--uniajc-blue);font-weight:700;">' + photos.length + ' foto(s)</div></td>' +
         '<td><div style="display:flex;gap:6px;">' +
           '<button class="btn btn-ghost btn-sm btn-edit-win" data-id="' + escapeHtml(w.id) + '">✏️</button>' +
@@ -439,7 +441,9 @@
     setDisplay('tabBtnConfig', !isProf);
 
     setDisplay('masterOverviewCard', isMaster || isProf, 'block');
+    setDisplay('masterCampaignsCard', isMaster, 'block');
     setDisplay('masterUsersCard', isMaster, 'block');
+    setDisplay('profCampaignBanner', isProf, 'block');
     setDisplay('studentLockedNotice', isStudent, 'block');
     setDisplay('planLimitBadge', isStudent, 'inline-flex');
 
@@ -473,19 +477,117 @@
     }
   }
 
+  function getCampaignLabel(cid) {
+    const id = cid || 'panama-uniajc-2027';
+    const list = Array.isArray(adminData.campaigns) ? adminData.campaigns : [];
+    const found = list.find((c) => c.campaign_id === id);
+    if (found) return found.nombre || id;
+    if (adminData.campaign && adminData.campaign.campaign_id === id) return adminData.campaign.nombre || id;
+    return id === 'panama-uniajc-2027' ? 'Rumbo a Panamá 2027' : id;
+  }
+
+  function getCampaignShareUrl(cid) {
+    const base = getPublicPageUrl('cesar');
+    if (!cid || cid === 'panama-uniajc-2027') return base;
+    return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'c=' + encodeURIComponent(cid);
+  }
+
+  function populateCampaignSelects() {
+    const list = (Array.isArray(adminData.campaigns) && adminData.campaigns.length)
+      ? adminData.campaigns
+      : [{ campaign_id: 'panama-uniajc-2027', nombre: 'Rumbo a Panamá 2027', institucion: 'UNIAJC' }];
+
+    const ovSel = document.getElementById('ovCampaignFilter');
+    if (ovSel) {
+      const prev = ovSel.value || 'all';
+      ovSel.innerHTML = '<option value="all">Todas las campañas</option>' + list.map((c) =>
+        '<option value="' + escapeHtml(c.campaign_id) + '">' + escapeHtml(c.nombre) + (c.institucion ? ' (' + escapeHtml(c.institucion) + ')' : '') + '</option>'
+      ).join('');
+      if (Array.from(ovSel.options).some((o) => o.value === prev)) ovSel.value = prev;
+    }
+
+    ['usrCampaign', 'winCampaign'].forEach((elId) => {
+      const sel = document.getElementById(elId);
+      if (!sel) return;
+      const prev = sel.value || 'panama-uniajc-2027';
+      sel.innerHTML = list.map((c) =>
+        '<option value="' + escapeHtml(c.campaign_id) + '">' + escapeHtml(c.nombre) + (c.institucion ? ' · ' + escapeHtml(c.institucion) + '' : '') + '</option>'
+      ).join('');
+      if (Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
+    });
+  }
+
+  function resetCampaignForm() {
+    const form = document.getElementById('campaignForm');
+    if (form) form.reset();
+    document.getElementById('campEditMode').value = 'create';
+    document.getElementById('campId').readOnly = false;
+    document.getElementById('campId').style.background = '';
+    document.getElementById('campEstado').value = 'activa';
+    document.getElementById('campVisualMode').value = 'mapa';
+    document.getElementById('campDiasGracia').value = '30';
+    document.getElementById('campaignFormTitle').textContent = '🚀 Campañas y Vigencia (Multi-Universidad / Rifas)';
+    document.getElementById('btnSaveCampaign').textContent = '💾 Crear campaña';
+    document.getElementById('btnCancelCampaignEdit').style.display = 'none';
+  }
+
+  function renderMasterCampaignsTable() {
+    const tbody = document.getElementById('masterCampaignsBody');
+    if (!tbody) return;
+    const list = Array.isArray(adminData.campaigns) ? adminData.campaigns : [];
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px;">No hay campañas creadas.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map((c) => {
+      const eff = c.effective_estado || c.estado || 'activa';
+      let stBadge = '<span class="badge badge-vendida">🟢 Activa</span>';
+      if (eff === 'finalizada') {
+        const dLeft = c.days_until_purge != null ? (' · Purga en ' + c.days_until_purge + 'd') : '';
+        stBadge = '<span class="badge badge-reservada">🏁 Finalizada' + dLeft + '</span>';
+      } else if (eff === 'archivada') {
+        stBadge = '<span class="badge badge-disponible">📦 Archivada</span>';
+      }
+      const modeBadge = c.visual_mode === 'rifa' ? '🎟️ Rifa' : '✈️ Mapa';
+      const datesText = (c.fecha_inicio || 'Sin inicio') + ' → ' + (c.fecha_fin || 'Sin límite');
+      const purgeNote = c.ultima_purga ? ('<div style="font-size:0.74rem;color:var(--text-muted);">Últ. purga: ' + escapeHtml(c.ultima_purga) + '</div>') : '';
+      const campUrl = getCampaignShareUrl(c.campaign_id);
+
+      return (
+        '<tr>' +
+          '<td><strong>' + escapeHtml(c.campaign_id) + '</strong><div style="font-size:0.75rem;color:var(--text-muted);">' + modeBadge + '</div></td>' +
+          '<td><strong>' + escapeHtml(c.nombre) + '</strong><div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(c.institucion || '—') + '</div></td>' +
+          '<td><div style="font-size:0.82rem;">' + escapeHtml(datesText) + '</div><div style="font-size:0.74rem;color:var(--text-muted);">+' + Number(c.dias_gracia != null ? c.dias_gracia : 30) + ' días post-cierre</div></td>' +
+          '<td>' + stBadge + purgeNote + '</td>' +
+          '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            '<a href="' + escapeHtml(campUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Abrir campaña">🌎</a>' +
+            '<button type="button" class="btn btn-ghost btn-sm btn-edit-camp" data-id="' + escapeHtml(c.campaign_id) + '" title="Editar o reactivar campaña">✏️</button>' +
+            '<button type="button" class="btn btn-danger btn-sm btn-purge-camp" data-id="' + escapeHtml(c.campaign_id) + '" title="Purgar estudiantes y bases de datos (conserva la campaña)">🧹</button>' +
+          '</div></td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
   function renderMasterOverview() {
     const list = Array.isArray(adminData.overview) ? adminData.overview : [];
+    const campFilterEl = document.getElementById('ovCampaignFilter');
     const filterEl = document.getElementById('ovFilter');
     const sortEl = document.getElementById('ovSort');
     const searchEl = document.getElementById('ovSearch');
     const tbody = document.getElementById('masterOverviewBody');
     if (!tbody) return;
 
-    const activeSellers = list.filter((x) => x.activo && x.rol !== 'profesor');
-    const totalBoletas = list.reduce((acc, x) => acc + Number(x.totalBoletas || 0), 0);
-    const totalVendidas = list.reduce((acc, x) => acc + Number(x.vendidas || 0), 0);
+    const campVal = (isMasterRole() && campFilterEl) ? campFilterEl.value : 'all';
+    const campaignScoped = campVal === 'all'
+      ? list
+      : list.filter((x) => (x.campaign_id || 'panama-uniajc-2027') === campVal);
+
+    const activeSellers = campaignScoped.filter((x) => x.activo && x.rol !== 'profesor');
+    const totalBoletas = campaignScoped.reduce((acc, x) => acc + Number(x.totalBoletas || 0), 0);
+    const totalVendidas = campaignScoped.reduce((acc, x) => acc + Number(x.vendidas || 0), 0);
     const avgPct = totalBoletas > 0 ? Math.round((totalVendidas / totalBoletas) * 100) : 0;
-    const totalRec = list.reduce((acc, x) => acc + Number(x.recaudadoTotal || 0), 0);
+    const totalRec = campaignScoped.reduce((acc, x) => acc + Number(x.recaudadoTotal || 0), 0);
 
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setTxt('ovEstudiantes', activeSellers.length);
@@ -498,12 +600,12 @@
     const sVal = sortEl ? sortEl.value : 'pct_desc';
     const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
 
-    let filtered = list.filter((u) => {
+    let filtered = campaignScoped.filter((u) => {
       if (fVal === 'con_ventas' && !(Number(u.porcentajeAvance || 0) > 0)) return false;
       if (fVal === 'sin_ventas' && Number(u.porcentajeAvance || 0) > 0) return false;
       if (fVal === 'inactivos' && u.activo) return false;
       if (q) {
-        const hay = (String(u.nombre || '') + ' ' + String(u.user_id || '')).toLowerCase();
+        const hay = (String(u.nombre || '') + ' ' + String(u.user_id || '') + ' ' + String(u.campaign_nombre || '')).toLowerCase();
         if (hay.indexOf(q) === -1) return false;
       }
       return true;
@@ -517,7 +619,7 @@
     });
 
     if (filtered.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:24px;">No hay estudiantes que coincidan con el filtro.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:24px;">No hay estudiantes que coincidan con el filtro.</td></tr>';
       return;
     }
 
@@ -542,6 +644,7 @@
         '<tr>' +
           '<td><strong>' + escapeHtml(u.nombre || u.user_id) + '</strong><div><span class="' + roleCls + '">' + roleLabel + '</span></div></td>' +
           '<td><code>?' + (u.user_id === 'cesar' ? '' : 'u=' + escapeHtml(u.user_id)) + '</code></td>' +
+          '<td><span class="badge-chip">' + escapeHtml(u.campaign_nombre || getCampaignLabel(u.campaign_id)) + '</span></td>' +
           '<td>' + Number(u.totalBoletas || 0) + '</td>' +
           '<td><strong style="color:#16A34A;">' + Number(u.vendidas || 0) + '</strong> / <span style="color:#D97706;">' + Number(u.reservadas || 0) + '</span></td>' +
           '<td>' +
@@ -566,7 +669,7 @@
     if (!tbody) return;
     const list = Array.isArray(adminData.users) ? adminData.users : [];
     if (list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:20px;">No hay usuarios registrados.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:20px;">No hay usuarios registrados.</td></tr>';
       return;
     }
 
@@ -589,6 +692,7 @@
           '<td><strong>' + escapeHtml(u.user_id) + '</strong></td>' +
           '<td>' + escapeHtml(u.nombre || '') + '</td>' +
           '<td><span class="' + roleCls + '">' + roleLabel + '</span></td>' +
+          '<td><span class="badge-chip">' + escapeHtml(getCampaignLabel(u.campaign_id)) + '</span></td>' +
           '<td>' + escapeHtml(u.whatsapp || '—') + '</td>' +
           '<td>' + statusHtml + '</td>' +
           '<td style="max-width:200px;">' + escapeHtml(u.notas || '—') + '</td>' +
@@ -611,6 +715,8 @@
     document.getElementById('usrId').readOnly = false;
     document.getElementById('usrId').style.background = '';
     document.getElementById('usrActivo').value = 'true';
+    const campSel = document.getElementById('usrCampaign');
+    if (campSel && campSel.options.length > 0) campSel.value = 'panama-uniajc-2027';
     document.getElementById('userFormTitle').textContent = '👥 Crear / Administrar Usuarios (Estudiantes y Docentes)';
     document.getElementById('btnSaveUser').textContent = '💾 Crear usuario';
     document.getElementById('btnCancelUserEdit').style.display = 'none';
@@ -757,13 +863,41 @@
       const res = await window.PanamaAPI.getAdminData(adminAuth);
       if (!res.ok) throw new Error(res.error || 'No autorizado');
       adminData = res;
-      if (res.currentUser) applyRoleUI(res.currentUser);
+      const activeUser = res.currentUser || res.user;
+      if (activeUser) applyRoleUI(activeUser);
       document.getElementById('demoBanner').style.display = window.PanamaAPI.isDemoMode() ? 'block' : 'none';
+
+      if (isProfRole()) {
+        const profBanner = document.getElementById('profCampaignBanner');
+        if (profBanner) {
+          const c = res.campaign || {};
+          profBanner.innerHTML = '👩‍🏫 <strong>Campaña asignada:</strong> ' +
+            escapeHtml(c.nombre || getCampaignLabel(activeUser && activeUser.campaign_id)) +
+            (c.institucion ? (' (' + escapeHtml(c.institucion) + ')') : '') +
+            (c.fecha_fin ? (' · Cierre programado: <strong>' + escapeHtml(c.fecha_fin) + '</strong>') : '') +
+            ' · Estás viendo únicamente los vendedores de esta campaña en modo lectura.';
+          profBanner.style.display = 'block';
+        }
+      }
+
+      if (isMasterRole()) {
+        populateCampaignSelects();
+        renderMasterCampaignsTable();
+        renderMasterUsersTable();
+        const trigEl = document.getElementById('purgeTriggerStatus');
+        const trigBtn = document.getElementById('btnActivatePurgeTrigger');
+        if (trigEl) {
+          trigEl.textContent = res.hasPurgeTrigger
+            ? '✅ Limpieza automática diaria activa (3 AM)'
+            : '⏱️ Limpieza automática: pendiente de activar';
+        }
+        if (trigBtn) {
+          trigBtn.textContent = res.hasPurgeTrigger ? '🔄 Verificar limpieza automática' : '⏱️ Activar limpieza automática (30 días)';
+        }
+      }
+
       if (isMasterRole() || isProfRole()) {
         renderMasterOverview();
-      }
-      if (isMasterRole()) {
-        renderMasterUsersTable();
       }
       if (!isProfRole()) {
         renderFinance();
@@ -866,9 +1000,130 @@
     });
 
     // Tablero Maestro / Profesor (filtros y orden)
-    ['ovFilter', 'ovSort', 'ovSearch'].forEach((id) => {
+    ['ovCampaignFilter', 'ovFilter', 'ovSort', 'ovSearch'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener(id === 'ovSearch' ? 'input' : 'change', renderMasterOverview);
+    });
+
+    // Campañas Multi-Universidad / Rifas (solo Maestro)
+    document.getElementById('btnActivatePurgeTrigger').addEventListener('click', async () => {
+      const btn = document.getElementById('btnActivatePurgeTrigger');
+      btn.disabled = true;
+      try {
+        const res = await window.PanamaAPI.installPurgeTrigger(adminAuth);
+        if (!res.ok) throw new Error(res.error || 'No se pudo activar la limpieza automática');
+        showToast(res.message || 'Limpieza automática activada.');
+        await refreshAdmin();
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('btnCancelCampaignEdit').addEventListener('click', resetCampaignForm);
+
+    document.getElementById('campaignForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveCampaign');
+      const cid = document.getElementById('campId').value.trim().toLowerCase();
+      const nombre = document.getElementById('campNombre').value.trim();
+      if (!cid || !nombre) return showToast('Ingresa ID y nombre de la campaña.');
+
+      const campConfig = {};
+      const precioVal = document.getElementById('campPrecio').value.trim();
+      const sponsorVal = document.getElementById('campSponsorName').value.trim();
+      const misionTit = document.getElementById('campMisionTitulo').value.trim();
+      const misionDesc = document.getElementById('campMisionDesc').value.trim();
+      const termsPrem = document.getElementById('campTermsPremios').value.trim();
+      const termsSort = document.getElementById('campTermsSorteos').value.trim();
+      if (precioVal) campConfig.precio_boleta = precioVal;
+      if (sponsorVal) campConfig.sponsor_nombre = sponsorVal;
+      if (misionTit) campConfig.mision_titulo = misionTit;
+      if (misionDesc) campConfig.mision_descripcion = misionDesc;
+      if (termsPrem) campConfig.terminos_premios = termsPrem;
+      if (termsSort) campConfig.terminos_sorteos = termsSort;
+
+      const payload = {
+        campaign_id: cid,
+        nombre,
+        institucion: document.getElementById('campInstitucion').value.trim(),
+        estado: document.getElementById('campEstado').value,
+        visual_mode: document.getElementById('campVisualMode').value,
+        dias_gracia: Number(document.getElementById('campDiasGracia').value || 30),
+        fecha_inicio: document.getElementById('campFechaInicio').value,
+        fecha_fin: document.getElementById('campFechaFin').value,
+        ruta_titulo: document.getElementById('campRutaTitulo').value.trim(),
+        hero_pill: document.getElementById('campHeroPill').value.trim(),
+        banner_imagen_url: document.getElementById('campBannerUrl').value.trim(),
+        config: campConfig
+      };
+
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+      try {
+        const res = await window.PanamaAPI.saveCampaign(adminAuth, payload);
+        if (!res.ok) throw new Error(res.error || 'Error guardando campaña');
+        resetCampaignForm();
+        showToast(res.message || 'Campaña guardada.');
+        await refreshAdmin();
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        if (document.getElementById('campEditMode').value === 'create') {
+          btn.textContent = '💾 Crear campaña';
+        }
+      }
+    });
+
+    document.getElementById('masterCampaignsBody').addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('.btn-edit-camp');
+      if (editBtn) {
+        const c = (adminData.campaigns || []).find((x) => x.campaign_id === editBtn.dataset.id);
+        if (!c) return;
+        const cfgO = c.config || {};
+        document.getElementById('campEditMode').value = 'edit';
+        document.getElementById('campId').value = c.campaign_id;
+        document.getElementById('campId').readOnly = true;
+        document.getElementById('campId').style.background = '#F1F5F9';
+        document.getElementById('campNombre').value = c.nombre || '';
+        document.getElementById('campInstitucion').value = c.institucion || '';
+        document.getElementById('campEstado').value = c.estado || 'activa';
+        document.getElementById('campVisualMode').value = c.visual_mode || 'mapa';
+        document.getElementById('campDiasGracia').value = c.dias_gracia != null ? c.dias_gracia : 30;
+        document.getElementById('campFechaInicio').value = c.fecha_inicio || '';
+        document.getElementById('campFechaFin').value = c.fecha_fin || '';
+        document.getElementById('campRutaTitulo').value = c.ruta_titulo || '';
+        document.getElementById('campHeroPill').value = c.hero_pill || '';
+        document.getElementById('campBannerUrl').value = c.banner_imagen_url || '';
+        document.getElementById('campPrecio').value = cfgO.precio_boleta || '';
+        document.getElementById('campSponsorName').value = cfgO.sponsor_nombre || '';
+        document.getElementById('campMisionTitulo').value = cfgO.mision_titulo || '';
+        document.getElementById('campMisionDesc').value = cfgO.mision_descripcion || '';
+        document.getElementById('campTermsPremios').value = cfgO.terminos_premios || '';
+        document.getElementById('campTermsSorteos').value = cfgO.terminos_sorteos || '';
+        document.getElementById('campaignFormTitle').textContent = '✏️ Editando / Reactivando campaña: ' + c.campaign_id;
+        document.getElementById('btnSaveCampaign').textContent = '💾 Actualizar campaña';
+        document.getElementById('btnCancelCampaignEdit').style.display = 'inline-flex';
+        document.getElementById('campNombre').focus();
+        return;
+      }
+
+      const purgeBtn = e.target.closest('.btn-purge-camp');
+      if (purgeBtn) {
+        const cid = purgeBtn.dataset.id;
+        const c = (adminData.campaigns || []).find((x) => x.campaign_id === cid);
+        const label = c ? c.nombre : cid;
+        const msg = '¿PURGAR vendedores de "' + label + '"?\n\n' +
+          'Esto eliminará únicamente los ESTUDIANTES/VENDEDORES de esta campaña junto con sus boletas, aportes y ganadores.\n' +
+          'La campaña y los profesores SE CONSERVAN (la campaña quedará Archivada lista para reactivar en el futuro).';
+        if (!confirm(msg)) return;
+        const res = await window.PanamaAPI.purgeCampaignData(adminAuth, cid);
+        if (!res.ok) return showToast(res.error || 'No se pudo purgar la campaña');
+        showToast(res.message || 'Purga ejecutada.');
+        await refreshAdmin();
+      }
     });
 
     // Gestión de Usuarios (solo Maestro)
@@ -889,6 +1144,7 @@
       const whatsapp = document.getElementById('usrWhatsapp').value.trim();
       const activo = document.getElementById('usrActivo').value;
       const notas = document.getElementById('usrNotas').value.trim();
+      const campaignId = document.getElementById('usrCampaign').value || 'panama-uniajc-2027';
       const btn = document.getElementById('btnSaveUser');
 
       if (!userId || !nombre) return showToast('Ingresa usuario y nombre.');
@@ -897,7 +1153,7 @@
       btn.disabled = true;
       btn.textContent = 'Guardando...';
       try {
-        const payload = { user_id: userId, nombre, rol, whatsapp, activo, notas };
+        const payload = { user_id: userId, nombre, rol, whatsapp, activo, notas, campaign_id: campaignId };
         if (password) payload.password = password;
 
         const res = mode === 'edit'
@@ -967,6 +1223,7 @@
         document.getElementById('usrPassword').value = '';
         document.getElementById('usrWhatsapp').value = u.whatsapp || '';
         document.getElementById('usrActivo').value = u.activo === 'false' ? 'false' : 'true';
+        document.getElementById('usrCampaign').value = u.campaign_id || 'panama-uniajc-2027';
         document.getElementById('usrNotas').value = u.notas || '';
         document.getElementById('userFormTitle').textContent = '✏️ Editando usuario: ' + u.user_id + ' (deja contraseña vacía para no cambiarla)';
         document.getElementById('btnSaveUser').textContent = '💾 Actualizar usuario';
@@ -1280,6 +1537,7 @@
         premio: document.getElementById('winPremio').value.trim(),
         boleta: document.getElementById('winBoleta').value.trim(),
         fecha_sorteo: document.getElementById('winFecha').value,
+        campaign_id: document.getElementById('winCampaign').value || 'panama-uniajc-2027',
         resena: document.getElementById('winResena').value.trim(),
         fotos: currentWinnerPhotos.slice()
       };
@@ -1309,6 +1567,7 @@
         document.getElementById('winPremio').value = w.premio || '';
         document.getElementById('winBoleta').value = w.boleta || '';
         document.getElementById('winFecha').value = w.fecha_sorteo || '';
+        document.getElementById('winCampaign').value = w.campaign_id || 'panama-uniajc-2027';
         document.getElementById('winResena').value = w.resena || '';
         currentWinnerPhotos = Array.isArray(w.fotos) ? w.fotos.slice() : [];
         renderWinnerPhotosPreview();
