@@ -193,16 +193,19 @@
     document.getElementById('ticketPriceDisplay').textContent = formatCOP(c.precio_boleta || 50000);
     document.getElementById('ticketBonusNote').textContent = c.info_sorteo || '';
 
-    const rawNequi = String(c.nequi_numero != null ? c.nequi_numero : (isMaster ? '3188741217' : '')).replace(/\D/g, '');
-    const formattedNequi = rawNequi.length === 10
-      ? rawNequi.slice(0, 3) + ' ' + rawNequi.slice(3, 6) + ' ' + rawNequi.slice(6)
-      : rawNequi;
-    const rawBreb = String(c.breb_llave != null ? c.breb_llave : (isMaster ? '1116243119' : '')).trim();
+    const rawNequiStr = String(c.nequi_numero != null ? c.nequi_numero : (isMaster ? '3188741217' : 'xxx xxx xxxx')).trim();
+    const rawNequiDigits = rawNequiStr.replace(/\D/g, '');
+    const formattedNequi = rawNequiDigits
+      ? (rawNequiDigits.length === 10
+        ? rawNequiDigits.slice(0, 3) + ' ' + rawNequiDigits.slice(3, 6) + ' ' + rawNequiDigits.slice(6)
+        : rawNequiDigits)
+      : (rawNequiStr || 'xxx xxx xxxx');
+    const rawBreb = String(c.breb_llave != null ? c.breb_llave : (isMaster ? '1116243119' : 'xxxxxxxxxx')).trim() || 'xxxxxxxxxx';
 
-    document.getElementById('nequiNumberDisplay').textContent = formattedNequi || 'No registrado';
-    document.getElementById('brebKeyDisplay').textContent = rawBreb || 'No registrada';
+    document.getElementById('nequiNumberDisplay').textContent = formattedNequi;
+    document.getElementById('brebKeyDisplay').textContent = rawBreb;
     document.getElementById('nequiHolderDisplay').textContent = c.nequi_titular ? ('Titular: ' + c.nequi_titular) : '';
-    setVisible('nequiMethodCard', !!rawNequi, 'flex');
+    setVisible('nequiMethodCard', !!formattedNequi, 'flex');
     setVisible('brebMethodCard', !!rawBreb, 'flex');
 
     const payParts = [];
@@ -346,22 +349,40 @@
       }
     }
 
-    // Nuestra Historia y Carrusel
-    document.getElementById('historiaTag').textContent = c.historia_tag || d.historia_tag;
+    // ¿Quién soy? / Nuestra Historia y Carrusel (carrusel solo Maestro)
+    document.getElementById('historiaTag').textContent = c.historia_tag || '¿Quién soy?';
     document.getElementById('coupleNames').textContent = c.nombres_pareja || (isMaster ? d.nombres_pareja : '');
     document.getElementById('coupleCareer').textContent = c.carrera_pareja || (isMaster ? d.carrera_pareja : '');
     const customMainPhoto = (c.foto_pareja_url && c.foto_pareja_url.trim()) ? c.foto_pareja_url.trim() : '';
     const couplePhotoCard = document.getElementById('couplePhotoCard');
+    const coupleMainPhotoEl = document.getElementById('coupleMainPhoto');
+    const couplePhotoPhEl = document.getElementById('couplePhotoPlaceholder');
+    const coupleCaptionEl = document.getElementById('couplePhotoCaption');
     const coupleLayout = document.getElementById('coupleLayout');
+    if (couplePhotoCard) couplePhotoCard.style.display = '';
+    if (coupleLayout) coupleLayout.style.gridTemplateColumns = '';
     if (customMainPhoto || isMaster) {
-      document.getElementById('coupleMainPhoto').src = customMainPhoto || (window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg');
-      if (couplePhotoCard) couplePhotoCard.style.display = '';
-      if (coupleLayout) coupleLayout.style.gridTemplateColumns = '';
+      if (coupleMainPhotoEl) {
+        coupleMainPhotoEl.src = customMainPhoto || (window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg');
+        coupleMainPhotoEl.style.display = 'block';
+      }
+      if (couplePhotoPhEl) couplePhotoPhEl.style.display = 'none';
+      const capText = c.foto_pareja_caption || (isMaster ? d.foto_pareja_caption : '');
+      if (coupleCaptionEl) {
+        coupleCaptionEl.textContent = capText;
+        coupleCaptionEl.style.display = capText ? '' : 'none';
+      }
     } else {
-      if (couplePhotoCard) couplePhotoCard.style.display = 'none';
-      if (coupleLayout) coupleLayout.style.gridTemplateColumns = '1fr';
+      if (coupleMainPhotoEl) {
+        coupleMainPhotoEl.src = '';
+        coupleMainPhotoEl.style.display = 'none';
+      }
+      if (couplePhotoPhEl) couplePhotoPhEl.style.display = 'flex';
+      if (coupleCaptionEl) {
+        coupleCaptionEl.textContent = '';
+        coupleCaptionEl.style.display = 'none';
+      }
     }
-    document.getElementById('couplePhotoCaption').textContent = c.foto_pareja_caption || (isMaster ? d.foto_pareja_caption : '');
     document.getElementById('historiaMeta1').textContent = c.historia_meta1 || d.historia_meta1;
     document.getElementById('historiaTitulo1').textContent = c.historia_titulo1 || d.historia_titulo1;
     document.getElementById('coupleStory').textContent = c.historia_pareja || d.historia_pareja;
@@ -481,6 +502,13 @@
   }
 
   function renderGallery() {
+    const wrapper = document.getElementById('galleryWrapper');
+    const c = state.config || {};
+    const isMaster = c.is_master_page !== false && c.is_master_page !== 'false';
+    if (!isMaster || c.sec_carrusel === 'false') {
+      if (wrapper) wrapper.style.display = 'none';
+      return;
+    }
     const mount = document.getElementById('galleryMediaMount');
     const titleEl = document.getElementById('galleryTitle');
     const descEl = document.getElementById('galleryDesc');
@@ -769,19 +797,21 @@
 
     // Copiar Nequi y Bre-B
     document.getElementById('btnCopyNequi').addEventListener('click', async () => {
-      const num = state.config.nequi_numero || '';
-      if (!num) return;
+      const digits = String(state.config.nequi_numero || '').replace(/\D/g, '');
+      if (!digits) return showToast('El participante aún no ha configurado su número Nequi.');
       try {
-        await navigator.clipboard.writeText(num);
-        showToast('Número Nequi copiado: ' + num);
+        await navigator.clipboard.writeText(digits);
+        showToast('Número Nequi copiado: ' + digits);
       } catch {
-        showToast('Nequi: ' + num);
+        showToast('Nequi: ' + digits);
       }
     });
 
     document.getElementById('btnCopyBreb').addEventListener('click', async () => {
-      const key = state.config.breb_llave || '';
-      if (!key) return;
+      const key = String(state.config.breb_llave || '').trim();
+      if (!key || /^x+$/i.test(key.replace(/\s+/g, ''))) {
+        return showToast('El participante aún no ha configurado su llave Bre-B.');
+      }
       try {
         await navigator.clipboard.writeText(key);
         showToast('Llave Bre-B copiada: ' + key);

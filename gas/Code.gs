@@ -190,7 +190,7 @@ const DEFAULT_CONFIG = {
   patrocinador_subtitulo: 'Patrocinio en especie (iPhone de última categoría Pro)',
   patrocinador_descripcion: 'Sabemos la importancia de compartir contenido de alta calidad de toda nuestra experiencia académica y empresarial en Panamá. Por ese motivo buscamos un patrocinador con un iPhone de última categoría Pro para poder grabar y compartir el mejor contenido.',
   patrocinador_beneficios: '🏷️ Tu logo en nuestras páginas de boletas visible durante toda la campaña.\n🎬 Tu logo al final de cada video que publiquemos de la misión.\n📣 Publicación y pauta de un comercial publicitario después de cada publicación del contenido exclusivo.',
-  historia_tag: 'Nuestra Historia',
+  historia_tag: '¿Quién soy?',
   historia_meta1: '👫 Quiénes somos y qué estudiamos',
   historia_titulo1: 'Un sueño compartido',
   historia_meta2: '✈️ Qué significa para nosotros',
@@ -1040,8 +1040,8 @@ function buildConfigForUser(sheets, masterCfg, userRecord, campaign) {
 
   const studentDefaults = Object.assign({}, DEFAULT_CONFIG, {
     precio_boleta: effectiveCampCfg.precio_boleta || DEFAULT_CONFIG.precio_boleta,
-    nequi_numero: '',
-    breb_llave: '',
+    nequi_numero: 'xxx xxx xxxx',
+    breb_llave: 'xxxxxxxxxx',
     nequi_titular: userRecord.nombre || '',
     whatsapp_numero: userRecord.whatsapp || '',
     titulo_hero: isCustomCamp ? ('¡Apóyame en ' + campLabel + '!') : '¡Ayúdame a volar a Panamá!',
@@ -1055,7 +1055,7 @@ function buildConfigForUser(sheets, masterCfg, userRecord, campaign) {
     sec_boletas: 'true',
     sec_aportes: 'true',
     sec_historia: 'true',
-    historia_tag: 'Mi Historia',
+    historia_tag: '¿Quién soy?',
     nombres_pareja: userRecord.nombre || userRecord.user_id,
     carrera_pareja: isCustomCamp ? ('Participante · ' + (instLabel || campLabel)) : 'Estudiante — Facultad de Ingenierías, UNIAJC',
     historia_meta1: '🎓 Quién soy y cuál es mi meta',

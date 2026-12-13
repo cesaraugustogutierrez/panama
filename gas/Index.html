@@ -24,7 +24,7 @@
         <a href="#ganadores" id="navGanadoresLink" style="display:none;">🏆 Ganadores</a>
         <a href="#terminos" id="navTerminosLink">Términos</a>
         <a href="#aportes" id="navAportesLink">Aportes</a>
-        <a href="#nosotros" id="navNosotrosLink">Quiénes Somos</a>
+        <a href="#nosotros" id="navNosotrosLink">¿Quién soy?</a>
         <a href="#universidad" id="navUniversidadLink">UNIAJC</a>
         <a href="<?= appUrl ?>?page=admin" target="_top" class="btn-nav-admin">🔐 Admin</a>
       </nav>
@@ -170,14 +170,14 @@
           <div class="payment-methods-row">
             <div id="nequiMethodCard" class="payment-method-item">
               <div style="font-size:0.82rem;opacity:0.88;margin-bottom:2px;">💜 Transferencia oficial por Nequi</div>
-              <div id="nequiNumberDisplay" class="nequi-number">318 874 1217</div>
+              <div id="nequiNumberDisplay" class="nequi-number">xxx xxx xxxx</div>
             </div>
             <div id="brebMethodCard" class="payment-method-item">
               <div style="font-size:0.82rem;opacity:0.88;margin-bottom:2px;">⚡ Transferencia por Llave Bre-B</div>
-              <div id="brebKeyDisplay" class="nequi-number">1116243119</div>
+              <div id="brebKeyDisplay" class="nequi-number">xxxxxxxxxx</div>
             </div>
           </div>
-          <div id="nequiHolderDisplay" style="font-size:0.9rem;opacity:0.92;margin-top:8px;">Titular: César Augusto Gutiérrez</div>
+          <div id="nequiHolderDisplay" style="font-size:0.9rem;opacity:0.92;margin-top:8px;">Titular: —</div>
           <div style="margin-top:10px;font-size:0.88rem;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.24);padding:8px 12px;border-radius:10px;max-width:560px;">
             📹 <strong>¿Tienes dudas al consignar?</strong> ¡Siempre es bueno hacer una videollamada! 😊 Escríbenos por WhatsApp antes de transferir para confirmar con total tranquilidad.
           </div>
@@ -185,7 +185,7 @@
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           <button id="btnCopyNequi" class="btn btn-gold">📋 Copiar Nequi</button>
           <button id="btnCopyBreb" class="btn btn-gold">⚡ Copiar Bre-B</button>
-          <a id="btnVideoCallWa" href="https://wa.me/573188741217?text=Hola!%20Quisiera%20hacer%20una%20videollamada%20r%C3%A1pida%20antes%20de%20consignar%20para%20el%20viaje%20a%20Panam%C3%A1%20%F0%9F%98%8A" target="_blank" class="btn btn-outline-white">📹 Videollamada / WhatsApp</a>
+          <a id="btnVideoCallWa" href="#" target="_blank" class="btn btn-outline-white" style="display:none;">📹 Videollamada / WhatsApp</a>
           <button id="btnCustomDonation" class="btn btn-outline-white">✨ Registrar aporte libre</button>
         </div>
       </div>
@@ -198,15 +198,20 @@
   <section id="nosotros" class="section">
     <div class="container">
       <div class="section-head">
-        <span id="historiaTag" class="section-tag">Nuestra Historia</span>
-        <h2 id="coupleNames">César &amp; Nathaly</h2>
-        <p id="coupleCareer">Estudiantes de 10mo semestre — Facultad de Ingenierías, UNIAJC</p>
+        <span id="historiaTag" class="section-tag">¿Quién soy?</span>
+        <h2 id="coupleNames">¿Quién soy?</h2>
+        <p id="coupleCareer"></p>
       </div>
 
       <div id="coupleLayout" class="couple-layout">
         <div id="couplePhotoCard" class="couple-photo-card">
-          <img id="coupleMainPhoto" src="https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/cesar-nathaly-caribe.jpg" alt="César y Nathaly — Movilidad Académica Costa Caribe 2.0" />
-          <div id="couplePhotoCaption" class="couple-photo-caption">🇨🇴 César &amp; Nathaly · Costa Caribe 2.0 (2026-1)</div>
+          <img id="coupleMainPhoto" src="" alt="Foto del participante" style="display:none;" />
+          <div id="couplePhotoPlaceholder" class="couple-photo-placeholder">
+            <div class="couple-photo-placeholder-icon">📸</div>
+            <strong>Tu foto aquí</strong>
+            <span>Sube tu foto desde el panel Admin</span>
+          </div>
+          <div id="couplePhotoCaption" class="couple-photo-caption" style="display:none;"></div>
         </div>
         <div class="story-stack">
           <div class="story-card">
@@ -222,8 +227,8 @@
         </div>
       </div>
 
-      <!-- Slider Fotos y Videos Costa Caribe 2.0 (2026-1) -->
-      <div id="galleryWrapper" class="gallery-wrapper">
+      <!-- Slider Fotos y Videos Costa Caribe 2.0 (2026-1) — Solo Maestro -->
+      <div id="galleryWrapper" class="gallery-wrapper" style="display:none;">
         <div class="gallery-head">
           <div>
             <span class="section-tag" style="margin-bottom:6px;">📸 Fotos y Videos</span>
@@ -399,7 +404,7 @@
         <div style="font-size:2.8rem;margin-bottom:8px;">🎉</div>
         <h3 style="margin:0 0 8px;color:var(--uniajc-navy);">¡Boleta #<span id="successTicketNum"></span> reservada!</h3>
         <p id="reserveSuccessPaymentText" style="color:var(--text-muted);font-size:0.92rem;">
-          Muchas gracias por apoyarnos. Puedes coordinar el pago en efectivo, a nuestro Nequi <strong>318 874 1217</strong> o a la llave Bre-B <strong>1116243119</strong>. Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊
+          Muchas gracias por apoyarnos. Puedes coordinar el pago en efectivo, a nuestro Nequi <strong>xxx xxx xxxx</strong> o a la llave Bre-B <strong>xxxxxxxxxx</strong>. Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊
         </p>
         <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
           <a id="waReserveLink" href="#" target="_blank" class="btn btn-success">💬 Enviar confirmación por WhatsApp</a>
@@ -417,7 +422,7 @@
         <span class="section-tag">Aporte Voluntario</span>
         <h3 id="donationModalTitle" style="margin:6px 0 4px;color:var(--uniajc-navy);">Registrar tu aporte</h3>
         <p id="donationModalPaymentInfo" style="margin:0 0 16px;color:var(--text-muted);font-size:0.9rem;">
-          Realiza tu transferencia al Nequi <strong id="modalNequiNum">318 874 1217</strong> o llave Bre-B <strong id="modalBrebKey">1116243119</strong> y regístrala aquí para agregarte a tu recompensa. <em>Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊</em>
+          Realiza tu transferencia al Nequi <strong id="modalNequiNum">xxx xxx xxxx</strong> o llave Bre-B <strong id="modalBrebKey">xxxxxxxxxx</strong> y regístrala aquí para agregarte a tu recompensa. <em>Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊</em>
         </p>
         <form id="donationForm">
           <div class="form-group">
@@ -432,8 +437,8 @@
           <div class="form-group">
             <label for="donMethod">Método de transferencia</label>
             <select id="donMethod" class="form-control">
-              <option value="Nequi">Nequi (318 874 1217)</option>
-              <option value="Bre-B">Llave Bre-B (1116243119)</option>
+              <option value="Nequi">Nequi (xxx xxx xxxx)</option>
+              <option value="Bre-B">Llave Bre-B (xxxxxxxxxx)</option>
               <option value="Transferencia">Otra transferencia</option>
               <option value="Efectivo">Efectivo</option>
             </select>

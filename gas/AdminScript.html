@@ -764,8 +764,12 @@
     document.getElementById('bulkPrice').value = c.precio_boleta || '50000';
     document.getElementById('rangePrice').value = c.precio_boleta || '50000';
     document.getElementById('cfgMeta').value = c.meta_dinero || '5000000';
-    document.getElementById('cfgNequi').value = c.nequi_numero != null ? c.nequi_numero : '';
-    document.getElementById('cfgBreb').value = c.breb_llave != null ? c.breb_llave : (isMaster ? '1116243119' : '');
+    var nequiVal = c.nequi_numero != null ? String(c.nequi_numero).trim() : '';
+    var brebVal = c.breb_llave != null ? String(c.breb_llave).trim() : (isMaster ? '1116243119' : '');
+    if (!isMaster && /^x[\sx]*$/i.test(nequiVal)) nequiVal = '';
+    if (!isMaster && /^x[\sx]*$/i.test(brebVal)) brebVal = '';
+    document.getElementById('cfgNequi').value = nequiVal;
+    document.getElementById('cfgBreb').value = brebVal;
     document.getElementById('cfgNequiTitular').value = c.nequi_titular || '';
     document.getElementById('cfgWhatsapp').value = c.whatsapp_numero || '';
     document.getElementById('cfgSponsorName').value = c.sponsor_nombre || '';
@@ -785,7 +789,7 @@
     document.getElementById('cfgPatDesc').value = c.patrocinador_descripcion || d.patrocinador_descripcion;
     document.getElementById('cfgPatBeneficios').value = c.patrocinador_beneficios || d.patrocinador_beneficios;
 
-    document.getElementById('cfgHistoriaTag').value = c.historia_tag || d.historia_tag;
+    document.getElementById('cfgHistoriaTag').value = c.historia_tag || d.historia_tag || '¿Quién soy?';
     document.getElementById('cfgCoupleNames').value = c.nombres_pareja || d.nombres_pareja;
     document.getElementById('cfgCoupleCareer').value = c.carrera_pareja || d.carrera_pareja;
     document.getElementById('cfgCouplePhotoCaption').value = c.foto_pareja_caption || d.foto_pareja_caption;
@@ -845,7 +849,7 @@
     document.getElementById('couplePhotoPreview').src = c.foto_pareja_url || (
       isMaster
         ? (window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg')
-        : (window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || '')
+        : (window.PANAMA_CONFIG.DEFAULT_USER_PHOTO_PLACEHOLDER || 'img/tu-foto-aqui.svg')
     );
     document.getElementById('cfgMissionImageUrl').value = c.mision_imagen_url || '';
     document.getElementById('missionPosterPreview').src = c.mision_imagen_url || window.PANAMA_CONFIG.DEFAULT_MISSION_POSTER || window.PANAMA_POSTER_DATA || 'img/mision-panama-uniajc.jpg';
@@ -1974,10 +1978,10 @@
       defaultUrl: window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg',
       getDefaultUrl: () => isMasterRole()
         ? (window.PANAMA_CONFIG.DEFAULT_COUPLE_PHOTO || window.PANAMA_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg')
-        : (window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || ''),
+        : (window.PANAMA_CONFIG.DEFAULT_USER_PHOTO_PLACEHOLDER || 'img/tu-foto-aqui.svg'),
       normalize1000: false,
       filePrefix: 'pareja-historia',
-      label: 'Foto principal (Nuestra Historia)'
+      label: 'Foto principal (¿Quién soy?)'
     });
 
     bindAssetImageControl({

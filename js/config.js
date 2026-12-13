@@ -15,6 +15,7 @@ window.PANAMA_CONFIG = {
   DEFAULT_COLOMBIA_IMAGE: 'img/colombia.png',
   DEFAULT_PANAMA_IMAGE: 'img/panama.png',
   DEFAULT_COUPLE_PHOTO: 'img/cesar-nathaly-caribe.jpg',
+  DEFAULT_USER_PHOTO_PLACEHOLDER: 'img/tu-foto-aqui.svg',
   DEFAULT_MISSION_POSTER: 'img/mision-panama-uniajc.jpg',
 
   // Valores por defecto mientras carga o en modo demo local
@@ -85,7 +86,7 @@ window.PANAMA_CONFIG = {
     patrocinador_subtitulo: 'Patrocinio en especie (iPhone de última categoría Pro)',
     patrocinador_descripcion: 'Sabemos la importancia de compartir contenido de alta calidad de toda nuestra experiencia académica y empresarial en Panamá. Por ese motivo buscamos un patrocinador con un iPhone de última categoría Pro para poder grabar y compartir el mejor contenido.',
     patrocinador_beneficios: '🏷️ Tu logo en nuestras páginas de boletas visible durante toda la campaña.\n🎬 Tu logo al final de cada video que publiquemos de la misión.\n📣 Publicación y pauta de un comercial publicitario después de cada publicación del contenido exclusivo.',
-    historia_tag: 'Nuestra Historia',
+    historia_tag: '¿Quién soy?',
     historia_meta1: '👫 Quiénes somos y qué estudiamos',
     historia_titulo1: 'Un sueño compartido',
     historia_meta2: '✈️ Qué significa para nosotros',
