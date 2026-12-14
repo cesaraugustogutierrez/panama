@@ -732,6 +732,32 @@
   }
 
   function initEvents() {
+    // Menú móvil hamburguesa
+    const navToggle = document.getElementById('navToggle');
+    const navMenu = document.getElementById('mobileNavMenu');
+    if (navToggle && navMenu) {
+      function closeMobileNav() {
+        navMenu.classList.remove('is-open');
+        navToggle.setAttribute('aria-expanded', 'false');
+        navToggle.textContent = '☰';
+      }
+      navToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = navMenu.classList.toggle('is-open');
+        navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        navToggle.textContent = open ? '✕' : '☰';
+      });
+      navMenu.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeMobileNav));
+      document.addEventListener('click', (e) => {
+        if (navMenu.classList.contains('is-open') && !e.target.closest('.navbar')) {
+          closeMobileNav();
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeMobileNav();
+      });
+    }
+
     // Controles del slider de galería Costa Caribe 2.0
     document.getElementById('galleryPrev').addEventListener('click', () => {
       state.galleryIndex--;

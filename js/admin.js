@@ -90,12 +90,18 @@
   }
 
   function switchTab(tabId) {
+    let activeBtn = null;
     document.querySelectorAll('.tab-btn').forEach((b) => {
-      b.classList.toggle('active', b.dataset.tab === tabId);
+      const isMatch = b.dataset.tab === tabId;
+      b.classList.toggle('active', isMatch);
+      if (isMatch) activeBtn = b;
     });
     document.querySelectorAll('.tab-panel').forEach((p) => {
       p.classList.toggle('active', p.id === tabId);
     });
+    if (activeBtn && window.innerWidth <= 768 && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
   }
 
   function escapeHtml(str) {
@@ -379,7 +385,7 @@
     });
 
     if (rows.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:26px;">No hay boletas para mostrar. Usa el formulario superior para cargar tus números.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="td-empty" style="text-align:center;color:var(--text-muted);padding:26px;">No hay boletas para mostrar. Usa el formulario superior para cargar tus números.</td></tr>';
       return;
     }
 
@@ -396,22 +402,22 @@
 
       return (
         '<tr>' +
-          '<td><strong>' + escapeHtml(t.numero) + '</strong>' +
+          '<td data-label="Boleta"><div><strong>' + escapeHtml(t.numero) + '</strong>' +
             (t.numero2 ? '<div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(t.numero2) + '</div>' : '') +
             (t.numero3 ? '<div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(t.numero3) + '</div>' : '') +
-          '</td>' +
-          '<td><span class="badge badge-' + escapeHtml(t.estado) + '">' + escapeHtml(statusLabel) + '</span></td>' +
-          '<td><div><strong>' + escapeHtml(t.nombre || '—') + '</strong></div>' +
+          '</div></td>' +
+          '<td data-label="Estado"><span class="badge badge-' + escapeHtml(t.estado) + '">' + escapeHtml(statusLabel) + '</span></td>' +
+          '<td data-label="Comprador"><div><div><strong>' + escapeHtml(t.nombre || '—') + '</strong></div>' +
             '<div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(t.celular || '') + '</div>' +
             (t.direccion ? '<div style="font-size:0.75rem;color:var(--text-muted);">📍 ' + escapeHtml(t.direccion) + '</div>' : '') +
-          '</td>' +
-          '<td>' + escapeHtml(t.metodo_pago || '—') + '</td>' +
-          '<td>' + escapeHtml(modText) + '</td>' +
-          '<td><div style="font-weight:700;color:#15803D;">' + formatCOP(pagado) + '</div>' +
+          '</div></td>' +
+          '<td data-label="Método">' + escapeHtml(t.metodo_pago || '—') + '</td>' +
+          '<td data-label="Modalidad / Cuotas">' + escapeHtml(modText) + '</td>' +
+          '<td data-label="Pagado / Saldo"><div><div style="font-weight:700;color:#15803D;">' + formatCOP(pagado) + '</div>' +
             (saldo > 0 && t.estado !== 'disponible' ? '<div style="font-size:0.76rem;color:#B45309;">Falta: ' + formatCOP(saldo) + '</div>' : '') +
-          '</td>' +
-          '<td>' + escapeHtml(t.fecha_compromiso || '—') + '</td>' +
-          '<td><div style="display:flex;gap:6px;">' +
+          '</div></td>' +
+          '<td data-label="Compromiso">' + escapeHtml(t.fecha_compromiso || '—') + '</td>' +
+          '<td class="td-actions"><div style="display:flex;gap:6px;">' +
             '<button class="btn btn-ghost btn-sm btn-edit-ticket" data-num="' + escapeHtml(t.numero) + '">✏️ Editar</button>' +
             '<button class="btn btn-danger btn-sm btn-del-ticket" data-num="' + escapeHtml(t.numero) + '">🗑️</button>' +
           '</div></td>' +
@@ -425,21 +431,21 @@
     if (!tbody) return;
     const list = adminData.donations || [];
     if (list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:26px;">Aún no hay aportes voluntarios registrados.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="td-empty" style="text-align:center;color:var(--text-muted);padding:26px;">Aún no hay aportes voluntarios registrados.</td></tr>';
       return;
     }
 
     tbody.innerHTML = list.map((d) =>
       '<tr>' +
-        '<td><code>' + escapeHtml(d.id) + '</code></td>' +
-        '<td><div><strong>' + escapeHtml(d.nombre) + '</strong></div>' +
-          '<div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(d.celular || '') + '</div></td>' +
-        '<td>' + escapeHtml(d.categoria || 'Aporte Libre') + '</td>' +
-        '<td><strong>' + formatCOP(d.monto) + '</strong></td>' +
-        '<td>' + escapeHtml(d.metodo_pago || 'Nequi') + '</td>' +
-        '<td><span class="badge badge-' + escapeHtml(d.estado) + '">' + escapeHtml(d.estado) + '</span></td>' +
-        '<td style="max-width:180px;">' + escapeHtml(d.notas || '—') + '</td>' +
-        '<td><div style="display:flex;gap:6px;">' +
+        '<td data-label="ID"><code>' + escapeHtml(d.id) + '</code></td>' +
+        '<td data-label="Persona"><div><div><strong>' + escapeHtml(d.nombre) + '</strong></div>' +
+          '<div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(d.celular || '') + '</div></div></td>' +
+        '<td data-label="Categoría">' + escapeHtml(d.categoria || 'Aporte Libre') + '</td>' +
+        '<td data-label="Monto"><strong>' + formatCOP(d.monto) + '</strong></td>' +
+        '<td data-label="Método">' + escapeHtml(d.metodo_pago || 'Nequi') + '</td>' +
+        '<td data-label="Estado"><span class="badge badge-' + escapeHtml(d.estado) + '">' + escapeHtml(d.estado) + '</span></td>' +
+        '<td data-label="Notas" style="max-width:180px;">' + escapeHtml(d.notas || '—') + '</td>' +
+        '<td class="td-actions"><div style="display:flex;gap:6px;">' +
           (d.estado !== 'confirmado' ? '<button class="btn btn-success btn-sm btn-confirm-don" data-id="' + escapeHtml(d.id) + '">✓</button>' : '') +
           '<button class="btn btn-ghost btn-sm btn-edit-don" data-id="' + escapeHtml(d.id) + '">✏️</button>' +
           '<button class="btn btn-danger btn-sm btn-del-don" data-id="' + escapeHtml(d.id) + '">🗑️</button>' +
@@ -499,7 +505,7 @@
     if (!tbody) return;
     const list = adminData.winners || [];
     if (list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:22px;">Aún no hay ganadores publicados. La sección pública permanece oculta hasta que publiques el primero.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" class="td-empty" style="text-align:center;color:var(--text-muted);padding:22px;">Aún no hay ganadores publicados. La sección pública permanece oculta hasta que publiques el primero.</td></tr>';
       return;
     }
     tbody.innerHTML = list.map((w) => {
@@ -508,11 +514,11 @@
         ? '<img src="' + escapeHtml(photos[0]) + '" alt="" style="width:72px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />'
         : '<div style="width:72px;height:52px;border-radius:8px;background:#FEF3C7;color:#92400E;display:flex;align-items:center;justify-content:center;font-size:1.3rem;">🏆</div>';
       return '<tr>' +
-        '<td>' + thumb + '</td>' +
-        '<td><div><strong>' + escapeHtml(w.nombre) + '</strong></div><div style="font-size:0.78rem;color:var(--text-muted);">' + (w.boleta ? 'Boleta #' + escapeHtml(w.boleta) : '—') + '</div></td>' +
-        '<td><div><strong>' + escapeHtml(w.premio) + '</strong></div><div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(w.fecha_sorteo || '—') + ' · ' + escapeHtml(getCampaignLabel(w.campaign_id)) + '</div></td>' +
-        '<td style="max-width:260px;"><div>' + escapeHtml(w.resena || '—') + '</div><div style="font-size:0.76rem;color:var(--uniajc-blue);font-weight:700;">' + photos.length + ' foto(s)</div></td>' +
-        '<td><div style="display:flex;gap:6px;">' +
+        '<td data-label="Foto">' + thumb + '</td>' +
+        '<td data-label="Ganador / Boleta"><div><div><strong>' + escapeHtml(w.nombre) + '</strong></div><div style="font-size:0.78rem;color:var(--text-muted);">' + (w.boleta ? 'Boleta #' + escapeHtml(w.boleta) : '—') + '</div></div></td>' +
+        '<td data-label="Premio / Fecha"><div><div><strong>' + escapeHtml(w.premio) + '</strong></div><div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(w.fecha_sorteo || '—') + ' · ' + escapeHtml(getCampaignLabel(w.campaign_id)) + '</div></div></td>' +
+        '<td data-label="Reseña y Fotos" style="max-width:260px;"><div><div>' + escapeHtml(w.resena || '—') + '</div><div style="font-size:0.76rem;color:var(--uniajc-blue);font-weight:700;">' + photos.length + ' foto(s)</div></div></td>' +
+        '<td class="td-actions"><div style="display:flex;gap:6px;">' +
           '<button class="btn btn-ghost btn-sm btn-edit-win" data-id="' + escapeHtml(w.id) + '">✏️</button>' +
           '<button class="btn btn-danger btn-sm btn-del-win" data-id="' + escapeHtml(w.id) + '">🗑️</button>' +
         '</div></td>' +
@@ -715,7 +721,7 @@
     if (!tbody) return;
     const list = Array.isArray(adminData.campaigns) ? adminData.campaigns : [];
     if (list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px;">No hay campañas creadas.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" class="td-empty" style="text-align:center;color:var(--text-muted);padding:20px;">No hay campañas creadas.</td></tr>';
       return;
     }
     tbody.innerHTML = list.map((c) => {
@@ -736,11 +742,11 @@
 
       return (
         '<tr>' +
-          '<td><strong>' + escapeHtml(c.campaign_id) + '</strong><div style="font-size:0.75rem;color:var(--text-muted);">' + tipoBadge + ' · ' + modeBadge + '</div></td>' +
-          '<td><strong>' + escapeHtml(c.nombre) + '</strong><div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(c.institucion || '—') + '</div></td>' +
-          '<td><div style="font-size:0.82rem;">' + escapeHtml(datesText) + '</div><div style="font-size:0.74rem;color:var(--text-muted);">+' + Number(c.dias_gracia != null ? c.dias_gracia : 30) + ' días post-cierre</div></td>' +
-          '<td>' + stBadge + purgeNote + '</td>' +
-          '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<td data-label="ID / Tipo"><div><strong>' + escapeHtml(c.campaign_id) + '</strong><div style="font-size:0.75rem;color:var(--text-muted);">' + tipoBadge + ' · ' + modeBadge + '</div></div></td>' +
+          '<td data-label="Campaña / Institución"><div><strong>' + escapeHtml(c.nombre) + '</strong><div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(c.institucion || '—') + '</div></div></td>' +
+          '<td data-label="Vigencia"><div><div style="font-size:0.82rem;">' + escapeHtml(datesText) + '</div><div style="font-size:0.74rem;color:var(--text-muted);">+' + Number(c.dias_gracia != null ? c.dias_gracia : 30) + ' días post-cierre</div></div></td>' +
+          '<td data-label="Estado / Purga"><div>' + stBadge + purgeNote + '</div></td>' +
+          '<td class="td-actions"><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
             '<a href="' + escapeHtml(campUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Abrir campaña">🌎</a>' +
             '<button type="button" class="btn btn-ghost btn-sm btn-edit-camp" data-id="' + escapeHtml(c.campaign_id) + '" title="Editar vigencia y datos">✏️</button>' +
             '<button type="button" class="btn btn-danger btn-sm btn-purge-camp" data-id="' + escapeHtml(c.campaign_id) + '" title="Purgar estudiantes y bases de datos (conserva la campaña)">🧹</button>' +
@@ -834,7 +840,7 @@
     });
 
     if (filtered.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:24px;">No hay vendedores que coincidan con el filtro.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="td-empty" style="text-align:center;color:var(--text-muted);padding:24px;">No hay vendedores que coincidan con el filtro.</td></tr>';
       return;
     }
 
@@ -861,20 +867,20 @@
 
       return (
         '<tr>' +
-          '<td><strong>' + escapeHtml(u.nombre || u.user_id) + '</strong><div><span class="' + roleCls + '">' + roleLabel + '</span></div></td>' +
-          '<td><code>?u=' + escapeHtml(u.user_id) + '</code></td>' +
-          '<td><span class="badge-chip">' + escapeHtml(u.campaign_nombre || getCampaignLabel(u.campaign_id)) + '</span></td>' +
-          '<td>' + escapeHtml(boletasDisplay) + '</td>' +
-          '<td><strong style="color:#16A34A;">' + Number(u.vendidas || 0) + '</strong> / <span style="color:#D97706;">' + Number(u.reservadas || 0) + '</span></td>' +
-          '<td>' +
+          '<td data-label="Vendedor / Rol"><div><strong>' + escapeHtml(u.nombre || u.user_id) + '</strong><div><span class="' + roleCls + '">' + roleLabel + '</span></div></div></td>' +
+          '<td data-label="Usuario"><code>?u=' + escapeHtml(u.user_id) + '</code></td>' +
+          '<td data-label="Campaña"><span class="badge-chip">' + escapeHtml(u.campaign_nombre || getCampaignLabel(u.campaign_id)) + '</span></td>' +
+          '<td data-label="Boletas">' + escapeHtml(boletasDisplay) + '</td>' +
+          '<td data-label="Vend. / Res."><span><strong style="color:#16A34A;">' + Number(u.vendidas || 0) + '</strong> / <span style="color:#D97706;">' + Number(u.reservadas || 0) + '</span></span></td>' +
+          '<td data-label="Progreso">' +
             '<div class="ov-progress-wrap">' +
               '<div class="ov-progress-bar"><div class="ov-progress-fill ' + fillCls + '" style="width:' + pct + '%;"></div></div>' +
               '<span class="ov-progress-pct">' + pct + '%</span>' +
             '</div>' +
           '</td>' +
-          '<td><strong>' + formatCOP(u.recaudadoTotal) + '</strong></td>' +
-          '<td>' + statusHtml + '</td>' +
-          '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<td data-label="Recaudado"><strong>' + formatCOP(u.recaudadoTotal) + '</strong></td>' +
+          '<td data-label="Estado">' + statusHtml + '</td>' +
+          '<td class="td-actions"><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
             '<a href="' + escapeHtml(pubUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Abrir página pública">🌎</a>' +
             waBtn +
           '</div></td>' +
@@ -902,7 +908,7 @@
       });
     }
     if (list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:20px;">No hay usuarios que coincidan con este filtro.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="td-empty" style="text-align:center;color:var(--text-muted);padding:20px;">No hay usuarios que coincidan con este filtro.</td></tr>';
       return;
     }
 
@@ -926,14 +932,14 @@
 
       return (
         '<tr>' +
-          '<td><strong>' + escapeHtml(u.user_id) + '</strong></td>' +
-          '<td>' + escapeHtml(u.nombre || '') + '</td>' +
-          '<td><span class="' + roleCls + '">' + roleLabel + '</span></td>' +
-          '<td><span class="badge-chip">' + (isSuperAdmin ? 'Plataforma Global' : escapeHtml(getCampaignLabel(u.campaign_id))) + '</span></td>' +
-          '<td>' + escapeHtml(u.whatsapp || '—') + '</td>' +
-          '<td>' + statusHtml + '</td>' +
-          '<td style="max-width:200px;">' + escapeHtml(u.notas || '—') + '</td>' +
-          '<td><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<td data-label="Usuario"><strong>' + escapeHtml(u.user_id) + '</strong></td>' +
+          '<td data-label="Nombre">' + escapeHtml(u.nombre || '') + '</td>' +
+          '<td data-label="Rol"><span class="' + roleCls + '">' + roleLabel + '</span></td>' +
+          '<td data-label="Campaña"><span class="badge-chip">' + (isSuperAdmin ? 'Plataforma Global' : escapeHtml(getCampaignLabel(u.campaign_id))) + '</span></td>' +
+          '<td data-label="WhatsApp">' + escapeHtml(u.whatsapp || '—') + '</td>' +
+          '<td data-label="Estado">' + statusHtml + '</td>' +
+          '<td data-label="Notas" style="max-width:200px;">' + escapeHtml(u.notas || '—') + '</td>' +
+          '<td class="td-actions"><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
             (hasPublicPage ? '<a href="' + escapeHtml(pubUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Ver página">🌎</a>' : '') +
             (hasPublicPage ? '<button type="button" class="btn btn-ghost btn-sm btn-copy-usrlink" data-id="' + escapeHtml(u.user_id) + '" title="Copiar enlace público">🔗</button>' : '') +
             waAccessBtn +
@@ -968,18 +974,18 @@
     const tbody = document.getElementById('adminPlansBody');
     if (!tbody) return;
     if (currentPlans.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:18px;">No hay planes creados. Usa el formulario superior para agregar recompensas.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" class="td-empty" style="text-align:center;color:var(--text-muted);padding:18px;">No hay planes creados. Usa el formulario superior para agregar recompensas.</td></tr>';
       return;
     }
     tbody.innerHTML = currentPlans.map((p) =>
       '<tr>' +
-        '<td style="font-size:1.35rem;">' + escapeHtml(p.icono || '✨') + '</td>' +
-        '<td><div><strong>' + escapeHtml(p.titulo || '') + '</strong></div>' +
+        '<td data-label="Ícono" style="font-size:1.35rem;">' + escapeHtml(p.icono || '✨') + '</td>' +
+        '<td data-label="Plan"><div><div><strong>' + escapeHtml(p.titulo || '') + '</strong></div>' +
           (p.badge ? '<div style="font-size:0.75rem;color:#B45309;font-weight:700;">' + escapeHtml(p.badge) + '</div>' : '') +
-        '</td>' +
-        '<td><strong>' + formatCOP(p.monto) + '</strong></td>' +
-        '<td style="max-width:280px;">' + escapeHtml(p.descripcion || '') + '</td>' +
-        '<td><div style="display:flex;gap:6px;">' +
+        '</div></td>' +
+        '<td data-label="Monto"><strong>' + formatCOP(p.monto) + '</strong></td>' +
+        '<td data-label="Descripción" style="max-width:280px;">' + escapeHtml(p.descripcion || '') + '</td>' +
+        '<td class="td-actions"><div style="display:flex;gap:6px;">' +
           '<button type="button" class="btn btn-ghost btn-sm btn-edit-plan" data-id="' + escapeHtml(p.id) + '">✏️</button>' +
           '<button type="button" class="btn btn-danger btn-sm btn-del-plan" data-id="' + escapeHtml(p.id) + '">🗑️</button>' +
         '</div></td>' +

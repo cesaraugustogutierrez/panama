@@ -415,7 +415,7 @@
 }
 
 @media (max-width: 720px) {
-  .finance-grid, .admin-saas-grid, .form-grid-2, .form-grid-3, .plane-upload-grid, .toggle-grid, .map-states-grid, .media-upload-grid-2 {
+  .form-grid-2, .form-grid-3, .plane-upload-grid, .toggle-grid, .map-states-grid, .media-upload-grid-2 {
     grid-template-columns: 1fr;
   }
   .plane-preview-box { margin: 0 auto; }
@@ -565,4 +565,292 @@
   padding: 12px 16px;
   margin-bottom: 16px;
   font-size: 0.9rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.admin-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.inline-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.inline-input-row .form-control {
+  min-width: 0;
+  flex: 1;
+}
+
+input[type="file"].form-control {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  .admin-navbar .navbar-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px 0;
+  }
+  .admin-navbar .brand {
+    width: 100%;
+    justify-content: space-between;
+    min-width: 0;
+  }
+  .admin-navbar .brand-logo-img {
+    height: 28px;
+    flex-shrink: 0;
+  }
+  .admin-navbar .brand-badge {
+    max-width: 62%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.7rem;
+  }
+  .admin-navbar .admin-nav-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .admin-navbar .btn-nav-admin {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 8px 8px;
+    font-size: 0.78rem;
+    border-radius: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 36px;
+  }
+  .admin-main {
+    padding: 16px 0 44px;
+  }
+  .admin-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 8px;
+    padding-bottom: 6px;
+    margin-bottom: 14px;
+    scrollbar-width: none;
+  }
+  .admin-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tab-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 10px 14px;
+    font-size: 0.84rem;
+    border-radius: 999px;
+    min-height: 40px;
+  }
+  .finance-grid,
+  .admin-saas-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .finance-grid .fin-card.fin-highlight,
+  .admin-saas-grid .fin-card.fin-highlight {
+    grid-column: 1 / -1;
+  }
+  .fin-card {
+    padding: 13px 12px;
+    border-radius: 13px;
+  }
+  .fin-card .fin-label {
+    font-size: 0.7rem;
+  }
+  .fin-card .fin-value {
+    font-size: 1.12rem;
+    word-break: break-word;
+  }
+  .fin-card.fin-highlight .fin-value {
+    font-size: 1.45rem;
+  }
+  .fin-card .fin-sub {
+    font-size: 0.72rem;
+  }
+  .card-panel {
+    padding: 16px 14px;
+    border-radius: 14px;
+    margin-bottom: 14px;
+  }
+  .card-panel h3 {
+    font-size: 1.02rem;
+    margin-bottom: 10px;
+  }
+  .tpl-section-box {
+    padding: 14px 12px;
+  }
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .toolbar .form-control {
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  .admin-tickets-toolbar {
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: 1fr;
+    gap: 8px !important;
+  }
+  .admin-tickets-toolbar .form-control {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .admin-tickets-toolbar .btn {
+    width: 100%;
+    min-height: 40px;
+  }
+  .sponsor-logo-preview-box,
+  .map-state-preview {
+    width: 100% !important;
+    max-width: 260px;
+    margin: 0 auto;
+  }
+  .inline-input-row {
+    flex-wrap: wrap;
+  }
+  .inline-input-row .form-control {
+    flex: 1 1 180px;
+  }
+  .inline-input-row .btn {
+    flex: 1 0 auto;
+    min-height: 40px;
+  }
+  .edit-ticket-actions {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+  .edit-ticket-actions > div {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+  .edit-ticket-actions .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+  .login-wrap {
+    padding: 14px;
+  }
+  .login-card {
+    padding: 24px 18px;
+    border-radius: 18px;
+  }
+  .login-brand-logo {
+    height: 46px;
+  }
+
+  /* Tablas responsivas en tarjetas */
+  .table-wrap {
+    overflow-x: visible;
+  }
+  .data-table,
+  .data-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .data-table thead {
+    display: none;
+  }
+  .data-table tr {
+    display: block;
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(7, 34, 90, 0.05);
+  }
+  .data-table tr:hover td {
+    background: transparent;
+  }
+  .data-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 7px 0;
+    border-bottom: 1px dashed #E2E8F0;
+    text-align: right;
+    max-width: none !important;
+    word-break: break-word;
+  }
+  .data-table td:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+  .data-table td::before {
+    content: attr(data-label);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    text-align: left;
+    flex-shrink: 0;
+    max-width: 44%;
+    padding-top: 2px;
+  }
+  .data-table td.td-empty {
+    display: block;
+    text-align: center !important;
+    border-bottom: none;
+    padding: 18px 8px;
+  }
+  .data-table td.td-empty::before {
+    display: none;
+  }
+  .data-table td.td-actions {
+    display: block;
+    padding-top: 10px;
+    margin-top: 4px;
+    border-top: 1px solid var(--border);
+    border-bottom: none;
+    text-align: left;
+  }
+  .data-table td.td-actions::before {
+    display: none;
+  }
+  .data-table td.td-actions > div {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 8px !important;
+  }
+  .data-table td.td-actions .btn {
+    flex: 1 1 auto;
+    min-height: 38px;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+  }
+  .ov-progress-wrap {
+    min-width: 140px;
+    flex: 1;
+    justify-content: flex-end;
+  }
 }

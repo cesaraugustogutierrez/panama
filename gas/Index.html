@@ -20,7 +20,7 @@
         <img src="https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/rifity-logo-blanco.webp" alt="Rifity" class="brand-logo-img" />
         <span id="brandCampaignBadge" class="brand-badge">Rumbo a Panamá 2027</span>
       </a>
-      <nav class="nav-links">
+      <nav class="nav-links" id="mobileNavMenu">
         <a href="#vuelo">El Vuelo</a>
         <a href="#boletas" id="navBoletasLink">Boletas</a>
         <a href="#ganadores" id="navGanadoresLink" style="display:none;">🏆 Ganadores</a>
@@ -28,8 +28,11 @@
         <a href="#aportes" id="navAportesLink">Aportes</a>
         <a href="#nosotros" id="navNosotrosLink">¿Quién soy?</a>
         <a href="#universidad" id="navUniversidadLink">UNIAJC</a>
-        <a href="<?= appUrl ?>?page=admin" target="_top" class="btn-nav-admin">🔐 Ingresar</a>
       </nav>
+      <div class="nav-right">
+        <a href="<?= appUrl ?>?page=admin" target="_top" class="btn-nav-admin">🔐 Ingresar</a>
+        <button type="button" class="nav-toggle" id="navToggle" aria-label="Abrir menú" aria-expanded="false">☰</button>
+      </div>
     </div>
   </header>
 

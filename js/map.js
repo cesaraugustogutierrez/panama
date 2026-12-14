@@ -353,7 +353,7 @@ window.PanamaFlightMap = (function () {
     }
 
     getColombiaCharacterPos(cali, w, h) {
-      const size = w < 520 ? 118 : 156;
+      const size = w < 420 ? 86 : (w < 520 ? 108 : 156);
       const pad = size * 0.52 + 8;
       return {
         size,
@@ -363,7 +363,7 @@ window.PanamaFlightMap = (function () {
     }
 
     getPanamaCharacterPos(panama, w, h) {
-      const size = w < 520 ? 128 : 170;
+      const size = w < 420 ? 94 : (w < 520 ? 116 : 170);
       const pad = size * 0.52 + 8;
       return {
         size,
@@ -414,8 +414,11 @@ window.PanamaFlightMap = (function () {
       const parent = this.canvas.parentElement;
       if (!parent) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.max(300, parent.clientWidth || parent.getBoundingClientRect().width || 720);
-      const h = Math.max(360, Math.min(500, Math.round(w * 0.52)));
+      const rawW = parent.clientWidth || parent.getBoundingClientRect().width || 720;
+      const w = Math.max(240, Math.round(rawW));
+      const h = w < 520
+        ? Math.max(230, Math.min(300, Math.round(w * 0.72)))
+        : Math.max(360, Math.min(500, Math.round(w * 0.52)));
       this.width = w;
       this.height = h;
       this.canvas.width = Math.round(w * dpr);
@@ -635,14 +638,14 @@ window.PanamaFlightMap = (function () {
         ctx.restore();
 
         ctx.save();
-        ctx.font = '600 11px Inter, system-ui, sans-serif';
+        ctx.font = w < 480 ? '600 9px Inter, system-ui, sans-serif' : '600 11px Inter, system-ui, sans-serif';
         ctx.fillStyle = night ? 'rgba(148, 197, 255, 0.45)' : 'rgba(255, 255, 255, 0.6)';
         const pCaribe = this.project(-77.8, 10.4);
         ctx.fillText('MAR CARIBE', pCaribe.x, pCaribe.y);
         const pPac = this.project(-81.8, 5.2);
         ctx.fillText('OCÉANO PACÍFICO', pPac.x, pPac.y);
 
-        ctx.font = '700 13px Inter, system-ui, sans-serif';
+        ctx.font = w < 480 ? '700 11px Inter, system-ui, sans-serif' : '700 13px Inter, system-ui, sans-serif';
         ctx.fillStyle = night ? 'rgba(226, 232, 240, 0.5)' : 'rgba(255, 255, 255, 0.78)';
         const pColLbl = this.project(-75.2, 4.9);
         ctx.fillText('COLOMBIA', pColLbl.x, pColLbl.y);
@@ -798,7 +801,7 @@ window.PanamaFlightMap = (function () {
       } else {
         const bobY = Math.sin(this.animTime * 2.1) * 4.5;
         const tiltRad = Math.sin(this.animTime * 1.35) * 0.06; // Rotación sutil de vuelo (~±3.4°)
-        const planeSize = w < 520 ? 112 : 148;
+        const planeSize = w < 420 ? 82 : (w < 520 ? 102 : 148);
         activeAnchor = { x: activeAnchor.x, y: activeAnchor.y + bobY };
 
         ctx.save();
@@ -873,24 +876,25 @@ window.PanamaFlightMap = (function () {
       ctx.stroke();
 
       // Etiqueta pill
-      ctx.font = '700 12px Inter, system-ui, sans-serif';
+      const compactPin = this.width < 480;
+      ctx.font = compactPin ? '700 10.5px Inter, system-ui, sans-serif' : '700 12px Inter, system-ui, sans-serif';
       const textW = ctx.measureText(label).width;
-      const padX = 9;
+      const padX = compactPin ? 7 : 9;
       const boxW = textW + padX * 2;
-      const boxH = 24;
-      const bxRaw = align === 'left' ? x - boxW - 12 : x + 12;
-      const bx = Math.max(10, Math.min(this.width - boxW - 10, bxRaw));
-      const by = Math.max(10, Math.min(this.height - boxH - 10, y - boxH / 2));
+      const boxH = compactPin ? 20 : 24;
+      const bxRaw = align === 'left' ? x - boxW - 10 : x + 10;
+      const bx = Math.max(8, Math.min(this.width - boxW - 8, bxRaw));
+      const by = Math.max(8, Math.min(this.height - boxH - 8, y - boxH / 2));
 
       ctx.fillStyle = night ? 'rgba(10, 25, 55, 0.88)' : 'rgba(10, 46, 122, 0.88)';
-      this.roundRectPath(ctx, bx, by, boxW, boxH, 12);
+      this.roundRectPath(ctx, bx, by, boxW, boxH, compactPin ? 10 : 12);
       ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.28)';
       ctx.lineWidth = 1;
       ctx.stroke();
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(label, bx + padX, by + 16);
+      ctx.fillText(label, bx + padX, by + (compactPin ? 13.5 : 16));
       ctx.restore();
     }
 
@@ -928,11 +932,12 @@ window.PanamaFlightMap = (function () {
       const w1 = ctx.measureText(title).width;
       ctx.font = '500 11px Inter, system-ui, sans-serif';
       const w2 = ctx.measureText(sub).width;
-      const bw = Math.max(w1, w2) + 24;
+      const bw = Math.min(Math.max(w1, w2) + 24, this.width - 20);
       const bh = 46;
-      let bx = Math.max(12, Math.min(this.width - bw - 12, anchor.x - bw / 2));
+      const maxTextW = Math.max(40, bw - 24);
+      let bx = Math.max(10, Math.min(this.width - bw - 10, anchor.x - bw / 2));
       let by = anchor.y - bh - 36;
-      if (by < 12) by = anchor.y + 34;
+      if (by < 10) by = anchor.y + 34;
 
       ctx.fillStyle = night ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.96)';
       this.roundRectPath(ctx, bx, by, bw, bh, 10);
@@ -943,11 +948,11 @@ window.PanamaFlightMap = (function () {
 
       ctx.fillStyle = night ? '#F8FAFC' : '#0A2E7A';
       ctx.font = '700 12px Inter, system-ui, sans-serif';
-      ctx.fillText(title, bx + 12, by + 19);
+      ctx.fillText(title, bx + 12, by + 19, maxTextW);
 
       ctx.fillStyle = night ? '#CBD5E1' : '#475569';
       ctx.font = '500 11px Inter, system-ui, sans-serif';
-      ctx.fillText(sub, bx + 12, by + 35);
+      ctx.fillText(sub, bx + 12, by + 35, maxTextW);
       ctx.restore();
     }
 

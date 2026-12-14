@@ -48,6 +48,12 @@
       background: rgba(255, 255, 255, 0.78);
       color: #0F172A;
     }
+    @media (max-width: 640px) {
+      .demo-top-ribbon { padding: 8px 0; font-size: 0.76rem; line-height: 1.35; }
+      .demo-top-ribbon-inner { gap: 8px; }
+      .demo-ribbon-actions { width: 100%; }
+      .demo-pill-btn { flex: 1; justify-content: center; padding: 7px 10px; font-size: 0.76rem; }
+    }
   </style>
 </head>
 <body>
@@ -70,7 +76,7 @@
         <img src="img/rifity-logo-blanco.webp" alt="Rifity" class="brand-logo-img" />
         <span class="brand-badge">Demo · Panamá 2027</span>
       </a>
-      <nav class="nav-links">
+      <nav class="nav-links" id="mobileNavMenu">
         <a href="#vuelo">El Vuelo</a>
         <a href="#boletas">Boletas</a>
         <a href="#ganadores">🏆 Ganadores</a>
@@ -78,8 +84,11 @@
         <a href="#aportes">Aportes</a>
         <a href="#nosotros">Nuestra Historia</a>
         <a href="#universidad">UNIAJC</a>
-        <a href="./" class="btn-nav-admin">← Volver a Rifity</a>
       </nav>
+      <div class="nav-right">
+        <a href="./" class="btn-nav-admin">← Volver a Rifity</a>
+        <button type="button" class="nav-toggle" id="navToggle" aria-label="Abrir menú" aria-expanded="false">☰</button>
+      </div>
     </div>
   </header>
 
