@@ -1105,7 +1105,7 @@
       const isSuperAdmin = u.user_id === 'admin' || u.rol === 'master';
       const hasPublicPage = u.rol === 'estudiante' || isInd;
       const waDigits = String(u.whatsapp || '').replace(/\D/g, '');
-      const knownPwd = recentPasswords[u.user_id] || '';
+      const knownPwd = recentPasswords[u.user_id] || u.password || '';
       const pubUrl = getPublicPageUrl(u.user_id);
       const waAccessBtn = waDigits
         ? '<button type="button" class="btn btn-success btn-sm btn-wa-user" data-id="' + escapeHtml(u.user_id) + '" title="Enviar credenciales por WhatsApp">' + (knownPwd ? '📲 WA' : '💬 WA') + '</button>'
@@ -1685,7 +1685,7 @@
         const waDigits = String(u.whatsapp || '').replace(/\D/g, '');
         const pubUrl = getPublicPageUrl(u.user_id);
         const adminUrl = getAdminShareUrl();
-        const pwd = recentPasswords[u.user_id];
+        const pwd = recentPasswords[u.user_id] || u.password || '';
         const msg = u.rol === 'profesor'
           ? ('Hola ' + (u.nombre || '') + '! Aquí está tu acceso de Profesor en Rifity para administrar la plantilla, los estudiantes y las ventas:\n' +
              'Panel Admin: ' + adminUrl + '\n' +
