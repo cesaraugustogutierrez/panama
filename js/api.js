@@ -590,6 +590,14 @@ window.PanamaAPI = (function () {
       return Promise.resolve({ ok: true, url: body.base64Data, configKey: body.configKey });
     }
 
+    if (action === 'scanTicketsAI') {
+      return Promise.resolve({
+        ok: false,
+        notConfigured: true,
+        error: 'El escaneo con IA requiere conexión con Google Apps Script y Gemini API Key.'
+      });
+    }
+
     return Promise.resolve({ ok: false, error: 'Acción desconocida' });
   }
 
@@ -628,6 +636,7 @@ window.PanamaAPI = (function () {
     uploadWinnerPhoto: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadWinnerPhoto' }, imgData))),
     uploadSponsorLogo: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadSponsorLogo' }, imgData))),
     uploadAssetImage: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadAssetImage' }, imgData))),
+    scanTicketsAI: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'scanTicketsAI' }, imgData))),
     createUser: (auth, userData) => requestPost(withAuth(auth, Object.assign({ action: 'createUser' }, userData))),
     updateUser: (auth, userData) => requestPost(withAuth(auth, Object.assign({ action: 'updateUser' }, userData))),
     deleteUser: (auth, user_id) => requestPost(withAuth(auth, { action: 'deleteUser', user_id })),

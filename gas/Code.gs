@@ -72,8 +72,61 @@ const CAMPAIGN_TEMPLATE_KEYS = [
   'mision_imagen_url', 'mision_tag', 'mision_titulo', 'mision_descripcion',
   'mision_fecha', 'mision_dirigido', 'mision_duracion', 'mision_enfoque',
   'terminos_titulo', 'terminos_subtitulo', 'terminos_premios',
-  'terminos_sorteos', 'terminos_reclamo', 'terminos_generales'
+  'terminos_sorteos', 'terminos_reclamo', 'terminos_generales',
+  'ia_boletas_prompt'
 ];
+
+const DEFAULT_AI_TICKET_PROMPT = [
+  'Eres un lector experto de boletas de rifa colombianas. Analiza cuidadosamente la imagen proporcionada (puede estar vertical, horizontal o rotada 90/180/270 grados, y puede mostrar 1 boleta o varias boletas juntas sobre una superficie).',
+  '',
+  'ESTRUCTURA EXACTA DE CADA BOLETA FÍSICA:',
+  '- La boleta es de papel color azul claro/medio y los números ganadores están impresos en tinta ROJA precedidos por "Nº" (o "No.").',
+  '- Cada boleta física tiene DOS secciones con texto orientado de forma PERPENDICULAR entre sí (una sección en sentido vertical y la otra en sentido horizontal):',
+  '  1) DESPRENDIBLE (talón izquierdo/lateral): contiene campos "Nombre:", "Dirección", "Debe", "Pagó" y 3 números rojos de 4 dígitos.',
+  '  2) CUERPO DE LA BOLETA: contiene título ("Gran Rifa"), descripción del premio, "Valor Bono", fecha del sorteo, "Responsables" y LOS MISMOS 3 números rojos de 4 dígitos repetidos.',
+  '',
+  'REGLAS OBLIGATORIAS DE EXTRACCIÓN:',
+  '1) Por cada boleta física debes devolver EXACTAMENTE 3 oportunidades únicas de 4 dígitos (NUNCA devuelvas 6 números por boleta ni repitas el mismo número dentro de una boleta).',
+  '2) Usa la repetición entre desprendible y cuerpo para confirmar cada dígito si alguno se ve borroso, cortado o con sombra. Si en la foto solo se ve el desprendible o solo el cuerpo de una boleta, extrae igualmente sus 3 números rojos.',
+  '3) Si hay VARIAS boletas físicas en la misma foto, sepáralas estrictamente una por una usando los bordes de corte o pares desprendible+cuerpo. JAMÁS mezcles números de una boleta con los de otra.',
+  '4) IGNORA SIEMPRE cualquier número que NO sea una oportunidad en tinta roja con "Nº", como: valor ("$ 40.000", "40000"), duración ("4", "3"), fechas ("16", "2027"), "3 oportunidades", teléfonos/celulares ("315 447 9776") o números manuscritos.',
+  '5) Conserva siempre los ceros a la izquierda (ejemplo: "0539", "0042").',
+  '',
+  'Devuelve ÚNICAMENTE un JSON válido con esta estructura exacta (sin texto adicional):',
+  '{"boletas":[{"numeros":["3001","5922","8753"],"confianza":"alta","nota":""}]}',
+  'Si algún dígito es ilegible, usa "?" en su lugar (ej. "30?1"), pon confianza "baja" y explica brevemente en "nota". Si no hay ninguna boleta legible en la foto, devuelve {"boletas":[]}.'
+].join('\n');
+
+const ALLOWED_GEMINI_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-pro',
+  'gemini-2.0-flash'
+];
+
+function getGeminiConfig() {
+  const props = PropertiesService.getScriptProperties();
+  const apiKey = String(props.getProperty('GEMINI_API_KEY') || '').trim();
+  const rawModel = String(props.getProperty('GEMINI_MODEL') || 'gemini-2.5-flash').trim();
+  const model = ALLOWED_GEMINI_MODELS.indexOf(rawModel) !== -1 ? rawModel : 'gemini-2.5-flash';
+  return { apiKey: apiKey, model: model };
+}
+
+function maskApiKey(key) {
+  const clean = String(key || '').trim();
+  if (!clean) return '';
+  if (clean.length <= 6) return '••••';
+  return '••••' + clean.slice(-4);
+}
+
+/**
+ * Ejecuta esta función una sola vez desde el editor de Apps Script
+ * para autorizar el permiso de salida HTTP (UrlFetchApp) hacia Gemini.
+ */
+function autorizarPermisosIA() {
+  UrlFetchApp.fetch('https://generativelanguage.googleapis.com/', { muteHttpExceptions: true });
+  return 'Permisos de IA autorizados correctamente.';
+}
 
 const GANADORES_HEADERS = [
   'id',
@@ -1760,6 +1813,7 @@ function doPost(e) {
       };
 
       if (isMaster) {
+        const gemCfg = getGeminiConfig();
         return jsonResponse({
           ok: true,
           user: publicUser,
@@ -1768,7 +1822,12 @@ function doPost(e) {
           users: getAllUsers(sheets.shUsuarios),
           hasPurgeTrigger: hasPurgeTriggerInstalled(),
           config: {
-            creator_whatsapp: cfg.creator_whatsapp || OFFICIAL_WHATSAPP_NUMBER
+            creator_whatsapp: cfg.creator_whatsapp || OFFICIAL_WHATSAPP_NUMBER,
+            gemini_configured: Boolean(gemCfg.apiKey),
+            gemini_key_mask: maskApiKey(gemCfg.apiKey),
+            gemini_model: gemCfg.model,
+            ia_boletas_prompt: cfg.ia_boletas_prompt || '',
+            default_ia_boletas_prompt: DEFAULT_AI_TICKET_PROMPT
           }
         });
       }
@@ -1790,7 +1849,9 @@ function doPost(e) {
         });
       }
 
+      const gemCfgSeller = getGeminiConfig();
       const userCfg = buildConfigForUser(sheets, cfg, activeUser, userCamp);
+      userCfg.ai_scan_enabled = Boolean(gemCfgSeller.apiKey);
       const tickets = getAllTickets(sheets.shBoletas, activeUser.user_id);
       const donations = getAllDonations(sheets.shAportes, activeUser.user_id);
       const stats = computeStats(tickets, donations, userCfg);
@@ -1833,7 +1894,7 @@ function doPost(e) {
     if (['saveWinner', 'deleteWinner', 'uploadWinnerPhoto'].indexOf(action) !== -1 && !isMaster && !isProfessor && !isPersonal) {
       return jsonResponse({ ok: false, error: 'Solo el Administrador o Profesor puede gestionar ganadores.' });
     }
-    if (['addTickets', 'updateTicket', 'deleteTicket', 'clearAllTickets', 'saveDonation', 'deleteDonation', 'uploadPlaneImage', 'uploadAssetImage'].indexOf(action) !== -1) {
+    if (['addTickets', 'updateTicket', 'deleteTicket', 'clearAllTickets', 'saveDonation', 'deleteDonation', 'uploadPlaneImage', 'uploadAssetImage', 'scanTicketsAI'].indexOf(action) !== -1) {
       if (isMaster || isProfessor) {
         return jsonResponse({ ok: false, error: 'Esta acción es exclusiva de los perfiles vendedores (Estudiante o Rifa Personal).' });
       }
@@ -1925,6 +1986,10 @@ function doPost(e) {
 
     if (action === 'uploadAssetImage') {
       return handleUploadAssetImage(sheets, body, activeUser);
+    }
+
+    if (action === 'scanTicketsAI') {
+      return handleScanTicketsAI(sheets, cfg, body, activeUser);
     }
 
     return jsonResponse({ ok: false, error: 'Acción POST no reconocida: ' + action });
@@ -2298,11 +2363,26 @@ function handleUpdateConfig(sheets, body, activeUser) {
     if (updates.creator_whatsapp !== undefined) {
       filtered.creator_whatsapp = String(updates.creator_whatsapp).trim();
     }
+    if (updates.ia_boletas_prompt !== undefined) {
+      filtered.ia_boletas_prompt = String(updates.ia_boletas_prompt || '').trim();
+    }
     if (updates.admin_pin !== undefined && String(updates.admin_pin).trim() !== '') {
       filtered.admin_pin = String(updates.admin_pin).trim();
     }
     if (Object.keys(filtered).length > 0) {
       saveConfigMap(sheets.shConfig, filtered);
+    }
+    const props = PropertiesService.getScriptProperties();
+    if (updates.clear_gemini_api_key === true || String(updates.clear_gemini_api_key) === 'true') {
+      props.deleteProperty('GEMINI_API_KEY');
+    } else if (updates.gemini_api_key !== undefined && String(updates.gemini_api_key).trim() !== '') {
+      props.setProperty('GEMINI_API_KEY', String(updates.gemini_api_key).trim());
+    }
+    if (updates.gemini_model !== undefined) {
+      const m = String(updates.gemini_model || '').trim();
+      if (ALLOWED_GEMINI_MODELS.indexOf(m) !== -1) {
+        props.setProperty('GEMINI_MODEL', m);
+      }
     }
     if (filtered.admin_pin) {
       const users = getAllUsers(sheets.shUsuarios);
@@ -2872,4 +2952,183 @@ function handleUploadCampaignAsset(sheets, body, activeUser) {
   }
 
   return jsonResponse({ ok: true, url: url, assetKey: assetKey, message: 'Imagen de plantilla subida.' });
+}
+
+function handleScanTicketsAI(sheets, cfg, body, activeUser) {
+  const gemCfg = getGeminiConfig();
+  if (!gemCfg.apiKey) {
+    return jsonResponse({
+      ok: false,
+      notConfigured: true,
+      error: 'El escaneo con IA aún no está activado. El Super Admin debe configurar la Gemini API Key en Plataforma.'
+    });
+  }
+
+  const rawBase64 = String(body.base64Data || '').trim();
+  const cleanBase64 = rawBase64.indexOf(',') > -1 ? rawBase64.split(',')[1] : rawBase64;
+  const mimeType = String(body.mimeType || 'image/jpeg').trim() || 'image/jpeg';
+
+  if (!cleanBase64) {
+    return jsonResponse({ ok: false, error: 'No se recibió ninguna imagen para analizar.' });
+  }
+
+  const campaigns = getAllCampaigns(sheets.shCampanas);
+  const userCamp = activeUser
+    ? (findCampaign(campaigns, activeUser.campaign_id) || findCampaign(campaigns, DEFAULT_CAMPAIGN_ID))
+    : null;
+  const userCfg = buildConfigForUser(sheets, cfg, activeUser, userCamp);
+  const promptText = String(
+    userCfg.ia_boletas_prompt || cfg.ia_boletas_prompt || DEFAULT_AI_TICKET_PROMPT
+  ).trim() || DEFAULT_AI_TICKET_PROMPT;
+
+  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+    encodeURIComponent(gemCfg.model) +
+    ':generateContent?key=' +
+    encodeURIComponent(gemCfg.apiKey);
+
+  const payloadObj = {
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          { text: promptText },
+          {
+            inline_data: {
+              mime_type: mimeType,
+              data: cleanBase64
+            }
+          }
+        ]
+      }
+    ],
+    generationConfig: {
+      temperature: 0.1,
+      responseMimeType: 'application/json'
+    }
+  };
+
+  var resp;
+  try {
+    resp = UrlFetchApp.fetch(endpoint, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify(payloadObj),
+      muteHttpExceptions: true
+    });
+  } catch (fetchErr) {
+    const msg = String(fetchErr && fetchErr.message ? fetchErr.message : fetchErr);
+    if (/permission|urlfetchapp|script\.external_request/i.test(msg)) {
+      return jsonResponse({
+        ok: false,
+        error: 'Falta autorizar el permiso de salida HTTP en Apps Script. Abre Code.gs y ejecuta una vez la función "autorizarPermisosIA".'
+      });
+    }
+    return jsonResponse({ ok: false, error: 'Error conectando con Gemini: ' + msg });
+  }
+
+  const code = resp.getResponseCode();
+  const respText = resp.getContentText();
+
+  if (code === 429) {
+    return jsonResponse({
+      ok: false,
+      rateLimited: true,
+      error: 'Límite temporal de peticiones de Gemini alcanzado. Reintentando en unos segundos...'
+    });
+  }
+
+  if (code >= 400) {
+    var apiErrMsg = 'HTTP ' + code;
+    try {
+      const errJson = JSON.parse(respText);
+      if (errJson && errJson.error && errJson.error.message) {
+        apiErrMsg = errJson.error.message;
+      }
+    } catch (e) {}
+    return jsonResponse({ ok: false, error: 'Error de Gemini (' + code + '): ' + apiErrMsg });
+  }
+
+  var parsedResp;
+  try {
+    parsedResp = JSON.parse(respText);
+  } catch (e) {
+    return jsonResponse({ ok: false, error: 'Respuesta inválida de Gemini.' });
+  }
+
+  const parts = (parsedResp && parsedResp.candidates && parsedResp.candidates[0] &&
+    parsedResp.candidates[0].content && parsedResp.candidates[0].content.parts) || [];
+  var rawModelText = '';
+  for (var i = 0; i < parts.length; i++) {
+    if (parts[i] && parts[i].text) rawModelText += parts[i].text;
+  }
+
+  rawModelText = String(rawModelText || '')
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  var extracted;
+  try {
+    extracted = JSON.parse(rawModelText);
+  } catch (e) {
+    const jsonMatch = rawModelText.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        extracted = JSON.parse(jsonMatch[0]);
+      } catch (e2) {
+        extracted = null;
+      }
+    }
+  }
+
+  const rawTickets = (extracted && Array.isArray(extracted.boletas))
+    ? extracted.boletas
+    : (Array.isArray(extracted) ? extracted : []);
+
+  const sanitized = [];
+  for (var t = 0; t < rawTickets.length; t++) {
+    const item = rawTickets[t] || {};
+    const rawNums = Array.isArray(item.numeros)
+      ? item.numeros
+      : (typeof item === 'string' ? item.split(/[\/\-|,;\s]+/) : []);
+
+    const uniqueNums = [];
+    const seenInTicket = {};
+    for (var n = 0; n < rawNums.length; n++) {
+      const cleaned = String(rawNums[n] || '').replace(/[^0-9?]/g, '').trim();
+      if (!cleaned) continue;
+      if (seenInTicket[cleaned]) continue;
+      seenInTicket[cleaned] = true;
+      uniqueNums.push(cleaned);
+      if (uniqueNums.length >= 3) break;
+    }
+
+    if (uniqueNums.length === 0) continue;
+
+    while (uniqueNums.length < 3) {
+      uniqueNums.push('');
+    }
+
+    const allValid4 = uniqueNums.every(function (num) { return /^\d{4}$/.test(num); });
+    var conf = String(item.confianza || 'alta').toLowerCase();
+    if (conf !== 'alta' && conf !== 'media' && conf !== 'baja') conf = 'media';
+    var nota = String(item.nota || '').trim();
+
+    if (!allValid4) {
+      conf = 'baja';
+      if (!nota) nota = 'Falta completar o confirmar algún dígito de 4 cifras.';
+    }
+
+    sanitized.push({
+      numeros: uniqueNums,
+      confianza: conf,
+      nota: nota
+    });
+  }
+
+  return jsonResponse({
+    ok: true,
+    boletas: sanitized,
+    model: gemCfg.model
+  });
 }

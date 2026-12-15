@@ -27,6 +27,11 @@
   };
   let currentWinnerPhotos = [];
   let currentPlans = [];
+  let defaultAiPromptText = '';
+  let aiScannedRows = [];
+  let aiScanRunning = false;
+  let aiScanAborted = false;
+  let refreshAiResultsHook = null;
 
   function saveAdminSession(user, pin) {
     adminAuth = { user: String(user || 'admin').trim().toLowerCase(), pin: String(pin || '') };
@@ -543,6 +548,45 @@
           canvas.height = h;
           canvas.getContext('2d').drawImage(img, 0, 0, w, h);
           resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function compressPhotoForAI(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Error leyendo archivo'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Imagen no válida'));
+        img.onload = () => {
+          const maxDim = 1600;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const base64Data = canvas.toDataURL('image/jpeg', 0.86);
+
+          const thumbMax = 180;
+          const tScale = Math.min(1, thumbMax / Math.max(img.width, img.height));
+          const tw = Math.max(1, Math.round(img.width * tScale));
+          const th = Math.max(1, Math.round(img.height * tScale));
+          const tCanvas = document.createElement('canvas');
+          tCanvas.width = tw;
+          tCanvas.height = th;
+          tCanvas.getContext('2d').drawImage(img, 0, 0, tw, th);
+          const thumbUrl = tCanvas.toDataURL('image/jpeg', 0.72);
+
+          resolve({ base64Data, thumbUrl, previewUrl: base64Data });
         };
         img.src = reader.result;
       };
@@ -1255,6 +1299,27 @@
     if (isMasterRole()) {
       const waEl = document.getElementById('cfgCreatorWhatsapp');
       if (waEl) waEl.value = c.creator_whatsapp || '573188741217';
+      const gemBadge = document.getElementById('geminiKeyStatusBadge');
+      const clearGemBtn = document.getElementById('btnClearGeminiKey');
+      if (gemBadge) {
+        if (c.gemini_configured) {
+          gemBadge.className = 'gemini-status-badge gemini-status-ok';
+          gemBadge.textContent = '✅ API Key configurada (' + (c.gemini_key_mask || '••••') + ')';
+        } else {
+          gemBadge.className = 'gemini-status-badge gemini-status-off';
+          gemBadge.textContent = '⚠️ API Key sin configurar';
+        }
+      }
+      if (clearGemBtn) {
+        clearGemBtn.style.display = c.gemini_configured ? 'inline-flex' : 'none';
+      }
+      const gemKeyInput = document.getElementById('cfgGeminiApiKey');
+      if (gemKeyInput) gemKeyInput.value = '';
+      const gemModelEl = document.getElementById('cfgGeminiModel');
+      if (gemModelEl && c.gemini_model) gemModelEl.value = c.gemini_model;
+      const aiPromptEl = document.getElementById('cfgAiTicketPrompt');
+      if (aiPromptEl) aiPromptEl.value = c.ia_boletas_prompt || '';
+      defaultAiPromptText = c.default_ia_boletas_prompt || '';
       return;
     }
 
@@ -1297,6 +1362,14 @@
       document.getElementById('couplePhotoPreview'),
       c.foto_pareja_url || (window.PANAMA_CONFIG.DEFAULT_USER_PHOTO_PLACEHOLDER || d.DEFAULT_USER_PHOTO_PLACEHOLDER || 'img/tu-foto-aqui.svg')
     );
+
+    const aiNoticeEl = document.getElementById('aiScanConfigNotice');
+    if (aiNoticeEl) {
+      aiNoticeEl.style.display = (c.ai_scan_enabled === false) ? 'block' : 'none';
+    }
+    if (typeof refreshAiResultsHook === 'function') {
+      refreshAiResultsHook();
+    }
 
     renderSellerPlansSummary();
     renderTicketQuotaBanner();
@@ -2124,6 +2197,409 @@
       b.addEventListener('click', () => closeModal(b.dataset.close));
     });
 
+    // Escaneo de boletas con IA (Gemini Vision)
+    const aiFilesInput = document.getElementById('aiTicketFiles');
+    const aiFilesCountLabel = document.getElementById('aiFilesCountLabel');
+    const btnStartAiScan = document.getElementById('btnStartAiScan');
+    const btnCancelAiScan = document.getElementById('btnCancelAiScan');
+    const aiProgressWrap = document.getElementById('aiScanProgressWrap');
+    const aiStatusText = document.getElementById('aiScanStatusText');
+    const aiPctText = document.getElementById('aiScanPctText');
+    const aiProgressFill = document.getElementById('aiScanProgressFill');
+    const aiResultsWrap = document.getElementById('aiScanResultsWrap');
+    const aiSummaryEl = document.getElementById('aiScanSummary');
+    const aiSelectAllChk = document.getElementById('aiSelectAllChk');
+    const aiResultsBody = document.getElementById('aiScanResultsBody');
+    const btnAiSaveSelected = document.getElementById('btnAiSaveSelected');
+    const btnAiCopyToBulk = document.getElementById('btnAiCopyToBulk');
+    const btnAiClearResults = document.getElementById('btnAiClearResults');
+
+    function isFourDigitNum(val) {
+      return /^\d{4}$/.test(String(val || '').trim());
+    }
+
+    function evaluateAiRows() {
+      const existingOpps = new Set();
+      (adminData.tickets || []).forEach((t) => {
+        if (t.numero) existingOpps.add(String(t.numero).trim());
+        if (t.numero2) existingOpps.add(String(t.numero2).trim());
+        if (t.numero3) existingOpps.add(String(t.numero3).trim());
+      });
+
+      const batchOpps = new Set();
+      aiScannedRows.forEach((row) => {
+        const nums = [row.n1, row.n2, row.n3].map((v) => String(v || '').trim());
+        const validNums = nums.filter(isFourDigitNum);
+        const allValid = validNums.length === 3;
+        const uniqueInTicket = new Set(validNums).size === validNums.length;
+
+        const dupExisting = nums.filter((n) => n && existingOpps.has(n));
+        const dupBatch = nums.filter((n) => n && batchOpps.has(n));
+
+        nums.forEach((n) => {
+          if (isFourDigitNum(n)) batchOpps.add(n);
+        });
+
+        row._invalid1 = !isFourDigitNum(nums[0]);
+        row._invalid2 = !isFourDigitNum(nums[1]);
+        row._invalid3 = !isFourDigitNum(nums[2]);
+
+        if (!allValid || !uniqueInTicket) {
+          row.statusType = 'warn';
+          row.statusLabel = !uniqueInTicket ? '⚠️ Repetido interno' : '⚠️ Revisar dígitos';
+          row.autoNote = !uniqueInTicket
+            ? 'Una boleta no puede repetir la misma oportunidad.'
+            : (row.nota || 'Completa o corrige los 4 dígitos.');
+        } else if (dupExisting.length > 0 || dupBatch.length > 0) {
+          row.statusType = 'dup';
+          row.statusLabel = '🔁 Duplicada';
+          row.autoNote = dupExisting.length > 0
+            ? 'Ya cargada en tus boletas (' + dupExisting.join(', ') + ')'
+            : 'Repetida con otra boleta escaneada (' + dupBatch.join(', ') + ')';
+          if (!row._userToggled) row.selected = false;
+        } else if (row.confianza === 'baja') {
+          row.statusType = 'warn';
+          row.statusLabel = '⚠️ Confianza baja';
+          row.autoNote = row.nota || 'Verifica los números en la foto.';
+        } else {
+          row.statusType = 'ok';
+          row.statusLabel = '✅ Lista';
+          row.autoNote = row.nota || '';
+        }
+      });
+    }
+
+    function renderAiResults() {
+      if (!aiResultsWrap || !aiResultsBody) return;
+      if (aiScannedRows.length === 0) {
+        aiResultsWrap.style.display = 'none';
+        aiResultsBody.innerHTML = '';
+        return;
+      }
+
+      evaluateAiRows();
+      aiResultsWrap.style.display = 'block';
+
+      let okCount = 0;
+      let warnCount = 0;
+      let dupCount = 0;
+      let selCount = 0;
+      aiScannedRows.forEach((r) => {
+        if (r.statusType === 'ok') okCount++;
+        else if (r.statusType === 'warn') warnCount++;
+        else dupCount++;
+        if (r.selected) selCount++;
+      });
+
+      if (aiSummaryEl) {
+        aiSummaryEl.innerHTML =
+          '<span class="ai-summary-pill">🎟️ Detectadas: ' + aiScannedRows.length + '</span>' +
+          '<span class="ai-summary-pill ok">✅ Listas: ' + okCount + '</span>' +
+          (warnCount ? '<span class="ai-summary-pill warn">⚠️ Revisar: ' + warnCount + '</span>' : '') +
+          (dupCount ? '<span class="ai-summary-pill dup">🔁 Duplicadas: ' + dupCount + '</span>' : '') +
+          '<span class="ai-summary-pill">☑️ Seleccionadas: ' + selCount + '</span>';
+      }
+
+      if (aiSelectAllChk) {
+        aiSelectAllChk.checked = selCount > 0 && selCount === aiScannedRows.length;
+        aiSelectAllChk.indeterminate = selCount > 0 && selCount < aiScannedRows.length;
+      }
+      if (btnAiSaveSelected) {
+        btnAiSaveSelected.textContent = '✅ Guardar seleccionadas (' + selCount + ')';
+        btnAiSaveSelected.disabled = selCount === 0 || aiScanRunning;
+      }
+
+      aiResultsBody.innerHTML = aiScannedRows.map((r) => {
+        const badgeCls = r.statusType === 'ok'
+          ? 'ai-status-ok'
+          : (r.statusType === 'dup' ? 'ai-status-dup' : 'ai-status-warn');
+        return `<tr data-ai-id="${escapeHtml(r.id)}">
+          <td data-label="Incluir" style="text-align:center;">
+            <input type="checkbox" class="ai-row-chk" data-ai-id="${escapeHtml(r.id)}" ${r.selected ? 'checked' : ''} />
+          </td>
+          <td data-label="Foto">
+            <img class="ai-scan-thumb" data-ai-id="${escapeHtml(r.id)}" src="${escapeHtml(r.thumbUrl)}" alt="${escapeHtml(r.fileName)}" title="Clic para ampliar foto" />
+            <div style="font-size:0.7rem;color:var(--text-muted);max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;">${escapeHtml(r.fileName)}</div>
+          </td>
+          <td data-label="Oportunidad 1">
+            <input type="text" maxlength="4" inputmode="numeric" class="ai-num-input ${r._invalid1 ? 'is-invalid' : ''}" data-ai-id="${escapeHtml(r.id)}" data-field="n1" value="${escapeHtml(r.n1)}" placeholder="0000" />
+          </td>
+          <td data-label="Oportunidad 2">
+            <input type="text" maxlength="4" inputmode="numeric" class="ai-num-input ${r._invalid2 ? 'is-invalid' : ''}" data-ai-id="${escapeHtml(r.id)}" data-field="n2" value="${escapeHtml(r.n2)}" placeholder="0000" />
+          </td>
+          <td data-label="Oportunidad 3">
+            <input type="text" maxlength="4" inputmode="numeric" class="ai-num-input ${r._invalid3 ? 'is-invalid' : ''}" data-ai-id="${escapeHtml(r.id)}" data-field="n3" value="${escapeHtml(r.n3)}" placeholder="0000" />
+          </td>
+          <td data-label="Estado">
+            <span class="ai-status-badge ${badgeCls}">${escapeHtml(r.statusLabel)}</span>
+            ${r.autoNote ? `<div class="ai-row-note">${escapeHtml(r.autoNote)}</div>` : ''}
+          </td>
+          <td data-label="Quitar" style="text-align:center;">
+            <button type="button" class="btn btn-danger btn-sm btn-ai-remove" data-ai-id="${escapeHtml(r.id)}" title="Quitar fila">✕</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+    refreshAiResultsHook = () => {
+      if (aiScannedRows.length > 0) renderAiResults();
+    };
+
+    if (aiFilesInput && aiFilesCountLabel) {
+      aiFilesInput.addEventListener('change', () => {
+        const count = (aiFilesInput.files && aiFilesInput.files.length) || 0;
+        aiFilesCountLabel.textContent = count > 0
+          ? (count + (count === 1 ? ' foto seleccionada' : ' fotos seleccionadas'))
+          : 'Ninguna foto seleccionada (puedes elegir 40 o más)';
+      });
+    }
+
+    if (aiSelectAllChk) {
+      aiSelectAllChk.addEventListener('change', () => {
+        const checked = Boolean(aiSelectAllChk.checked);
+        aiScannedRows.forEach((r) => {
+          r.selected = checked;
+          r._userToggled = true;
+        });
+        renderAiResults();
+      });
+    }
+
+    if (aiResultsBody) {
+      aiResultsBody.addEventListener('change', (e) => {
+        const chk = e.target.closest('.ai-row-chk');
+        if (chk) {
+          const row = aiScannedRows.find((r) => r.id === chk.dataset.aiId);
+          if (row) {
+            row.selected = Boolean(chk.checked);
+            row._userToggled = true;
+            renderAiResults();
+          }
+        }
+      });
+
+      aiResultsBody.addEventListener('input', (e) => {
+        const inp = e.target.closest('.ai-num-input');
+        if (!inp) return;
+        const row = aiScannedRows.find((r) => r.id === inp.dataset.aiId);
+        if (!row) return;
+        row[inp.dataset.field] = inp.value.replace(/[^0-9?]/g, '').slice(0, 4);
+        inp.value = row[inp.dataset.field];
+        evaluateAiRows();
+        inp.classList.toggle('is-invalid', !isFourDigitNum(inp.value));
+        const tr = inp.closest('tr');
+        if (tr) {
+          const badgeEl = tr.querySelector('.ai-status-badge');
+          const noteEl = tr.querySelector('.ai-row-note');
+          if (badgeEl) {
+            badgeEl.className = 'ai-status-badge ' + (row.statusType === 'ok'
+              ? 'ai-status-ok'
+              : (row.statusType === 'dup' ? 'ai-status-dup' : 'ai-status-warn'));
+            badgeEl.textContent = row.statusLabel;
+          }
+          if (noteEl) noteEl.textContent = row.autoNote || '';
+        }
+      });
+
+      aiResultsBody.addEventListener('click', (e) => {
+        const rmBtn = e.target.closest('.btn-ai-remove');
+        if (rmBtn) {
+          aiScannedRows = aiScannedRows.filter((r) => r.id !== rmBtn.dataset.aiId);
+          renderAiResults();
+          return;
+        }
+        const thumb = e.target.closest('.ai-scan-thumb');
+        if (thumb) {
+          const row = aiScannedRows.find((r) => r.id === thumb.dataset.aiId);
+          if (!row) return;
+          const zoomTitle = document.getElementById('aiPhotoZoomTitle');
+          const zoomImg = document.getElementById('aiPhotoZoomImg');
+          if (zoomTitle) zoomTitle.textContent = row.fileName + ' · ' + [row.n1, row.n2, row.n3].filter(Boolean).join(' / ');
+          if (zoomImg) zoomImg.src = row.previewUrl || row.thumbUrl;
+          openModal('aiPhotoZoomModal');
+        }
+      });
+    }
+
+    if (btnCancelAiScan) {
+      btnCancelAiScan.addEventListener('click', () => {
+        aiScanAborted = true;
+        btnCancelAiScan.disabled = true;
+        if (aiStatusText) aiStatusText.textContent = 'Deteniendo al terminar la foto actual...';
+      });
+    }
+
+    if (btnStartAiScan) {
+      btnStartAiScan.addEventListener('click', async () => {
+        const files = Array.from((aiFilesInput && aiFilesInput.files) || []);
+        if (files.length === 0) return showToast('Selecciona al menos una foto de boleta.');
+        if (aiScanRunning) return;
+
+        aiScanRunning = true;
+        aiScanAborted = false;
+        btnStartAiScan.disabled = true;
+        if (btnCancelAiScan) {
+          btnCancelAiScan.style.display = 'inline-flex';
+          btnCancelAiScan.disabled = false;
+        }
+        if (aiProgressWrap) aiProgressWrap.style.display = 'block';
+
+        let addedInRun = 0;
+        let emptyPhotos = 0;
+        let errorCount = 0;
+
+        try {
+          for (let i = 0; i < files.length; i++) {
+            if (aiScanAborted) break;
+            const file = files[i];
+            const pct = Math.round((i / files.length) * 100);
+            if (aiStatusText) aiStatusText.textContent = 'Analizando foto ' + (i + 1) + ' de ' + files.length + ' (' + file.name + ')...';
+            if (aiPctText) aiPctText.textContent = pct + '%';
+            if (aiProgressFill) aiProgressFill.style.width = pct + '%';
+
+            let compressed;
+            try {
+              compressed = await compressPhotoForAI(file);
+            } catch (err) {
+              errorCount++;
+              continue;
+            }
+
+            let res = null;
+            for (let attempt = 0; attempt < 3; attempt++) {
+              if (aiScanAborted) break;
+              res = await window.PanamaAPI.scanTicketsAI(adminAuth, {
+                base64Data: compressed.base64Data,
+                mimeType: 'image/jpeg',
+                fileName: file.name
+              });
+              if (res && res.rateLimited && attempt < 2) {
+                if (aiStatusText) aiStatusText.textContent = 'Cuota temporal alcanzada, reintentando foto ' + (i + 1) + ' en 5s...';
+                await new Promise((resolve) => setTimeout(resolve, 5000));
+                continue;
+              }
+              break;
+            }
+
+            if (aiScanAborted) break;
+            if (!res || !res.ok) {
+              if (res && res.notConfigured) {
+                showToast(res.error || 'Falta configurar Gemini API Key en Super Admin.');
+                break;
+              }
+              errorCount++;
+              showToast((res && res.error) || ('No se pudo leer ' + file.name));
+              continue;
+            }
+
+            const found = Array.isArray(res.boletas) ? res.boletas : [];
+            if (found.length === 0) {
+              emptyPhotos++;
+            } else {
+              found.forEach((b, bIdx) => {
+                const nums = Array.isArray(b.numeros) ? b.numeros : [];
+                aiScannedRows.push({
+                  id: 'ai-' + Date.now() + '-' + i + '-' + bIdx + '-' + Math.random().toString(36).slice(2, 6),
+                  fileName: file.name,
+                  thumbUrl: compressed.thumbUrl,
+                  previewUrl: compressed.previewUrl,
+                  n1: String(nums[0] || '').trim(),
+                  n2: String(nums[1] || '').trim(),
+                  n3: String(nums[2] || '').trim(),
+                  confianza: b.confianza || 'alta',
+                  nota: b.nota || '',
+                  selected: true,
+                  _userToggled: false
+                });
+                addedInRun++;
+              });
+              renderAiResults();
+            }
+          }
+
+          if (aiProgressFill) aiProgressFill.style.width = '100%';
+          if (aiPctText) aiPctText.textContent = '100%';
+          if (aiStatusText) {
+            aiStatusText.textContent = aiScanAborted
+              ? ('Escaneo detenido. Boletas detectadas: ' + addedInRun)
+              : ('Listo: ' + addedInRun + ' boleta(s) detectada(s) en ' + files.length + ' foto(s).' +
+                (emptyPhotos ? ' (' + emptyPhotos + ' sin boletas legibles)' : '') +
+                (errorCount ? ' (' + errorCount + ' con error)' : ''));
+          }
+          if (addedInRun > 0) {
+            showToast('IA detectó ' + addedInRun + ' boleta(s). Revisa y haz clic en Guardar.');
+          } else if (!aiScanAborted && errorCount === 0) {
+            showToast('No se detectaron boletas legibles en las fotos seleccionadas.');
+          }
+        } finally {
+          aiScanRunning = false;
+          btnStartAiScan.disabled = false;
+          if (btnCancelAiScan) btnCancelAiScan.style.display = 'none';
+          if (aiFilesInput) aiFilesInput.value = '';
+          if (aiFilesCountLabel) aiFilesCountLabel.textContent = 'Ninguna foto seleccionada (puedes elegir 40 o más)';
+          renderAiResults();
+        }
+      });
+    }
+
+    if (btnAiSaveSelected) {
+      btnAiSaveSelected.addEventListener('click', async () => {
+        const selectedRows = aiScannedRows.filter((r) => r.selected);
+        if (selectedRows.length === 0) return showToast('Marca al menos una boleta para guardar.');
+
+        const invalidRows = selectedRows.filter((r) => {
+          const arr = [r.n1, r.n2, r.n3].map((v) => String(v || '').trim());
+          return !arr.every(isFourDigitNum) || new Set(arr).size !== 3;
+        });
+        if (invalidRows.length > 0) {
+          return showToast('Hay ' + invalidRows.length + ' boleta(s) seleccionada(s) con números incompletos o repetidos. Corrígelas o desmárcalas.');
+        }
+
+        const payloadList = selectedRows.map((r) => ({
+          numero: String(r.n1).trim(),
+          numero2: String(r.n2).trim(),
+          numero3: String(r.n3).trim()
+        }));
+        const precio = Number(document.getElementById('bulkPrice').value || 40000);
+        btnAiSaveSelected.disabled = true;
+        const origTxt = btnAiSaveSelected.textContent;
+        btnAiSaveSelected.textContent = 'Guardando...';
+        try {
+          const res = await window.PanamaAPI.addTickets(adminAuth, payloadList, precio);
+          if (!res.ok) return showToast(res.error || 'Error guardando boletas.');
+          const savedSet = new Set(selectedRows.map((r) => r.id));
+          aiScannedRows = aiScannedRows.filter((r) => !savedSet.has(r.id));
+          renderAiResults();
+          showToast('Se guardaron ' + res.added + ' boleta(s) (' + res.skipped + ' ya existían).');
+          await refreshAdmin();
+        } finally {
+          btnAiSaveSelected.disabled = false;
+          btnAiSaveSelected.textContent = origTxt;
+        }
+      });
+    }
+
+    if (btnAiCopyToBulk) {
+      btnAiCopyToBulk.addEventListener('click', () => {
+        const selectedRows = aiScannedRows.filter((r) => r.selected);
+        if (selectedRows.length === 0) return showToast('Marca al menos una boleta para pasar al cuadro de texto.');
+        const lines = selectedRows.map((r) => [r.n1, r.n2, r.n3].map((x) => String(x || '').trim()).filter(Boolean).join(' / '));
+        const bulkEl = document.getElementById('bulkNumbers');
+        if (bulkEl) {
+          bulkEl.value = bulkEl.value.trim() ? (bulkEl.value.trim() + '\n' + lines.join('\n')) : lines.join('\n');
+          bulkEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          showToast(lines.length + ' boleta(s) copiadas al cuadro de texto.');
+        }
+      });
+    }
+
+    if (btnAiClearResults) {
+      btnAiClearResults.addEventListener('click', () => {
+        aiScannedRows = [];
+        renderAiResults();
+        if (aiProgressWrap) aiProgressWrap.style.display = 'none';
+      });
+    }
+
     // Boletas (Estudiante y Rifa Personal)
     document.getElementById('addListForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2761,13 +3237,42 @@
     });
 
     // Guardar configuración de plataforma (solo Super Admin)
+    const btnLoadDefaultAiPrompt = document.getElementById('btnLoadDefaultAiPrompt');
+    if (btnLoadDefaultAiPrompt) {
+      btnLoadDefaultAiPrompt.addEventListener('click', () => {
+        const el = document.getElementById('cfgAiTicketPrompt');
+        if (!el) return;
+        if (!defaultAiPromptText) return showToast('Inicia sesión como Super Admin para cargar la guía oficial.');
+        el.value = defaultAiPromptText;
+        showToast('Guía oficial cargada. Puedes personalizarla y guardar.');
+      });
+    }
+
+    const btnClearGeminiKey = document.getElementById('btnClearGeminiKey');
+    if (btnClearGeminiKey) {
+      btnClearGeminiKey.addEventListener('click', async () => {
+        if (!confirm('¿Seguro que deseas eliminar la Gemini API Key guardada? Esto desactivará el escaneo con IA hasta que configures una nueva.')) return;
+        const res = await window.PanamaAPI.updateConfig(adminAuth, { clear_gemini_api_key: true });
+        if (!res.ok) return showToast(res.error || 'No se pudo quitar la API Key');
+        showToast('Gemini API Key eliminada.');
+        await refreshAdmin();
+      });
+    }
+
     document.getElementById('platformConfigForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('btnSavePlatformConfig');
       const newPin = document.getElementById('cfgMasterNewPin').value.trim();
+      const newGemKey = (document.getElementById('cfgGeminiApiKey') && document.getElementById('cfgGeminiApiKey').value.trim()) || '';
+      const gemModel = (document.getElementById('cfgGeminiModel') && document.getElementById('cfgGeminiModel').value) || 'gemini-2.5-flash';
+      const aiPrompt = (document.getElementById('cfgAiTicketPrompt') && document.getElementById('cfgAiTicketPrompt').value.trim()) || '';
+
       const payload = {
-        creator_whatsapp: document.getElementById('cfgCreatorWhatsapp').value.trim()
+        creator_whatsapp: document.getElementById('cfgCreatorWhatsapp').value.trim(),
+        gemini_model: gemModel,
+        ia_boletas_prompt: aiPrompt
       };
+      if (newGemKey) payload.gemini_api_key = newGemKey;
       if (newPin) payload.admin_pin = newPin;
       btn.disabled = true;
       try {
@@ -2776,6 +3281,9 @@
         if (newPin) {
           saveAdminSession(adminAuth.user, newPin);
           document.getElementById('cfgMasterNewPin').value = '';
+        }
+        if (document.getElementById('cfgGeminiApiKey')) {
+          document.getElementById('cfgGeminiApiKey').value = '';
         }
         showToast(res.message || 'Ajustes de plataforma guardados.');
         await refreshAdmin();

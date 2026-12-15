@@ -913,6 +913,69 @@
       <div id="tabBoletas" class="tab-panel">
         <div id="studentTicketQuotaBanner" class="ticket-quota-banner" style="display:none;"></div>
 
+        <!-- Escanear boletas con IA -->
+        <div class="card-panel ai-scan-card">
+          <div class="ai-scan-head">
+            <div>
+              <h3 style="margin:0 0 4px;">🤖 Escanear boletas con IA (desde fotos)</h3>
+              <p style="margin:0;color:var(--text-muted);font-size:0.86rem;">
+                Sube 1 o hasta 40+ fotos (verticales u horizontales, con 1 boleta o varias extendidas sobre una mesa). La IA detecta las <strong>3 oportunidades rojas de 4 dígitos</strong> de cada boleta sin duplicar el desprendible ni mezclar boletas.
+              </p>
+            </div>
+            <span class="ai-beta-badge">✨ 1 a 40+ fotos · Gemini Vision</span>
+          </div>
+
+          <div id="aiScanConfigNotice" class="ai-scan-notice" style="display:none;">
+            ⚠️ El escaneo con IA aún no ha sido activado por el administrador de la plataforma. Puedes seguir ingresando tus boletas manualmente abajo.
+          </div>
+
+          <div class="ai-scan-dropzone">
+            <div class="ai-file-input-wrap">
+              <input id="aiTicketFiles" class="form-control" type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple />
+              <span id="aiFilesCountLabel" class="ai-files-count">Ninguna foto seleccionada (puedes elegir 40 o más)</span>
+            </div>
+            <div class="ai-scan-btns">
+              <button id="btnStartAiScan" type="button" class="btn btn-primary">🤖 Analizar fotos con IA</button>
+              <button id="btnCancelAiScan" type="button" class="btn btn-danger btn-sm" style="display:none;">⏹️ Detener</button>
+            </div>
+          </div>
+
+          <div id="aiScanProgressWrap" class="ai-progress-wrap" style="display:none;">
+            <div class="ai-progress-top">
+              <span id="aiScanStatusText">Preparando fotos...</span>
+              <span id="aiScanPctText" style="font-weight:800;color:var(--uniajc-navy);">0%</span>
+            </div>
+            <div id="aiScanProgressBar" class="ai-progress-track">
+              <div id="aiScanProgressFill" class="ai-progress-fill"></div>
+            </div>
+          </div>
+
+          <div id="aiScanResultsWrap" class="ai-results-wrap" style="display:none;">
+            <div id="aiScanSummary" class="ai-summary-bar"></div>
+            <div class="table-wrap">
+              <table class="data-table ai-scan-table">
+                <thead>
+                  <tr>
+                    <th style="width:42px;text-align:center;"><input id="aiSelectAllChk" type="checkbox" checked title="Seleccionar todas" /></th>
+                    <th>Foto</th>
+                    <th>Oportunidad 1</th>
+                    <th>Oportunidad 2</th>
+                    <th>Oportunidad 3</th>
+                    <th>Estado / Revisión</th>
+                    <th style="width:54px;">Quitar</th>
+                  </tr>
+                </thead>
+                <tbody id="aiScanResultsBody"></tbody>
+              </table>
+            </div>
+            <div class="ai-results-actions">
+              <button id="btnAiSaveSelected" type="button" class="btn btn-gold">✅ Guardar boletas seleccionadas</button>
+              <button id="btnAiCopyToBulk" type="button" class="btn btn-ghost btn-sm">📋 Pasar al cuadro de texto</button>
+              <button id="btnAiClearResults" type="button" class="btn btn-ghost btn-sm">🧹 Limpiar resultados</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Cargar boletas -->
         <div class="card-panel">
           <h3>➕ Ingresar números de boletas</h3>
@@ -1187,6 +1250,40 @@
                 <input id="cfgMasterNewPin" class="form-control" type="password" placeholder="Dejar vacío para no cambiar" />
               </div>
             </div>
+
+            <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;" />
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+              <h4 style="margin:0;color:var(--uniajc-navy);">🤖 Configuración de IA para Escaneo de Boletas (Gemini)</h4>
+              <span id="geminiKeyStatusBadge" class="gemini-status-badge gemini-status-off">⚠️ API Key sin configurar</span>
+            </div>
+            <p style="color:var(--text-muted);font-size:0.84rem;margin:0 0 12px;">
+              La clave se guarda únicamente en las Propiedades seguras de Google Apps Script (nunca visible para los estudiantes). Todos los vendedores podrán escanear sus fotos de boletas cuando esté activa.
+            </p>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="cfgGeminiApiKey">Gemini API Key (Google AI Studio)</label>
+                <div class="inline-input-row">
+                  <input id="cfgGeminiApiKey" class="form-control" type="password" autocomplete="new-password" placeholder="Pegar clave AIza... (dejar vacío para conservar actual)" />
+                  <button id="btnClearGeminiKey" type="button" class="btn btn-danger btn-sm" style="display:none;">🗑️ Quitar</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="cfgGeminiModel">Modelo de Visión IA</label>
+                <select id="cfgGeminiModel" class="form-control">
+                  <option value="gemini-2.5-flash">gemini-2.5-flash (Recomendado · rápido y preciso)</option>
+                  <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Ultra económico)</option>
+                  <option value="gemini-2.5-pro">gemini-2.5-pro (Máxima precisión)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+                <label for="cfgAiTicketPrompt" style="margin:0;">Guía / entrenamiento de lectura de boleta para la IA (opcional)</label>
+                <button id="btnLoadDefaultAiPrompt" type="button" class="btn btn-ghost btn-sm">↺ Cargar guía oficial de ejemplo</button>
+              </div>
+              <textarea id="cfgAiTicketPrompt" class="form-control" rows="6" placeholder="Déjalo vacío para usar la guía oficial entrenada para la boleta azul con 3 números rojos en desprendible y cuerpo."></textarea>
+            </div>
+
             <button id="btnSavePlatformConfig" type="submit" class="btn btn-primary">💾 Guardar ajustes de plataforma</button>
           </form>
         </div>
@@ -1445,6 +1542,18 @@
       <div class="frame-editor-actions">
         <button id="btnFrameApplyPreview" type="button" class="btn btn-ghost">👁️ Solo vista previa</button>
         <button id="btnFrameApplyUpload" type="button" class="btn btn-gold">⬆️ Aplicar y subir al mapa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Zoom Foto Escaneada por IA -->
+  <div id="aiPhotoZoomModal" class="modal-backdrop">
+    <div class="modal-box" style="width:min(760px,100%);">
+      <button class="modal-close" data-close="aiPhotoZoomModal">&times;</button>
+      <span class="section-tag">Revisión de Foto</span>
+      <h3 id="aiPhotoZoomTitle" style="margin:6px 0 12px;color:var(--uniajc-navy);">Foto de boleta</h3>
+      <div style="background:#0B162C;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;max-height:72vh;">
+        <img id="aiPhotoZoomImg" src="" alt="Vista ampliada de boleta" style="max-width:100%;max-height:72vh;object-fit:contain;" />
       </div>
     </div>
   </div>

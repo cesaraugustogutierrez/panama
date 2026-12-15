@@ -154,6 +154,7 @@ window.PanamaAPI = (function () {
     uploadWinnerPhoto: function (auth, imgData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'uploadWinnerPhoto' }, imgData))); },
     uploadSponsorLogo: function (auth, imgData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'uploadSponsorLogo' }, imgData))); },
     uploadAssetImage: function (auth, imgData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'uploadAssetImage' }, imgData))); },
+    scanTicketsAI: function (auth, imgData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'scanTicketsAI' }, imgData))); },
     createUser: function (auth, userData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'createUser' }, userData))); },
     updateUser: function (auth, userData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'updateUser' }, userData))); },
     deleteUser: function (auth, user_id) { return runServer('apiDispatch', withAuth(auth, { action: 'deleteUser', user_id: user_id })); },
