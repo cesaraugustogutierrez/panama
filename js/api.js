@@ -512,6 +512,30 @@ window.PanamaAPI = (function () {
       return Promise.resolve({ ok: true });
     }
 
+    if (action === 'clearAllTickets') {
+      if (body.doubleConfirmed !== true) {
+        return Promise.resolve({ ok: false, error: 'Confirmación doble requerida para borrar boletas.' });
+      }
+      const protectedT = store.tickets.filter((t) => t.estado === 'vendida' || Number(t.monto_pagado || 0) > 0);
+      const deletableT = store.tickets.filter((t) => !(t.estado === 'vendida' || Number(t.monto_pagado || 0) > 0));
+      if (store.tickets.length === 0) {
+        return Promise.resolve({ ok: true, deleted: 0, protectedCount: 0, message: 'No tienes boletas para eliminar.' });
+      }
+      if (deletableT.length === 0) {
+        return Promise.resolve({
+          ok: false,
+          error: `No se eliminó ninguna boleta porque todas (${protectedT.length}) ya están vendidas o tienen abonos pagados y están protegidas.`
+        });
+      }
+      store.tickets = protectedT;
+      saveDemoStore(store);
+      let msg = `Se eliminaron ${deletableT.length} boleta(s).`;
+      if (protectedT.length > 0) {
+        msg += ` Se conservaron ${protectedT.length} boleta(s) vendida(s) o con abonos pagados por seguridad.`;
+      }
+      return Promise.resolve({ ok: true, deleted: deletableT.length, protectedCount: protectedT.length, message: msg });
+    }
+
     if (action === 'saveDonation') {
       const idx = store.donations.findIndex((x) => x.id === body.id);
       if (idx >= 0) {
@@ -601,6 +625,13 @@ window.PanamaAPI = (function () {
       });
     }
 
+    if (['installBackupTrigger', 'runBackupNow', 'listBackups', 'exportCampaignBackup', 'restoreCampaignBackup'].includes(action)) {
+      return Promise.resolve({
+        ok: false,
+        error: 'Los respaldos en Google Drive y restauración requieren conexión con Google Apps Script.'
+      });
+    }
+
     return Promise.resolve({ ok: false, error: 'Acción desconocida' });
   }
 
@@ -627,7 +658,7 @@ window.PanamaAPI = (function () {
     addTickets: (auth, numeros, precio) => requestPost(withAuth(auth, { action: 'addTickets', numeros, precio })),
     updateTicket: (auth, ticketData) => requestPost(withAuth(auth, Object.assign({ action: 'updateTicket' }, ticketData))),
     deleteTicket: (auth, numero) => requestPost(withAuth(auth, { action: 'deleteTicket', numero })),
-    clearAllTickets: (auth) => requestPost(withAuth(auth, { action: 'clearAllTickets' })),
+    clearAllTickets: (auth, doubleConfirmed) => requestPost(withAuth(auth, { action: 'clearAllTickets', doubleConfirmed: Boolean(doubleConfirmed) })),
     saveDonation: (auth, donationData) => requestPost(withAuth(auth, Object.assign({ action: 'saveDonation' }, donationData))),
     deleteDonation: (auth, id) => requestPost(withAuth(auth, { action: 'deleteDonation', id })),
     updateConfig: (auth, config) => requestPost(withAuth(auth, { action: 'updateConfig', config })),
@@ -647,6 +678,11 @@ window.PanamaAPI = (function () {
     saveCampaignTemplate: (auth, templateData) => requestPost(withAuth(auth, Object.assign({ action: 'saveCampaignTemplate' }, templateData))),
     purgeCampaignData: (auth, campaign_id) => requestPost(withAuth(auth, { action: 'purgeCampaignData', campaign_id })),
     installPurgeTrigger: (auth) => requestPost(withAuth(auth, { action: 'installPurgeTrigger' })),
+    installBackupTrigger: (auth) => requestPost(withAuth(auth, { action: 'installBackupTrigger' })),
+    runBackupNow: (auth) => requestPost(withAuth(auth, { action: 'runBackupNow' })),
+    listBackups: (auth, campaign_id) => requestPost(withAuth(auth, { action: 'listBackups', campaign_id: campaign_id || '' })),
+    exportCampaignBackup: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'exportCampaignBackup' }, payload || {}))),
+    restoreCampaignBackup: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'restoreCampaignBackup' }, payload || {}))),
     uploadCampaignAsset: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadCampaignAsset' }, imgData)))
   };
 })();

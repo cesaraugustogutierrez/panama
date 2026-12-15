@@ -142,7 +142,7 @@ window.PanamaAPI = (function () {
     addTickets: function (auth, numeros, precio) { return runServer('apiDispatch', withAuth(auth, { action: 'addTickets', numeros: numeros, precio: precio })); },
     updateTicket: function (auth, ticketData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'updateTicket' }, ticketData))); },
     deleteTicket: function (auth, numero) { return runServer('apiDispatch', withAuth(auth, { action: 'deleteTicket', numero: numero })); },
-    clearAllTickets: function (auth) { return runServer('apiDispatch', withAuth(auth, { action: 'clearAllTickets' })); },
+    clearAllTickets: function (auth, doubleConfirmed) { return runServer('apiDispatch', withAuth(auth, { action: 'clearAllTickets', doubleConfirmed: Boolean(doubleConfirmed) })); },
     saveDonation: function (auth, donationData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'saveDonation' }, donationData))); },
     deleteDonation: function (auth, id) { return runServer('apiDispatch', withAuth(auth, { action: 'deleteDonation', id: id })); },
     updateConfig: function (auth, config) { return runServer('apiDispatch', withAuth(auth, { action: 'updateConfig', config: config })); },
@@ -162,6 +162,11 @@ window.PanamaAPI = (function () {
     saveCampaignTemplate: function (auth, templateData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'saveCampaignTemplate' }, templateData))); },
     purgeCampaignData: function (auth, campaign_id) { return runServer('apiDispatch', withAuth(auth, { action: 'purgeCampaignData', campaign_id: campaign_id })); },
     installPurgeTrigger: function (auth) { return runServer('apiDispatch', withAuth(auth, { action: 'installPurgeTrigger' })); },
+    installBackupTrigger: function (auth) { return runServer('apiDispatch', withAuth(auth, { action: 'installBackupTrigger' })); },
+    runBackupNow: function (auth) { return runServer('apiDispatch', withAuth(auth, { action: 'runBackupNow' })); },
+    listBackups: function (auth, campaign_id) { return runServer('apiDispatch', withAuth(auth, { action: 'listBackups', campaign_id: campaign_id || '' })); },
+    exportCampaignBackup: function (auth, payload) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'exportCampaignBackup' }, payload || {}))); },
+    restoreCampaignBackup: function (auth, payload) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'restoreCampaignBackup' }, payload || {}))); },
     uploadCampaignAsset: function (auth, imgData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'uploadCampaignAsset' }, imgData))); }
   };
 })();

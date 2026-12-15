@@ -831,7 +831,7 @@
       if (Array.from(ovSel.options).some((o) => o.value === prev)) ovSel.value = prev;
     }
 
-    ['usrCampaign', 'winCampaign', 'tplCampaignSelect'].forEach((elId) => {
+    ['usrCampaign', 'winCampaign', 'tplCampaignSelect', 'backupCampaignSelect'].forEach((elId) => {
       const sel = document.getElementById(elId);
       if (!sel) return;
       const prev = sel.value || 'panama-uniajc-2027';
@@ -1413,6 +1413,8 @@
         if (trigBtn) {
           trigBtn.textContent = res.hasPurgeTrigger ? '🔄 Verificar limpieza automática' : '⏱️ Activar limpieza automática (30 días)';
         }
+        renderBackupStatus(res);
+        loadBackupsList().catch(() => {});
       }
 
       if (isProfRole()) {
@@ -2693,13 +2695,73 @@
       await refreshAdmin();
     });
 
-    document.getElementById('btnClearAllTickets').addEventListener('click', async () => {
-      if (!confirm('¿Seguro que deseas borrar TODAS las boletas actuales para cargar tus números reales?')) return;
-      const res = await window.PanamaAPI.clearAllTickets(adminAuth);
-      if (!res.ok) return showToast(res.error || 'No se pudieron borrar');
-      showToast(res.message || 'Boletas eliminadas.');
-      await refreshAdmin();
-    });
+    const btnClearAllTickets = document.getElementById('btnClearAllTickets');
+    const clearStep1El = document.getElementById('clearStep1');
+    const clearStep2El = document.getElementById('clearStep2');
+    const clearStep1TextEl = document.getElementById('clearStep1Text');
+    const btnClearStep1Deny = document.getElementById('btnClearStep1Deny');
+    const btnClearStep1Accept = document.getElementById('btnClearStep1Accept');
+    const btnClearStep2Cancel = document.getElementById('btnClearStep2Cancel');
+    const btnClearStep2Confirm = document.getElementById('btnClearStep2Confirm');
+
+    if (btnClearAllTickets) {
+      btnClearAllTickets.addEventListener('click', () => {
+        const allTickets = Array.isArray(adminData.tickets) ? adminData.tickets : [];
+        if (allTickets.length === 0) {
+          return showToast('No tienes boletas para borrar.');
+        }
+        const protectedCount = allTickets.filter((t) => t.estado === 'vendida' || Number(t.monto_pagado || 0) > 0).length;
+        const deletableCount = allTickets.length - protectedCount;
+        if (deletableCount === 0) {
+          return showToast('Todas tus boletas (' + protectedCount + ') están vendidas o tienen abonos pagados y están protegidas contra borrado masivo.');
+        }
+        if (clearStep1TextEl) {
+          clearStep1TextEl.innerHTML =
+            'Se eliminarán <strong>' + deletableCount + ' boleta(s)</strong> disponibles/sin pagos.' +
+            (protectedCount > 0
+              ? (' <br /><span style="color:#166534;font-weight:600;">🛡️ Se protegerán automáticamente ' + protectedCount + ' boleta(s) vendida(s) o con abonos pagados.</span>')
+              : '');
+        }
+        if (clearStep1El) clearStep1El.style.display = 'block';
+        if (clearStep2El) clearStep2El.style.display = 'none';
+        openModal('clearAllTicketsModal');
+      });
+    }
+
+    if (btnClearStep1Deny) {
+      btnClearStep1Deny.addEventListener('click', () => closeModal('clearAllTicketsModal'));
+    }
+
+    if (btnClearStep1Accept) {
+      btnClearStep1Accept.addEventListener('click', () => {
+        if (clearStep1El) clearStep1El.style.display = 'none';
+        if (clearStep2El) clearStep2El.style.display = 'block';
+      });
+    }
+
+    if (btnClearStep2Cancel) {
+      btnClearStep2Cancel.addEventListener('click', () => closeModal('clearAllTicketsModal'));
+    }
+
+    if (btnClearStep2Confirm) {
+      btnClearStep2Confirm.addEventListener('click', async () => {
+        const origTxt = btnClearStep2Confirm.textContent;
+        btnClearStep2Confirm.disabled = true;
+        btnClearStep2Confirm.textContent = 'Borrando...';
+        try {
+          const res = await window.PanamaAPI.clearAllTickets(adminAuth, true);
+          closeModal('clearAllTicketsModal');
+          if (!res.ok) return showToast(res.error || 'No se pudieron borrar');
+          showToast(res.message || 'Boletas eliminadas.');
+          await refreshAdmin();
+        } catch (err) {
+          showToast(err.message || 'Error borrando boletas');
+        } finally {
+          btnClearStep2Confirm.disabled = false;
+          btnClearStep2Confirm.textContent = origTxt;
+        }
+      });
+    }
 
     document.getElementById('addRangeForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -3371,6 +3433,200 @@
         btn.disabled = false;
       }
     });
+
+    // Copias de seguridad y restauración (Super Admin)
+    function renderBackupStatus(data) {
+      const badgeEl = document.getElementById('backupTriggerStatusBadge');
+      const lastEl = document.getElementById('backupLastInfo');
+      const linkEl = document.getElementById('backupDriveFolderLink');
+      const btnTrigger = document.getElementById('btnInstallBackupTrigger');
+      if (badgeEl) {
+        const active = Boolean(data && data.hasBackupTrigger);
+        badgeEl.className = 'gemini-status-badge ' + (active ? 'gemini-status-ok' : 'gemini-status-off');
+        badgeEl.textContent = active
+          ? '✅ Respaldo diario activo (2:00 a. m.)'
+          : '⏱️ Respaldo diario: pendiente de activar';
+      }
+      if (btnTrigger) {
+        btnTrigger.textContent = (data && data.hasBackupTrigger)
+          ? '🔄 Verificar respaldo diario (2:00 a. m.)'
+          : '⏱️ Activar respaldo diario (2:00 a. m.)';
+      }
+      if (lastEl && data && data.lastBackupAt !== undefined) {
+        lastEl.textContent = data.lastBackupAt
+          ? ('Último respaldo: ' + data.lastBackupAt)
+          : 'Último respaldo: sin registro aún';
+      }
+      if (linkEl && data && data.backupFolderUrl) {
+        linkEl.href = data.backupFolderUrl;
+        linkEl.style.display = 'inline-flex';
+      }
+      if (linkEl && data && data.folderUrl) {
+        linkEl.href = data.folderUrl;
+        linkEl.style.display = 'inline-flex';
+      }
+    }
+
+    async function loadBackupsList() {
+      if (!isMasterRole()) return;
+      const selCamp = document.getElementById('backupCampaignSelect');
+      const selFiles = document.getElementById('backupDriveFileSelect');
+      if (!selFiles) return;
+      const cid = selCamp ? selCamp.value : '';
+      try {
+        const res = await window.PanamaAPI.listBackups(adminAuth, cid);
+        if (!res.ok) return;
+        renderBackupStatus(res);
+        const list = Array.isArray(res.campaignBackups) ? res.campaignBackups : [];
+        if (list.length === 0) {
+          selFiles.innerHTML = '<option value="">-- Sin respaldos en Drive para esta campaña aún --</option>';
+        } else {
+          selFiles.innerHTML = '<option value="">-- Selecciona un respaldo de Drive --</option>' +
+            list.map((b) => '<option value="' + escapeHtml(b.fileId) + '">' + escapeHtml(b.created_at + ' · ' + b.name) + '</option>').join('');
+        }
+      } catch (e) {}
+    }
+
+    const backupCampSelect = document.getElementById('backupCampaignSelect');
+    if (backupCampSelect) {
+      backupCampSelect.addEventListener('change', () => loadBackupsList());
+    }
+
+    const btnRefreshBackups = document.getElementById('btnRefreshBackups');
+    if (btnRefreshBackups) {
+      btnRefreshBackups.addEventListener('click', async () => {
+        await loadBackupsList();
+        showToast('Lista de respaldos actualizada.');
+      });
+    }
+
+    const btnInstallBackupTrigger = document.getElementById('btnInstallBackupTrigger');
+    if (btnInstallBackupTrigger) {
+      btnInstallBackupTrigger.addEventListener('click', async () => {
+        const origTxt = btnInstallBackupTrigger.textContent;
+        btnInstallBackupTrigger.disabled = true;
+        btnInstallBackupTrigger.textContent = 'Configurando...';
+        try {
+          const res = await window.PanamaAPI.installBackupTrigger(adminAuth);
+          if (!res.ok) throw new Error(res.error || 'No se pudo activar el respaldo automático.');
+          renderBackupStatus({ hasBackupTrigger: true });
+          showToast(res.message || 'Respaldo diario activado.');
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          btnInstallBackupTrigger.disabled = false;
+          if (!btnInstallBackupTrigger.textContent.includes('Verificar')) {
+            btnInstallBackupTrigger.textContent = origTxt;
+          }
+        }
+      });
+    }
+
+    const btnRunBackupNow = document.getElementById('btnRunBackupNow');
+    if (btnRunBackupNow) {
+      btnRunBackupNow.addEventListener('click', async () => {
+        const origTxt = btnRunBackupNow.textContent;
+        btnRunBackupNow.disabled = true;
+        btnRunBackupNow.textContent = 'Respaldando en Drive...';
+        try {
+          const res = await window.PanamaAPI.runBackupNow(adminAuth);
+          if (!res.ok) throw new Error(res.error || 'No se pudo ejecutar el respaldo.');
+          renderBackupStatus({
+            hasBackupTrigger: true,
+            lastBackupAt: res.timestamp || '',
+            folderUrl: res.folderUrl || ''
+          });
+          showToast(res.message || 'Respaldo completado.');
+          await loadBackupsList();
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          btnRunBackupNow.disabled = false;
+          btnRunBackupNow.textContent = origTxt;
+        }
+      });
+    }
+
+    const btnDownloadCampaignBackup = document.getElementById('btnDownloadCampaignBackup');
+    if (btnDownloadCampaignBackup) {
+      btnDownloadCampaignBackup.addEventListener('click', async () => {
+        const cid = (document.getElementById('backupCampaignSelect') && document.getElementById('backupCampaignSelect').value) || 'panama-uniajc-2027';
+        const origTxt = btnDownloadCampaignBackup.textContent;
+        btnDownloadCampaignBackup.disabled = true;
+        btnDownloadCampaignBackup.textContent = 'Generando JSON...';
+        try {
+          const res = await window.PanamaAPI.exportCampaignBackup(adminAuth, { campaign_id: cid });
+          if (!res.ok) throw new Error(res.error || 'Error exportando respaldo');
+          const blob = new Blob([res.jsonText || '{}'], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = res.fileName || (cid + '_backup.json');
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('Respaldo descargado: ' + a.download);
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          btnDownloadCampaignBackup.disabled = false;
+          btnDownloadCampaignBackup.textContent = origTxt;
+        }
+      });
+    }
+
+    const btnRestoreBackup = document.getElementById('btnRestoreBackup');
+    if (btnRestoreBackup) {
+      btnRestoreBackup.addEventListener('click', async () => {
+        const localInput = document.getElementById('backupLocalFileInput');
+        const driveSel = document.getElementById('backupDriveFileSelect');
+        const targetUidInput = document.getElementById('restoreTargetUserId');
+        const localFile = localInput && localInput.files && localInput.files[0];
+        const driveFileId = driveSel ? driveSel.value : '';
+        const targetUid = targetUidInput ? targetUidInput.value.trim().toLowerCase() : '';
+
+        if (!localFile && !driveFileId) {
+          return showToast('Elige un respaldo de Google Drive o sube un archivo .json desde tu PC.');
+        }
+
+        const scopeLabel = targetUid
+          ? ('únicamente el usuario "' + targetUid + '"')
+          : 'TODA la campaña del respaldo';
+        if (!confirm('Paso 1/2: ¿Seguro que deseas restaurar ' + scopeLabel + '? Se tomará antes una copia preventiva automática en Drive.')) return;
+        if (!confirm('Paso 2/2: Confirmación final. Los datos actuales de ' + scopeLabel + ' serán reemplazados por los del respaldo. ¿Continuar?')) return;
+
+        const origTxt = btnRestoreBackup.textContent;
+        btnRestoreBackup.disabled = true;
+        btnRestoreBackup.textContent = 'Restaurando...';
+        try {
+          const payload = {};
+          if (targetUid) payload.target_user_id = targetUid;
+          if (localFile) {
+            payload.backupJson = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result || ''));
+              reader.onerror = () => reject(new Error('No se pudo leer el archivo local.'));
+              reader.readAsText(localFile, 'UTF-8');
+            });
+          } else {
+            payload.fileId = driveFileId;
+          }
+
+          const res = await window.PanamaAPI.restoreCampaignBackup(adminAuth, payload);
+          if (!res.ok) throw new Error(res.error || 'Error restaurando respaldo');
+          if (localInput) localInput.value = '';
+          if (targetUidInput) targetUidInput.value = '';
+          showToast(res.message || 'Restauración completada.');
+          await refreshAdmin();
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          btnRestoreBackup.disabled = false;
+          btnRestoreBackup.textContent = origTxt;
+        }
+      });
+    }
 
     // Cambiar contraseña de Profesor
     document.getElementById('profPasswordForm').addEventListener('submit', async (e) => {

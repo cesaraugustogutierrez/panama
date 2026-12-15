@@ -1333,6 +1333,63 @@
 
             <button id="btnSavePlatformConfig" type="submit" class="btn btn-primary">💾 Guardar ajustes de plataforma</button>
           </form>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:22px 0;" />
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <h4 style="margin:0;color:var(--uniajc-navy);">🛡️ Copias de Seguridad y Restauración (Google Drive)</h4>
+            <span id="backupTriggerStatusBadge" class="gemini-status-badge gemini-status-off">⏱️ Respaldo diario: pendiente de activar</span>
+          </div>
+          <p style="color:var(--text-muted);font-size:0.84rem;margin:0 0 10px;">
+            Guarda diariamente a las 2:00 a. m. una copia completa de Google Sheets y un respaldo JSON individual por cada campaña (retención automática de 30 días en tu Google Drive privado).
+          </p>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+            <span id="backupLastInfo" style="font-size:0.82rem;color:var(--text-muted);">Último respaldo: sin registro</span>
+            <a id="backupDriveFolderLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="display:none;">📂 Abrir carpeta de respaldos en Drive</a>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
+            <button id="btnInstallBackupTrigger" type="button" class="btn btn-gold btn-sm">⏱️ Activar respaldo diario (2:00 a. m.)</button>
+            <button id="btnRunBackupNow" type="button" class="btn btn-primary btn-sm">💾 Hacer respaldo ahora</button>
+            <button id="btnRefreshBackups" type="button" class="btn btn-ghost btn-sm">🔄 Actualizar lista</button>
+          </div>
+
+          <div class="tpl-section-box" style="margin-bottom:0;">
+            <h4 style="margin-top:0;">♻️ Respaldar o Restaurar una Campaña</h4>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="backupCampaignSelect">Campaña</label>
+                <select id="backupCampaignSelect" class="form-control"></select>
+              </div>
+              <div class="form-group" style="display:flex;align-items:flex-end;">
+                <button id="btnDownloadCampaignBackup" type="button" class="btn btn-ghost" style="width:100%;">📥 Descargar JSON actual a mi PC</button>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="backupDriveFileSelect">Opción A: Elegir respaldo guardado en Google Drive</label>
+                <select id="backupDriveFileSelect" class="form-control">
+                  <option value="">-- Selecciona un respaldo de Drive --</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="backupLocalFileInput">Opción B: O subir archivo .json desde tu PC</label>
+                <input id="backupLocalFileInput" class="form-control" type="file" accept=".json,application/json" />
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="restoreTargetUserId">Restaurar solo un usuario específico (opcional)</label>
+                <input id="restoreTargetUserId" class="form-control" type="text" placeholder="Ej. cesar (dejar vacío para restaurar TODA la campaña)" />
+              </div>
+              <div class="form-group" style="display:flex;align-items:flex-end;">
+                <button id="btnRestoreBackup" type="button" class="btn btn-danger" style="width:100%;">♻️ Restaurar respaldo</button>
+              </div>
+            </div>
+            <p style="margin:4px 0 0;font-size:0.78rem;color:var(--text-muted);">
+              Antes de restaurar cualquier información, el sistema guarda automáticamente una copia preventiva (<code>PRE_RESTORE_...json</code>) en Google Drive por seguridad.
+            </p>
+          </div>
         </div>
 
         <!-- Panel Cuenta Profesor (solo Profesor) -->
@@ -1601,6 +1658,35 @@
       <h3 id="aiPhotoZoomTitle" style="margin:6px 0 12px;color:var(--uniajc-navy);">Foto de boleta</h3>
       <div style="background:#0B162C;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;max-height:72vh;">
         <img id="aiPhotoZoomImg" src="" alt="Vista ampliada de boleta" style="max-width:100%;max-height:72vh;object-fit:contain;" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Doble Verificación: Borrar Todas las Boletas -->
+  <div id="clearAllTicketsModal" class="modal-backdrop">
+    <div class="modal-box" style="width:min(460px,100%);">
+      <button class="modal-close" data-close="clearAllTicketsModal">&times;</button>
+
+      <div id="clearStep1">
+        <span class="section-tag" style="background:#FEE2E2;color:#991B1B;">Paso 1 de 2 · Verificación</span>
+        <h3 style="margin:8px 0 10px;color:#991B1B;">⚠️ ¿Estás seguro que quieres borrar todo?</h3>
+        <p id="clearStep1Text" style="color:var(--text-muted);font-size:0.92rem;line-height:1.5;margin:0 0 18px;"></p>
+        <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+          <button id="btnClearStep1Deny" type="button" class="btn btn-ghost">Negar</button>
+          <button id="btnClearStep1Accept" type="button" class="btn btn-danger">Aceptar</button>
+        </div>
+      </div>
+
+      <div id="clearStep2" style="display:none;">
+        <span class="section-tag" style="background:#FEE2E2;color:#991B1B;">Paso 2 de 2 · Confirmación definitiva</span>
+        <h3 style="margin:8px 0 10px;color:#991B1B;">🚨 Última advertencia</h3>
+        <p style="color:var(--text-dark);font-size:0.93rem;line-height:1.5;margin:0 0 18px;">
+          <strong>Perderás toda la información</strong> de las boletas eliminadas y <strong>no va a ser posible recuperarla</strong>. ¿Deseas continuar?
+        </p>
+        <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+          <button id="btnClearStep2Cancel" type="button" class="btn btn-ghost">Cancelar</button>
+          <button id="btnClearStep2Confirm" type="button" class="btn btn-danger">Aceptar y borrar definitivamente</button>
+        </div>
       </div>
     </div>
   </div>
