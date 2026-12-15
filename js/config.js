@@ -23,7 +23,7 @@ window.PANAMA_CONFIG = {
     tipo_campana: 'universidad',
     cantidad_boletas: '40',
     precio_boleta: '40000',
-    meta_dinero: '5000000',
+    meta_dinero: '4500000',
     nequi_numero: '3188741217',
     breb_llave: '1116243119',
     nequi_titular: 'César Augusto Gutiérrez',

@@ -155,7 +155,7 @@
             <div class="fin-card">
               <div class="fin-label">📈 Promedio Cumplimiento</div>
               <div id="ovPromedio" class="fin-value">0%</div>
-              <div class="fin-sub">Avance global de ventas</div>
+              <div class="fin-sub">Avance promedio hacia la meta</div>
             </div>
             <div class="fin-card">
               <div class="fin-label">💰 Total Recaudado</div>
@@ -190,7 +190,7 @@
                   <th>Vendedor / Rol</th>
                   <th>Usuario</th>
                   <th>Campaña</th>
-                  <th>Boletas (Carg. / Meta)</th>
+                  <th>Boletas cargadas</th>
                   <th>Vend. / Res.</th>
                   <th style="min-width:150px;">Progreso %</th>
                   <th>Recaudado</th>
@@ -424,8 +424,11 @@
             <h3>🎟️ 1. Boletería Base y Secciones Visibles</h3>
             <div class="form-grid-3">
               <div class="form-group">
-                <label for="tplCantidadBoletas">Cantidad de boletas por vendedor (Meta)</label>
-                <input id="tplCantidadBoletas" class="form-control" type="number" min="1" step="1" placeholder="Ej. 40" />
+                <label for="tplMetaDinero">Meta total de la movilidad / viaje por persona (COP)</label>
+                <input id="tplMetaDinero" class="form-control" type="number" min="0" step="50000" placeholder="Ej. 4500000" />
+                <small style="color:var(--text-muted);font-size:0.78rem;display:block;margin-top:4px;">
+                  Tope del recorrido del avión (suma abonos reales de boletas + aportes confirmados). Si cambia el valor del viaje, edítalo aquí y se ajusta automáticamente para todos. Déjalo en 0 para usar el total de boletas cargadas por cada vendedor.
+                </small>
               </div>
               <div class="form-group">
                 <label for="tplPrecioBoleta">Valor oficial por boleta (COP)</label>

@@ -925,15 +925,16 @@ window.PanamaFlightMap = (function () {
       if (this.hoverTarget === 'plane') {
         if (flightState === 'colombia') {
           title = 'Salida desde ' + this.origin.name + ' (0%)';
-          sub = '¡Elige tu boleta para iniciar el vuelo hacia ' + this.dest.name + '!';
+          sub = '¡Apoya con una boleta o aporte para iniciar el vuelo hacia ' + this.dest.name + '!';
         } else if (flightState === 'panama') {
           title = '🎉 ¡Meta cumplida! ¡Llegamos a ' + this.dest.name + '!';
           sub = '100% del vuelo completado · ¡Gracias por tu apoyo!';
         } else {
           const pctShown = Math.round(this.displayProgress * 100);
           const km = Math.round(this.displayProgress * this.distanceKm);
+          const aportesCount = Number(this.stats.aportesConfirmados || 0);
           title = 'Avance del vuelo: ' + (this.stats.porcentajeAvance || pctShown) + '%';
-          sub = (this.stats.vendidas || 0) + ' de ' + (this.stats.totalBoletas || 0) + ' boletas vendidas · ' + km + ' / ' + this.distanceKm + ' km';
+          sub = (this.stats.vendidas || 0) + ' boletas' + (aportesCount > 0 ? (' · ' + aportesCount + ' aportes') : '') + ' · ' + km + ' / ' + this.distanceKm + ' km';
         }
       } else if (this.hoverTarget === 'cali') {
         anchor = cali;

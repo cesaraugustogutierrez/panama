@@ -342,25 +342,23 @@
     document.getElementById('finCuenta').textContent = formatCOP(s.recaudadoCuenta);
     document.getElementById('finPendiente').textContent = formatCOP(s.pendientePorCobrar);
     document.getElementById('finFalta').textContent = formatCOP(s.faltaMeta);
-    const metaB = Number(s.metaBoletas || 0);
-    const denom = metaB > 0 ? Math.max(metaB, Number(s.totalBoletas || 0)) : Number(s.totalBoletas || 0);
+    const metaTxt = Number(s.metaDinero || 0) > 0 ? ('Meta: ' + formatCOP(s.metaDinero) + ' · ') : '';
     document.getElementById('finBoletasSub').textContent =
-      (s.vendidas || 0) + ' / ' + denom + ' vendidas (' + (s.porcentajeAvance || 0) + '%)';
+      metaTxt + (s.porcentajeAvance || 0) + '% · ' + (s.vendidas || 0) + ' / ' + Number(s.totalBoletas || 0) + ' boletas';
   }
 
   function renderTicketQuotaBanner() {
     const banner = document.getElementById('studentTicketQuotaBanner');
     if (!banner || !isSellerRole()) return;
     const c = adminData.config || {};
-    const qtyMeta = Number(c.cantidad_boletas || 0);
     const precio = Number(c.precio_boleta || 50000);
+    const metaDin = Number((adminData.stats && adminData.stats.metaDinero) || c.meta_dinero || 0);
     const loaded = (adminData.tickets || []).length;
     const campName = (adminData.campaign && adminData.campaign.nombre) || c.campaign_nombre || 'tu campaña';
     banner.innerHTML =
-      '<div>🎟️ <strong>' + escapeHtml(campName) + ':</strong> Llevas <strong>' + loaded + '</strong>' +
-      (qtyMeta > 0 ? (' / ' + qtyMeta + ' boletas meta') : ' boletas cargadas') + '</div>' +
-      '<div>💵 Valor oficial por boleta: <strong>' + formatCOP(precio) + ' COP</strong>' +
-      (isIndependentRole() ? ' (editable en Mi Rifa)' : ' (fijo por plantilla)') + '</div>';
+      '<div>🎟️ <strong>' + escapeHtml(campName) + ':</strong> Tienes <strong>' + loaded + '</strong> boleta(s) cargadas</div>' +
+      '<div>💵 Boleta: <strong>' + formatCOP(precio) + ' COP</strong>' +
+      (metaDin > 0 ? (' · 🎯 Meta viaje: <strong>' + formatCOP(metaDin) + ' COP</strong>') : '') + '</div>';
     banner.style.display = 'flex';
   }
 
@@ -987,7 +985,9 @@
     const activeSellers = campaignScoped.filter((x) => x.activo && x.rol !== 'profesor' && x.rol !== 'master');
     const totalBoletas = campaignScoped.reduce((acc, x) => acc + Number(x.totalBoletas || 0), 0);
     const totalVendidas = campaignScoped.reduce((acc, x) => acc + Number(x.vendidas || 0), 0);
-    const avgPct = totalBoletas > 0 ? Math.round((totalVendidas / totalBoletas) * 100) : 0;
+    const avgPct = activeSellers.length > 0
+      ? Math.round((activeSellers.reduce((acc, x) => acc + Math.min(100, Math.max(0, Number(x.porcentajeAvance || 0))), 0) / activeSellers.length) * 10) / 10
+      : 0;
     const totalRec = campaignScoped.reduce((acc, x) => acc + Number(x.recaudadoTotal || 0), 0);
 
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -1034,12 +1034,9 @@
         : '<span class="badge badge-disponible">Inactivo</span>';
       const pubUrl = getPublicPageUrl(u.user_id);
       const waDigits = String(u.whatsapp || '').replace(/\D/g, '');
-      const metaB = Number(u.metaBoletas || 0);
-      const boletasDisplay = metaB > 0
-        ? (Number(u.totalBoletas || 0) + ' / ' + metaB)
-        : String(Number(u.totalBoletas || 0));
+      const boletasDisplay = String(Number(u.totalBoletas || 0));
       const waMsg = encodeURIComponent(
-        'Hola ' + (u.nombre || u.user_id) + '! Te escribimos desde el seguimiento de Rifity. Llevas un ' + pct + '% de avance (' + (u.vendidas || 0) + ' boletas vendidas). ¿Cómo podemos apoyarte?'
+        'Hola ' + (u.nombre || u.user_id) + '! Te escribimos desde el seguimiento de Rifity. Llevas un ' + pct + '% de avance hacia tu meta (' + (u.vendidas || 0) + ' boletas vendidas). ¿Cómo podemos apoyarte?'
       );
       const waBtn = waDigits
         ? '<a href="https://wa.me/' + escapeHtml(waDigits) + '?text=' + waMsg + '" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm">💬</a>'
@@ -1209,7 +1206,10 @@
     const viewCampBtn = document.getElementById('btnViewCampPublic');
     if (viewCampBtn) viewCampBtn.href = getCampaignShareUrl(target.campaign_id);
 
-    document.getElementById('tplCantidadBoletas').value = cfg.cantidad_boletas || '40';
+    const metaVal = cfg.meta_dinero !== undefined
+      ? String(cfg.meta_dinero)
+      : (isPanamaDef ? '4500000' : '');
+    document.getElementById('tplMetaDinero').value = (Number(metaVal) > 0) ? String(Number(metaVal)) : '';
     document.getElementById('tplPrecioBoleta').value = cfg.precio_boleta || '50000';
     document.getElementById('tplInfoSorteo').value = cfg.info_sorteo || (isPanamaDef ? d.info_sorteo : '');
 
@@ -1938,7 +1938,11 @@
           await pendingTemplateUploaders[i]();
         }
         const tplConfig = {
-          cantidad_boletas: String(Number(document.getElementById('tplCantidadBoletas').value || 40)),
+          meta_dinero: (() => {
+            const raw = String(document.getElementById('tplMetaDinero').value || '').trim();
+            const num = Number(raw);
+            return (raw !== '' && !isNaN(num) && num > 0) ? String(Math.round(num)) : '';
+          })(),
           precio_boleta: String(Number(document.getElementById('tplPrecioBoleta').value || 50000)),
           info_sorteo: document.getElementById('tplInfoSorteo').value.trim(),
           sec_boletas: document.getElementById('tplSecBoletas').checked ? 'true' : 'false',

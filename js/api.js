@@ -117,9 +117,12 @@ window.PanamaAPI = (function () {
 
     const totalBoletas = store.tickets.length;
     const totalRecaudado = recaudadoBoletas + recaudadoAportes;
-    const metaDinero = Number(cfg.meta_dinero || valorTotalBoletas || 0);
+    const metaConfig = Number(cfg.meta_dinero || 0);
+    const metaDinero = metaConfig > 0 ? metaConfig : valorTotalBoletas;
     const faltaMeta = Math.max(0, metaDinero - totalRecaudado);
-    const porcentajeAvance = totalBoletas > 0 ? Math.round((vendidas / totalBoletas) * 1000) / 10 : 0;
+    const porcentajeAvance = metaDinero > 0
+      ? Math.min(100, Math.round((totalRecaudado / metaDinero) * 1000) / 10)
+      : 0;
 
     return {
       totalBoletas, disponibles, reservadas, vendidas, porcentajeAvance,

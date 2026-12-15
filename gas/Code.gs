@@ -61,7 +61,7 @@ const STUDENT_ALLOWED_CONFIG_KEYS = [
 ];
 
 const CAMPAIGN_TEMPLATE_KEYS = [
-  'tipo_campana', 'cantidad_boletas', 'precio_boleta', 'info_sorteo',
+  'tipo_campana', 'cantidad_boletas', 'precio_boleta', 'meta_dinero', 'info_sorteo',
   'titulo_hero', 'subtitulo_hero', 'universidad_logo_url',
   'ciudad_origen', 'origen_lat', 'origen_lng',
   'ciudad_destino', 'destino_lat', 'destino_lng',
@@ -226,7 +226,7 @@ const DEFAULT_CONFIG = {
   tipo_campana: 'universidad',
   cantidad_boletas: '40',
   precio_boleta: '40000',
-  meta_dinero: '5000000',
+  meta_dinero: '4500000',
   nequi_numero: OFFICIAL_NEQUI_NUMBER,
   breb_llave: OFFICIAL_BREB_KEY,
   nequi_titular: 'César Augusto Gutiérrez',
@@ -477,6 +477,7 @@ function inicializarHojas() {
     });
     initialTpl.tipo_campana = 'universidad';
     initialTpl.cantidad_boletas = String(masterCfgNow.cantidad_boletas || '40');
+    initialTpl.meta_dinero = String(DEFAULT_CONFIG.meta_dinero || '4500000');
     initialTpl.ciudad_origen = String(masterCfgNow.ciudad_origen || 'Cali, Colombia');
     initialTpl.origen_lat = String(masterCfgNow.origen_lat || '3.4516');
     initialTpl.origen_lng = String(masterCfgNow.origen_lng || '-76.532');
@@ -510,6 +511,7 @@ function inicializarHojas() {
     });
     migratedTpl.tipo_campana = migratedTpl.tipo_campana || 'universidad';
     migratedTpl.cantidad_boletas = migratedTpl.cantidad_boletas || '40';
+    migratedTpl.meta_dinero = migratedTpl.meta_dinero || DEFAULT_CONFIG.meta_dinero || '4500000';
     migratedTpl.ciudad_origen = migratedTpl.ciudad_origen || 'Cali, Colombia';
     migratedTpl.origen_lat = migratedTpl.origen_lat || '3.4516';
     migratedTpl.origen_lng = migratedTpl.origen_lng || '-76.532';
@@ -1311,6 +1313,7 @@ function buildConfigForUser(sheets, masterCfg, userRecord, campaign) {
     campCfg.subtitulo_hero = campLabel + (instLabel ? ' · ' + instLabel : '');
     campCfg.aportes_subtitulo = 'Puedes realizar un aporte voluntario para apoyar esta meta en ' + campLabel + '.';
     campCfg.modo_demo_mapa = 'false';
+    campCfg.meta_dinero = '';
   }
   if (targetCamp && targetCamp.config) {
     Object.keys(targetCamp.config).forEach(function (k) {
@@ -1363,11 +1366,8 @@ function buildConfigForUser(sheets, masterCfg, userRecord, campaign) {
     });
   }
 
-  var qtyTickets = Number(campCfg.cantidad_boletas || 0);
-  var unitPrice = Number(campCfg.precio_boleta || 50000);
-  if (qtyTickets > 0 && unitPrice > 0) {
-    result.meta_dinero = String(qtyTickets * unitPrice);
-  }
+  var explicitGoal = Number(campCfg.meta_dinero || 0);
+  result.meta_dinero = explicitGoal > 0 ? String(Math.round(explicitGoal)) : '';
 
   result.sec_carrusel = 'false';
   result.sec_patrocinador_plan = 'false';
@@ -1503,15 +1503,16 @@ function computeStats(tickets, donations, cfg) {
   });
 
   var totalRecaudado = recaudadoBoletas + recaudadoAportes;
-  var metaBoletas = Number(cfg.cantidad_boletas || 0);
-  var denomBoletas = metaBoletas > 0 ? Math.max(totalBoletas, metaBoletas) : totalBoletas;
-  var metaDinero = metaBoletas > 0 ? (metaBoletas * precioBase) : Number(cfg.meta_dinero || valorTotalBoletas || 0);
+  var metaConfig = Number(cfg.meta_dinero || 0);
+  var metaDinero = metaConfig > 0 ? metaConfig : valorTotalBoletas;
   var faltaMeta = Math.max(0, metaDinero - totalRecaudado);
-  var porcentajeAvance = denomBoletas > 0 ? Math.round((vendidas / denomBoletas) * 1000) / 10 : 0;
+  var porcentajeAvance = metaDinero > 0
+    ? Math.min(100, Math.round((totalRecaudado / metaDinero) * 1000) / 10)
+    : 0;
 
   return {
     totalBoletas: totalBoletas,
-    metaBoletas: metaBoletas,
+    metaBoletas: totalBoletas,
     disponibles: disponibles,
     reservadas: reservadas,
     vendidas: vendidas,
@@ -1687,6 +1688,7 @@ function apiGetPublicData(uParam, cParam) {
   const gallery = [];
   const winners = pubCfg.sec_ganadores !== 'false' ? getAllWinners(sheets.shGanadores, cid) : [];
   const stats = computeStats(tickets, donations, pubCfg);
+  delete pubCfg.meta_dinero;
 
   return {
     ok: true,
@@ -1719,7 +1721,6 @@ function apiGetPublicData(uParam, cParam) {
     }),
     stats: {
       totalBoletas: stats.totalBoletas,
-      metaBoletas: stats.metaBoletas,
       disponibles: stats.disponibles,
       reservadas: stats.reservadas,
       vendidas: stats.vendidas,
