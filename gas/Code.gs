@@ -98,17 +98,18 @@ const DEFAULT_AI_TICKET_PROMPT = [
 ].join('\n');
 
 const ALLOWED_GEMINI_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
-  'gemini-2.5-pro',
-  'gemini-2.0-flash'
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-flash-latest',
+  'gemini-flash-lite-latest',
+  'gemini-pro-latest'
 ];
 
 function getGeminiConfig() {
   const props = PropertiesService.getScriptProperties();
   const apiKey = String(props.getProperty('GEMINI_API_KEY') || '').trim();
-  const rawModel = String(props.getProperty('GEMINI_MODEL') || 'gemini-2.5-flash').trim();
-  const model = ALLOWED_GEMINI_MODELS.indexOf(rawModel) !== -1 ? rawModel : 'gemini-2.5-flash';
+  const rawModel = String(props.getProperty('GEMINI_MODEL') || 'gemini-3.5-flash-lite').trim();
+  const model = ALLOWED_GEMINI_MODELS.indexOf(rawModel) !== -1 ? rawModel : 'gemini-3.5-flash-lite';
   return { apiKey: apiKey, model: model };
 }
 

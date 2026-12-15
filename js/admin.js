@@ -3264,7 +3264,7 @@
       const btn = document.getElementById('btnSavePlatformConfig');
       const newPin = document.getElementById('cfgMasterNewPin').value.trim();
       const newGemKey = (document.getElementById('cfgGeminiApiKey') && document.getElementById('cfgGeminiApiKey').value.trim()) || '';
-      const gemModel = (document.getElementById('cfgGeminiModel') && document.getElementById('cfgGeminiModel').value) || 'gemini-2.5-flash';
+      const gemModel = (document.getElementById('cfgGeminiModel') && document.getElementById('cfgGeminiModel').value) || 'gemini-3.5-flash-lite';
       const aiPrompt = (document.getElementById('cfgAiTicketPrompt') && document.getElementById('cfgAiTicketPrompt').value.trim()) || '';
 
       const payload = {
