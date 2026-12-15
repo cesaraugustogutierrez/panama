@@ -913,112 +913,152 @@
       <div id="tabBoletas" class="tab-panel">
         <div id="studentTicketQuotaBanner" class="ticket-quota-banner" style="display:none;"></div>
 
-        <!-- Escanear boletas con IA -->
-        <div class="card-panel ai-scan-card">
-          <div class="ai-scan-head">
-            <div>
-              <h3 style="margin:0 0 4px;">🤖 Escanear boletas con IA (desde fotos)</h3>
-              <p style="margin:0;color:var(--text-muted);font-size:0.86rem;">
-                Sube 1 o hasta 40+ fotos (verticales u horizontales, con 1 boleta o varias extendidas sobre una mesa). La IA detecta las <strong>3 oportunidades rojas de 4 dígitos</strong> de cada boleta sin duplicar el desprendible ni mezclar boletas.
-              </p>
-            </div>
-            <span class="ai-beta-badge">✨ 1 a 40+ fotos · Gemini Vision</span>
+        <!-- Métodos para crear numeración -->
+        <section class="card-panel ticket-methods-panel" aria-label="Métodos para crear numeración">
+          <div class="ticket-methods-header">
+            <h3>🎟️ Métodos para crear numeración</h3>
+            <p>Elige la opción que prefieras para registrar tus boletas.</p>
           </div>
 
-          <div id="aiScanConfigNotice" class="ai-scan-notice" style="display:none;">
-            ⚠️ El escaneo con IA aún no ha sido activado por el administrador de la plataforma. Puedes seguir ingresando tus boletas manualmente abajo.
-          </div>
+          <div class="ticket-methods-grid">
+            <!-- Método 1: Escanear numeración con IA -->
+            <div id="methodAiCard" class="ticket-method-card ai-scan-card" data-method="ai">
+              <button type="button" class="ticket-method-toggle" aria-expanded="false" aria-controls="methodAiBody">
+                <span class="ticket-method-title-wrap">
+                  <span class="ticket-method-title">🤖 Escanear numeración con IA</span>
+                  <span class="ticket-method-badge-row">
+                    <span class="ai-beta-badge">✨ 1 a 40+ fotos · Gemini Vision</span>
+                  </span>
+                </span>
+                <span class="ticket-method-chevron" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </span>
+              </button>
 
-          <div class="ai-scan-dropzone">
-            <div class="ai-file-input-wrap">
-              <input id="aiTicketFiles" class="form-control" type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple />
-              <input id="aiTicketCameraInput" type="file" accept="image/*" capture="environment" style="display:none;" />
-              <span id="aiFilesCountLabel" class="ai-files-count">Ninguna foto seleccionada (puedes elegir 40 o más)</span>
-            </div>
-            <div class="ai-scan-btns">
-              <button id="btnTakeAiPhoto" type="button" class="btn btn-gold">📷 Tomar foto</button>
-              <button id="btnStartAiScan" type="button" class="btn btn-primary">🤖 Analizar fotos con IA</button>
-              <button id="btnCancelAiScan" type="button" class="btn btn-danger btn-sm" style="display:none;">⏹️ Detener</button>
-            </div>
-          </div>
+              <div id="methodAiBody" class="ticket-method-body">
+                <p class="ticket-method-desc">
+                  Sube 1 o hasta 40+ fotos (verticales u horizontales, con 1 boleta o varias extendidas sobre una mesa). La IA detecta las <strong>3 oportunidades rojas de 4 dígitos</strong> de cada boleta sin duplicar el desprendible ni mezclar boletas.
+                </p>
 
-          <div id="aiScanProgressWrap" class="ai-progress-wrap" style="display:none;">
-            <div class="ai-progress-top">
-              <span id="aiScanStatusText">Preparando fotos...</span>
-              <span id="aiScanPctText" style="font-weight:800;color:var(--uniajc-navy);">0%</span>
-            </div>
-            <div id="aiScanProgressBar" class="ai-progress-track">
-              <div id="aiScanProgressFill" class="ai-progress-fill"></div>
-            </div>
-          </div>
-
-          <div id="aiScanResultsWrap" class="ai-results-wrap" style="display:none;">
-            <div id="aiScanSummary" class="ai-summary-bar"></div>
-            <div class="table-wrap">
-              <table class="data-table ai-scan-table">
-                <thead>
-                  <tr>
-                    <th style="width:42px;text-align:center;"><input id="aiSelectAllChk" type="checkbox" checked title="Seleccionar todas" /></th>
-                    <th>Foto</th>
-                    <th>Oportunidad 1</th>
-                    <th>Oportunidad 2</th>
-                    <th>Oportunidad 3</th>
-                    <th>Estado / Revisión</th>
-                    <th style="width:54px;">Quitar</th>
-                  </tr>
-                </thead>
-                <tbody id="aiScanResultsBody"></tbody>
-              </table>
-            </div>
-            <div class="ai-results-actions">
-              <button id="btnAiSaveSelected" type="button" class="btn btn-gold">✅ Guardar boletas seleccionadas</button>
-              <button id="btnAiCopyToBulk" type="button" class="btn btn-ghost btn-sm">📋 Pasar al cuadro de texto</button>
-              <button id="btnAiClearResults" type="button" class="btn btn-ghost btn-sm">🧹 Limpiar resultados</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Cargar boletas -->
-        <div class="card-panel">
-          <h3>➕ Ingresar números de boletas</h3>
-          <div class="form-grid-2">
-            <form id="addListForm">
-              <div class="form-group">
-                <label for="bulkNumbers">Pegar boletas asignadas (una por línea, con sus 3 oportunidades separadas por / o -)</label>
-                <textarea id="bulkNumbers" class="form-control" rows="4" placeholder="Ejemplo:&#10;1428 / 6791 / 3804&#10;0539 / 8214 / 4917&#10;2940 / 7365 / 5028"></textarea>
-              </div>
-              <div class="form-grid-2">
-                <div class="form-group">
-                  <label for="bulkPrice">Valor oficial por boleta (COP)</label>
-                  <input id="bulkPrice" class="form-control" type="number" value="40000" min="0" step="1000" />
+                <div id="aiScanConfigNotice" class="ai-scan-notice" style="display:none;">
+                  ⚠️ El escaneo con IA aún no ha sido activado por el administrador de la plataforma. Puedes seguir ingresando tus boletas manualmente abajo.
                 </div>
-                <div class="form-group" style="display:flex;align-items:flex-end;">
-                  <button type="submit" class="btn btn-primary" style="width:100%;">Agregar lista</button>
+
+                <div class="ai-scan-dropzone">
+                  <div class="ai-file-input-wrap">
+                    <input id="aiTicketFiles" class="form-control" type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple />
+                    <input id="aiTicketCameraInput" type="file" accept="image/*" capture="environment" style="display:none;" />
+                    <span id="aiFilesCountLabel" class="ai-files-count">Ninguna foto seleccionada (puedes elegir 40 o más)</span>
+                  </div>
+                  <div class="ai-scan-btns">
+                    <button id="btnTakeAiPhoto" type="button" class="btn btn-gold">📷 Tomar foto</button>
+                    <button id="btnStartAiScan" type="button" class="btn btn-primary">🤖 Analizar fotos con IA</button>
+                    <button id="btnCancelAiScan" type="button" class="btn btn-danger btn-sm" style="display:none;">⏹️ Detener</button>
+                  </div>
+                </div>
+
+                <div id="aiScanProgressWrap" class="ai-progress-wrap" style="display:none;">
+                  <div class="ai-progress-top">
+                    <span id="aiScanStatusText">Preparando fotos...</span>
+                    <span id="aiScanPctText" style="font-weight:800;color:var(--uniajc-navy);">0%</span>
+                  </div>
+                  <div id="aiScanProgressBar" class="ai-progress-track">
+                    <div id="aiScanProgressFill" class="ai-progress-fill"></div>
+                  </div>
+                </div>
+
+                <div id="aiScanResultsWrap" class="ai-results-wrap" style="display:none;">
+                  <div id="aiScanSummary" class="ai-summary-bar"></div>
+                  <div class="table-wrap">
+                    <table class="data-table ai-scan-table">
+                      <thead>
+                        <tr>
+                          <th style="width:42px;text-align:center;"><input id="aiSelectAllChk" type="checkbox" checked title="Seleccionar todas" /></th>
+                          <th>Foto</th>
+                          <th>Oportunidad 1</th>
+                          <th>Oportunidad 2</th>
+                          <th>Oportunidad 3</th>
+                          <th>Estado / Revisión</th>
+                          <th style="width:54px;">Quitar</th>
+                        </tr>
+                      </thead>
+                      <tbody id="aiScanResultsBody"></tbody>
+                    </table>
+                  </div>
+                  <div class="ai-results-actions">
+                    <button id="btnAiSaveSelected" type="button" class="btn btn-gold">✅ Guardar boletas seleccionadas</button>
+                    <button id="btnAiCopyToBulk" type="button" class="btn btn-ghost btn-sm">📋 Pasar al cuadro de texto</button>
+                    <button id="btnAiClearResults" type="button" class="btn btn-ghost btn-sm">🧹 Limpiar resultados</button>
+                  </div>
                 </div>
               </div>
-            </form>
+            </div>
 
-            <form id="addRangeForm">
-              <div class="form-group">
-                <label>O generar un rango consecutivo de números</label>
-                <div class="form-grid-3">
-                  <input id="rangeStart" class="form-control" type="number" placeholder="Desde (ej. 1)" min="0" />
-                  <input id="rangeEnd" class="form-control" type="number" placeholder="Hasta (ej. 50)" min="0" />
-                  <input id="rangePad" class="form-control" type="number" value="3" min="1" max="6" title="Dígitos (ej. 3 -> 001)" placeholder="Dígitos" />
-                </div>
+            <!-- Método 2: Ingresar números de boletas manualmente -->
+            <div id="methodManualCard" class="ticket-method-card" data-method="manual">
+              <button type="button" class="ticket-method-toggle" aria-expanded="false" aria-controls="methodManualBody">
+                <span class="ticket-method-title-wrap">
+                  <span class="ticket-method-title">✍️ Ingresar números de boletas manualmente</span>
+                </span>
+                <span class="ticket-method-chevron" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </span>
+              </button>
+
+              <div id="methodManualBody" class="ticket-method-body">
+                <form id="addListForm">
+                  <div class="form-group">
+                    <label for="bulkNumbers">Pegar o escribir boletas asignadas (una por línea, con sus 3 oportunidades separadas por / o -)</label>
+                    <textarea id="bulkNumbers" class="form-control" rows="4" placeholder="Ejemplo:&#10;1428 / 6791 / 3804&#10;0539 / 8214 / 4917&#10;2940 / 7365 / 5028"></textarea>
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="form-group">
+                      <label for="bulkPrice">Valor oficial por boleta (COP)</label>
+                      <input id="bulkPrice" class="form-control" type="number" value="40000" min="0" step="1000" />
+                    </div>
+                    <div class="form-group" style="display:flex;align-items:flex-end;">
+                      <button type="submit" class="btn btn-primary" style="width:100%;">Agregar lista</button>
+                    </div>
+                  </div>
+                </form>
               </div>
-              <div class="form-grid-2">
-                <div class="form-group">
-                  <label for="rangePrice">Valor oficial por boleta (COP)</label>
-                  <input id="rangePrice" class="form-control" type="number" value="40000" min="0" step="1000" />
-                </div>
-                <div class="form-group" style="display:flex;align-items:flex-end;">
-                  <button type="submit" class="btn btn-gold" style="width:100%;">Generar rango</button>
-                </div>
+            </div>
+
+            <!-- Método 3: Generar un rango consecutivo de números -->
+            <div id="methodRangeCard" class="ticket-method-card" data-method="range">
+              <button type="button" class="ticket-method-toggle" aria-expanded="false" aria-controls="methodRangeBody">
+                <span class="ticket-method-title-wrap">
+                  <span class="ticket-method-title">🔢 Generar un rango consecutivo de números</span>
+                </span>
+                <span class="ticket-method-chevron" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </span>
+              </button>
+
+              <div id="methodRangeBody" class="ticket-method-body">
+                <form id="addRangeForm">
+                  <div class="form-group">
+                    <label>Configura el inicio, fin y cantidad de dígitos del rango consecutivo</label>
+                    <div class="form-grid-3">
+                      <input id="rangeStart" class="form-control" type="number" placeholder="Desde (ej. 1)" min="0" />
+                      <input id="rangeEnd" class="form-control" type="number" placeholder="Hasta (ej. 50)" min="0" />
+                      <input id="rangePad" class="form-control" type="number" value="3" min="1" max="6" title="Dígitos (ej. 3 -> 001)" placeholder="Dígitos" />
+                    </div>
+                  </div>
+                  <div class="form-grid-2">
+                    <div class="form-group">
+                      <label for="rangePrice">Valor oficial por boleta (COP)</label>
+                      <input id="rangePrice" class="form-control" type="number" value="40000" min="0" step="1000" />
+                    </div>
+                    <div class="form-group" style="display:flex;align-items:flex-end;">
+                      <button type="submit" class="btn btn-gold" style="width:100%;">Generar rango</button>
+                    </div>
+                  </div>
+                </form>
               </div>
-            </form>
+            </div>
           </div>
-        </div>
+        </section>
 
         <!-- Listado y filtros -->
         <div class="card-panel">

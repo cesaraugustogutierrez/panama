@@ -2630,6 +2630,27 @@
       });
     }
 
+    // Acordeón móvil para los 3 métodos de creación de numeración
+    const ticketMethodCards = Array.from(document.querySelectorAll('.ticket-method-card'));
+    function setTicketMethodOpen(card, isOpen) {
+      if (!card) return;
+      card.classList.toggle('is-open', !!isOpen);
+      const toggleBtn = card.querySelector('.ticket-method-toggle');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+    function openTicketMethodCard(targetCard) {
+      ticketMethodCards.forEach((c) => setTicketMethodOpen(c, c === targetCard));
+    }
+    ticketMethodCards.forEach((card) => {
+      const toggleBtn = card.querySelector('.ticket-method-toggle');
+      if (!toggleBtn) return;
+      toggleBtn.addEventListener('click', () => {
+        if (!window.matchMedia('(max-width: 768px)').matches) return;
+        const willOpen = !card.classList.contains('is-open');
+        ticketMethodCards.forEach((c) => setTicketMethodOpen(c, c === card ? willOpen : false));
+      });
+    });
+
     if (btnAiCopyToBulk) {
       btnAiCopyToBulk.addEventListener('click', () => {
         const selectedRows = aiScannedRows.filter((r) => r.selected);
@@ -2638,6 +2659,7 @@
         const bulkEl = document.getElementById('bulkNumbers');
         if (bulkEl) {
           bulkEl.value = bulkEl.value.trim() ? (bulkEl.value.trim() + '\n' + lines.join('\n')) : lines.join('\n');
+          openTicketMethodCard(document.getElementById('methodManualCard'));
           bulkEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
           showToast(lines.length + ' boleta(s) copiadas al cuadro de texto.');
         }
