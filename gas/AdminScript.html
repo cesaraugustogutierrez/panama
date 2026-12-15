@@ -577,29 +577,165 @@
     });
   }
 
-  function normalizeImageTo1000(file) {
+  function readFileAsDataUrl(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error('Error leyendo archivo'));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error('Imagen no válida'));
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          canvas.width = 1000;
-          canvas.height = 1000;
-          const ctx = canvas.getContext('2d');
-          ctx.clearRect(0, 0, 1000, 1000);
-          const scale = Math.min(1000 / img.width, 1000 / img.height);
-          const dw = img.width * scale;
-          const dh = img.height * scale;
-          ctx.drawImage(img, (1000 - dw) / 2, (1000 - dh) / 2, dw, dh);
-          resolve(canvas.toDataURL('image/png'));
-        };
-        img.src = reader.result;
-      };
+      reader.onload = () => resolve(reader.result);
       reader.readAsDataURL(file);
     });
+  }
+
+  function loadImageFromSrc(src, withCors) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      if (withCors && !String(src || '').startsWith('data:')) {
+        img.crossOrigin = 'anonymous';
+      }
+      img.onerror = () => reject(new Error('Imagen no válida'));
+      img.onload = () => resolve(img);
+      img.src = src;
+    });
+  }
+
+  function normalizeImageTo1000(file) {
+    return readFileAsDataUrl(file)
+      .then((dataUrl) => loadImageFromSrc(dataUrl, false))
+      .then((img) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1000;
+        canvas.height = 1000;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, 1000, 1000);
+        const scale = Math.min(1000 / img.width, 1000 / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, (1000 - dw) / 2, (1000 - dh) / 2, dw, dh);
+        return canvas.toDataURL('image/png');
+      });
+  }
+
+  function buildFrameShapePath(ctx, shape, cx, cy, R) {
+    ctx.beginPath();
+    if (shape === 'circle') {
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.closePath();
+      return;
+    }
+    if (shape === 'star6' || shape === 'star5') {
+      const points = shape === 'star6' ? 6 : 5;
+      const innerRatio = shape === 'star6' ? 0.56 : 0.48;
+      const total = points * 2;
+      for (let i = 0; i < total; i++) {
+        const rad = i % 2 === 0 ? R : R * innerRatio;
+        const angle = -Math.PI / 2 + (i * Math.PI) / points;
+        const px = cx + Math.cos(angle) * rad;
+        const py = cy + Math.sin(angle) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      return;
+    }
+    if (shape === 'hexagon') {
+      for (let i = 0; i < 6; i++) {
+        const angle = -Math.PI / 2 + (i * Math.PI) / 3;
+        const px = cx + Math.cos(angle) * R;
+        const py = cy + Math.sin(angle) * R;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      return;
+    }
+    if (shape === 'rounded') {
+      const s = R * 0.94;
+      const cr = R * 0.34;
+      const x = cx - s;
+      const y = cy - s;
+      const w = s * 2;
+      const h = s * 2;
+      ctx.moveTo(x + cr, y);
+      ctx.lineTo(x + w - cr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + cr);
+      ctx.lineTo(x + w, y + h - cr);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - cr, y + h);
+      ctx.lineTo(x + cr, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - cr);
+      ctx.lineTo(x, y + cr);
+      ctx.quadraticCurveTo(x, y, x + cr, y);
+      ctx.closePath();
+    }
+  }
+
+  function renderFramedImageToCanvas(canvas, img, state, logicalSize, dpr) {
+    const scaleDpr = dpr || 1;
+    canvas.width = Math.round(logicalSize * scaleDpr);
+    canvas.height = Math.round(logicalSize * scaleDpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(scaleDpr, 0, 0, scaleDpr, 0, 0);
+    ctx.clearRect(0, 0, logicalSize, logicalSize);
+    if (!img || !img.width || !img.height) return;
+
+    const cx = logicalSize / 2;
+    const cy = logicalSize / 2;
+    const shape = state.shape || 'circle';
+    const zoom = Math.max(0.5, Math.min(3.0, Number(state.zoom || 1)));
+    const ox = (Number(state.offsetX || 0)) * logicalSize;
+    const oy = (Number(state.offsetY || 0)) * logicalSize;
+
+    if (shape === 'none') {
+      const baseScale = Math.min((logicalSize * 0.94) / img.width, (logicalSize * 0.94) / img.height);
+      const s = baseScale * zoom;
+      const dw = img.width * s;
+      const dh = img.height * s;
+      ctx.drawImage(img, cx + ox - dw / 2, cy + oy - dh / 2, dw, dh);
+      return;
+    }
+
+    const borderPx = Math.max(0, Math.min(45, Number(state.borderWidth != null ? state.borderWidth : 18)));
+    const lw = borderPx * (logicalSize / 1000);
+    const margin = lw / 2 + logicalSize * 0.04;
+    const R = Math.max(20, logicalSize / 2 - margin);
+    const borderColor = state.borderColor || '#FFFFFF';
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(7, 24, 58, 0.42)';
+    ctx.shadowBlur = logicalSize * 0.032;
+    ctx.shadowOffsetY = logicalSize * 0.014;
+    ctx.fillStyle = borderPx > 0 ? borderColor : '#FFFFFF';
+    buildFrameShapePath(ctx, shape, cx, cy, R);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    buildFrameShapePath(ctx, shape, cx, cy, R);
+    ctx.clip();
+    ctx.fillStyle = '#F1F5F9';
+    ctx.fillRect(0, 0, logicalSize, logicalSize);
+    const baseScale = Math.max((R * 2) / img.width, (R * 2) / img.height);
+    const s = baseScale * zoom;
+    const dw = img.width * s;
+    const dh = img.height * s;
+    ctx.drawImage(img, cx + ox - dw / 2, cy + oy - dh / 2, dw, dh);
+    ctx.restore();
+
+    if (lw > 0) {
+      ctx.save();
+      buildFrameShapePath(ctx, shape, cx, cy, R);
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = borderColor;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function exportFramedDataUrl(img, state) {
+    const outCanvas = document.createElement('canvas');
+    renderFramedImageToCanvas(outCanvas, img, state, 1000, 1);
+    return outCanvas.toDataURL('image/png');
   }
 
   function parseRewardPlans(rawJson, allowDefaultFallback) {
@@ -2178,27 +2314,273 @@
     // Imágenes personales del vendedor ("¿Quién soy?" + 3 estados mapa opcionales)
     const pendingSellerUploaders = [];
 
+    // Editor interactivo de marco para imágenes del mapa
+    const frameModalEl = document.getElementById('mapFrameEditorModal');
+    const frameCanvas = document.getElementById('frameEditorCanvas');
+    const frameTitleEl = document.getElementById('frameEditorTitle');
+    const frameZoomRange = document.getElementById('frameZoomRange');
+    const frameZoomVal = document.getElementById('frameZoomVal');
+    const frameBorderControls = document.getElementById('frameBorderControls');
+    const frameBorderColor = document.getElementById('frameBorderColor');
+    const frameBorderWidth = document.getElementById('frameBorderWidth');
+    const frameBorderWidthVal = document.getElementById('frameBorderWidthVal');
+    const frameApplyPreviewBtn = document.getElementById('btnFrameApplyPreview');
+    const frameApplyUploadBtn = document.getElementById('btnFrameApplyUpload');
+
+    let activeFrameSlot = null;
+    let activeFrameImg = null;
+    let activeFrameDraft = null;
+    let isDraggingFrame = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOrigOffsetX = 0;
+    let dragOrigOffsetY = 0;
+
+    function syncFrameEditorUI() {
+      if (!activeFrameDraft) return;
+      document.querySelectorAll('#frameShapeGrid .frame-shape-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.shape === activeFrameDraft.shape);
+      });
+      const zoomPct = Math.round((activeFrameDraft.zoom || 1) * 100);
+      if (frameZoomRange) frameZoomRange.value = String(zoomPct);
+      if (frameZoomVal) frameZoomVal.textContent = zoomPct + '%';
+
+      const colorHex = String(activeFrameDraft.borderColor || '#FFFFFF').toUpperCase();
+      if (frameBorderColor) frameBorderColor.value = colorHex;
+      document.querySelectorAll('#frameColorSwatches .frame-swatch').forEach((sw) => {
+        sw.classList.toggle('active', String(sw.dataset.color || '').toUpperCase() === colorHex);
+      });
+
+      const bw = Number(activeFrameDraft.borderWidth != null ? activeFrameDraft.borderWidth : 18);
+      if (frameBorderWidth) frameBorderWidth.value = String(bw);
+      if (frameBorderWidthVal) frameBorderWidthVal.textContent = bw + ' px';
+      if (frameBorderControls) {
+        frameBorderControls.classList.toggle('is-disabled', activeFrameDraft.shape === 'none');
+      }
+    }
+
+    function redrawFrameEditor() {
+      if (!frameCanvas || !activeFrameImg || !activeFrameDraft) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderFramedImageToCanvas(frameCanvas, activeFrameImg, activeFrameDraft, 320, dpr);
+    }
+
+    async function openMapFrameEditor(slot) {
+      if (!slot || !frameModalEl || !frameCanvas) return;
+      const candidateSrc = slot.originalDataUrl || slot.framedDataUrl || (slot.previewEl && slot.previewEl.src) || '';
+      if (!candidateSrc) {
+        return showToast('Primero selecciona una imagen para personalizar su marco.');
+      }
+      try {
+        activeFrameImg = await loadImageFromSrc(candidateSrc, true);
+      } catch (err) {
+        return showToast('No se pudo cargar la imagen para editar. Selecciona el archivo desde tu dispositivo.');
+      }
+      activeFrameSlot = slot;
+      activeFrameDraft = Object.assign({
+        shape: 'circle',
+        zoom: 1,
+        offsetX: 0,
+        offsetY: 0,
+        borderColor: '#FFFFFF',
+        borderWidth: 18
+      }, slot.frameState);
+      if (frameTitleEl) frameTitleEl.textContent = 'Personalizar marco · ' + slot.label;
+      syncFrameEditorUI();
+      redrawFrameEditor();
+      openModal('mapFrameEditorModal');
+    }
+
+    if (frameModalEl && frameCanvas) {
+      document.querySelectorAll('#frameShapeGrid .frame-shape-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!activeFrameDraft) return;
+          activeFrameDraft.shape = btn.dataset.shape || 'circle';
+          syncFrameEditorUI();
+          redrawFrameEditor();
+        });
+      });
+
+      if (frameZoomRange) {
+        frameZoomRange.addEventListener('input', () => {
+          if (!activeFrameDraft) return;
+          activeFrameDraft.zoom = Number(frameZoomRange.value || 100) / 100;
+          if (frameZoomVal) frameZoomVal.textContent = Math.round(activeFrameDraft.zoom * 100) + '%';
+          redrawFrameEditor();
+        });
+      }
+
+      function adjustFrameZoom(deltaPct) {
+        if (!activeFrameDraft) return;
+        const nextPct = Math.max(50, Math.min(300, Math.round(activeFrameDraft.zoom * 100) + deltaPct));
+        activeFrameDraft.zoom = nextPct / 100;
+        syncFrameEditorUI();
+        redrawFrameEditor();
+      }
+
+      const btnZOut = document.getElementById('btnFrameZoomOut');
+      const btnZIn = document.getElementById('btnFrameZoomIn');
+      const btnZCenter = document.getElementById('btnFrameCenter');
+      if (btnZOut) btnZOut.addEventListener('click', () => adjustFrameZoom(-12));
+      if (btnZIn) btnZIn.addEventListener('click', () => adjustFrameZoom(12));
+      if (btnZCenter) {
+        btnZCenter.addEventListener('click', () => {
+          if (!activeFrameDraft) return;
+          activeFrameDraft.offsetX = 0;
+          activeFrameDraft.offsetY = 0;
+          activeFrameDraft.zoom = 1;
+          syncFrameEditorUI();
+          redrawFrameEditor();
+        });
+      }
+
+      if (frameBorderColor) {
+        frameBorderColor.addEventListener('input', () => {
+          if (!activeFrameDraft) return;
+          activeFrameDraft.borderColor = frameBorderColor.value;
+          syncFrameEditorUI();
+          redrawFrameEditor();
+        });
+      }
+
+      document.querySelectorAll('#frameColorSwatches .frame-swatch').forEach((sw) => {
+        sw.addEventListener('click', () => {
+          if (!activeFrameDraft) return;
+          activeFrameDraft.borderColor = sw.dataset.color || '#FFFFFF';
+          syncFrameEditorUI();
+          redrawFrameEditor();
+        });
+      });
+
+      if (frameBorderWidth) {
+        frameBorderWidth.addEventListener('input', () => {
+          if (!activeFrameDraft) return;
+          activeFrameDraft.borderWidth = Number(frameBorderWidth.value || 0);
+          if (frameBorderWidthVal) frameBorderWidthVal.textContent = activeFrameDraft.borderWidth + ' px';
+          redrawFrameEditor();
+        });
+      }
+
+      frameCanvas.addEventListener('pointerdown', (e) => {
+        if (!activeFrameDraft) return;
+        isDraggingFrame = true;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        dragOrigOffsetX = activeFrameDraft.offsetX || 0;
+        dragOrigOffsetY = activeFrameDraft.offsetY || 0;
+        frameCanvas.classList.add('is-dragging');
+        if (frameCanvas.setPointerCapture) frameCanvas.setPointerCapture(e.pointerId);
+      });
+
+      frameCanvas.addEventListener('pointermove', (e) => {
+        if (!isDraggingFrame || !activeFrameDraft) return;
+        const rect = frameCanvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const dx = (e.clientX - dragStartX) / rect.width;
+        const dy = (e.clientY - dragStartY) / rect.height;
+        activeFrameDraft.offsetX = Math.max(-0.85, Math.min(0.85, dragOrigOffsetX + dx));
+        activeFrameDraft.offsetY = Math.max(-0.85, Math.min(0.85, dragOrigOffsetY + dy));
+        redrawFrameEditor();
+      });
+
+      const stopFrameDrag = () => {
+        if (!isDraggingFrame) return;
+        isDraggingFrame = false;
+        frameCanvas.classList.remove('is-dragging');
+      };
+      frameCanvas.addEventListener('pointerup', stopFrameDrag);
+      frameCanvas.addEventListener('pointercancel', stopFrameDrag);
+
+      frameCanvas.addEventListener('wheel', (e) => {
+        if (!activeFrameDraft) return;
+        e.preventDefault();
+        adjustFrameZoom(e.deltaY < 0 ? 10 : -10);
+      }, { passive: false });
+
+      function commitDraftToSlot() {
+        if (!activeFrameSlot || !activeFrameImg || !activeFrameDraft) return '';
+        let dataUrl = '';
+        try {
+          dataUrl = exportFramedDataUrl(activeFrameImg, activeFrameDraft);
+        } catch (err) {
+          showToast('Por seguridad del navegador no se pudo exportar esa URL externa. Selecciona la foto desde tu dispositivo.');
+          return '';
+        }
+        activeFrameSlot.frameState = Object.assign({}, activeFrameDraft);
+        activeFrameSlot.framedDataUrl = dataUrl;
+        activeFrameSlot.previewEl.src = dataUrl;
+        return dataUrl;
+      }
+
+      if (frameApplyPreviewBtn) {
+        frameApplyPreviewBtn.addEventListener('click', () => {
+          const dataUrl = commitDraftToSlot();
+          if (!dataUrl) return;
+          closeModal('mapFrameEditorModal');
+          showToast('Marco aplicado a la vista previa. Haz clic en "Subir" para guardarlo en el mapa.');
+        });
+      }
+
+      if (frameApplyUploadBtn) {
+        frameApplyUploadBtn.addEventListener('click', async () => {
+          const dataUrl = commitDraftToSlot();
+          if (!dataUrl) return;
+          frameApplyUploadBtn.disabled = true;
+          const prevTxt = frameApplyUploadBtn.textContent;
+          frameApplyUploadBtn.textContent = 'Subiendo...';
+          try {
+            const uploadedUrl = await activeFrameSlot.performUpload(false);
+            if (uploadedUrl) {
+              closeModal('mapFrameEditorModal');
+            }
+          } finally {
+            frameApplyUploadBtn.disabled = false;
+            frameApplyUploadBtn.textContent = prevTxt;
+          }
+        });
+      }
+    }
+
     function bindAssetImageControl(opts) {
       const fileEl = document.getElementById(opts.fileInputId);
       const uploadBtn = document.getElementById(opts.uploadBtnId);
       const resetBtn = document.getElementById(opts.resetBtnId);
+      const frameBtn = opts.frameBtnId ? document.getElementById(opts.frameBtnId) : null;
       const previewEl = document.getElementById(opts.previewId);
       const urlEl = document.getElementById(opts.urlInputId);
       if (!fileEl || !uploadBtn || !resetBtn || !previewEl || !urlEl) return;
       const origLabel = uploadBtn.textContent;
 
+      const slot = {
+        label: opts.label,
+        previewEl,
+        originalDataUrl: '',
+        framedDataUrl: '',
+        frameState: {
+          shape: 'circle',
+          zoom: 1,
+          offsetX: 0,
+          offsetY: 0,
+          borderColor: '#FFFFFF',
+          borderWidth: 18
+        },
+        performUpload: null
+      };
+
       async function performSellerUpload(fromSaveAll) {
         const file = fileEl.files[0];
-        if (!file) {
+        if (!file && !slot.framedDataUrl) {
           if (!fromSaveAll) showToast('Primero selecciona un archivo de imagen.');
           return '';
         }
         uploadBtn.disabled = true;
         uploadBtn.textContent = 'Subiendo...';
         try {
-          const base64Data = opts.normalize1000
-            ? await normalizeImageTo1000(file)
-            : await compressPhotoForGallery(file);
+          const base64Data = slot.framedDataUrl
+            ? slot.framedDataUrl
+            : (opts.normalize1000
+              ? await normalizeImageTo1000(file)
+              : await compressPhotoForGallery(file));
           const res = await window.PanamaAPI.uploadAssetImage(adminAuth, {
             configKey: opts.configKey,
             base64Data,
@@ -2209,6 +2591,7 @@
           urlEl.value = res.url || '';
           applySafeImageSrc(previewEl, res.url || base64Data);
           fileEl.value = '';
+          slot.framedDataUrl = '';
           if (!fromSaveAll) {
             showToast(opts.label + ' actualizada.');
             await refreshAdmin();
@@ -2223,22 +2606,46 @@
           uploadBtn.textContent = origLabel;
         }
       }
+      slot.performUpload = performSellerUpload;
 
       fileEl.addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (!file) return;
         try {
-          const previewData = opts.normalize1000
-            ? await normalizeImageTo1000(file)
-            : await compressPhotoForGallery(file);
-          previewEl.src = previewData;
+          if (opts.enableFrameEditor) {
+            const rawDataUrl = await readFileAsDataUrl(file);
+            const loadedImg = await loadImageFromSrc(rawDataUrl, false);
+            slot.originalDataUrl = rawDataUrl;
+            const isSvg = (file.type && file.type.includes('svg')) || /\.svg$/i.test(file.name || '');
+            slot.frameState = Object.assign({}, slot.frameState, {
+              shape: isSvg ? 'none' : (slot.frameState.shape || 'circle'),
+              zoom: 1,
+              offsetX: 0,
+              offsetY: 0
+            });
+            const framed = exportFramedDataUrl(loadedImg, slot.frameState);
+            slot.framedDataUrl = framed;
+            previewEl.src = framed;
+            if (!isSvg) {
+              openMapFrameEditor(slot);
+            }
+          } else {
+            const previewData = opts.normalize1000
+              ? await normalizeImageTo1000(file)
+              : await compressPhotoForGallery(file);
+            previewEl.src = previewData;
+          }
         } catch (err) {
           showToast(err.message);
         }
       });
 
+      if (frameBtn && opts.enableFrameEditor) {
+        frameBtn.addEventListener('click', () => openMapFrameEditor(slot));
+      }
+
       uploadBtn.addEventListener('click', () => performSellerUpload(false));
-      pendingSellerUploaders.push(() => (fileEl.files && fileEl.files[0] ? performSellerUpload(true) : Promise.resolve('')));
+      pendingSellerUploaders.push(() => ((fileEl.files && fileEl.files[0]) || slot.framedDataUrl ? performSellerUpload(true) : Promise.resolve('')));
 
       resetBtn.addEventListener('click', async () => {
         const upd = {};
@@ -2247,6 +2654,8 @@
         if (res.ok) {
           urlEl.value = '';
           fileEl.value = '';
+          slot.originalDataUrl = '';
+          slot.framedDataUrl = '';
           applySafeImageSrc(previewEl, opts.defaultUrl);
           showToast(opts.label + ' restaurada por defecto.');
           await refreshAdmin();
@@ -2259,6 +2668,8 @@
       fileInputId: 'colombiaFileInput',
       uploadBtnId: 'btnUploadColombia',
       resetBtnId: 'btnResetColombia',
+      frameBtnId: 'btnFrameColombia',
+      enableFrameEditor: true,
       previewId: 'colombiaPreviewImg',
       urlInputId: 'cfgColombiaUrl',
       configKey: 'colombia_imagen_url',
@@ -2271,6 +2682,8 @@
       fileInputId: 'planeFileInput',
       uploadBtnId: 'btnUploadPlane',
       resetBtnId: 'btnResetPlane',
+      frameBtnId: 'btnFramePlane',
+      enableFrameEditor: true,
       previewId: 'planePreviewImg',
       urlInputId: 'cfgPlaneUrl',
       configKey: 'avion_imagen_url',
@@ -2283,6 +2696,8 @@
       fileInputId: 'panamaFileInput',
       uploadBtnId: 'btnUploadPanama',
       resetBtnId: 'btnResetPanama',
+      frameBtnId: 'btnFramePanama',
+      enableFrameEditor: true,
       previewId: 'panamaPreviewImg',
       urlInputId: 'cfgPanamaUrl',
       configKey: 'panama_imagen_url',

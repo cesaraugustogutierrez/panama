@@ -1117,7 +1117,7 @@
           <details id="sellerMapImagesDetails" class="card-panel">
             <summary style="cursor:pointer;font-weight:700;color:var(--uniajc-navy);">✈️ Personalizar imágenes del avión en mi mapa (opcional)</summary>
             <p style="color:var(--text-muted);font-size:0.86rem;margin:10px 0 14px;">
-              Si subes <strong>una sola imagen</strong> entre los 3 estados, se usará para los 3 momentos del vuelo.
+              Si subes <strong>una sola imagen</strong> entre los 3 estados, se usará para los 3 momentos del vuelo. Al elegir una foto podrás <strong>recortarla en círculo o estrella de 6 puntas</strong>, moverla, hacer zoom y elegir color y grosor del borde.
             </p>
             <div class="map-states-grid">
               <div class="map-state-card">
@@ -1129,6 +1129,7 @@
                   <input id="colombiaFileInput" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <button id="btnFrameColombia" type="button" class="btn btn-primary btn-sm">🎨 Editar marco</button>
                   <button id="btnUploadColombia" type="button" class="btn btn-gold btn-sm">⬆️ Subir</button>
                   <button id="btnResetColombia" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
                 </div>
@@ -1144,6 +1145,7 @@
                   <input id="planeFileInput" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <button id="btnFramePlane" type="button" class="btn btn-primary btn-sm">🎨 Editar marco</button>
                   <button id="btnUploadPlane" type="button" class="btn btn-gold btn-sm">⬆️ Subir</button>
                   <button id="btnResetPlane" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
                 </div>
@@ -1159,6 +1161,7 @@
                   <input id="panamaFileInput" class="form-control" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                  <button id="btnFramePanama" type="button" class="btn btn-primary btn-sm">🎨 Editar marco</button>
                   <button id="btnUploadPanama" type="button" class="btn btn-gold btn-sm">⬆️ Subir</button>
                   <button id="btnResetPanama" type="button" class="btn btn-ghost btn-sm">Por defecto</button>
                 </div>
@@ -1369,6 +1372,81 @@
         </div>
         <button type="submit" class="btn btn-primary" style="width:100%;">Guardar aporte</button>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal Editor de Marco para Foto del Mapa -->
+  <div id="mapFrameEditorModal" class="modal-backdrop">
+    <div class="modal-box frame-editor-modal">
+      <button class="modal-close" data-close="mapFrameEditorModal">&times;</button>
+      <span class="section-tag">Editor de Marco para Mapa</span>
+      <h3 id="frameEditorTitle" style="margin:6px 0 14px;color:var(--uniajc-navy);">Personalizar foto del mapa</h3>
+
+      <div class="frame-editor-layout">
+        <div class="frame-editor-preview-col">
+          <div class="frame-editor-stage">
+            <canvas id="frameEditorCanvas" width="320" height="320"></canvas>
+          </div>
+          <p class="frame-editor-hint">✋ Arrastra la foto para acomodarla · Rueda o deslizador para acercar/alejar</p>
+          <div class="frame-quick-tools">
+            <button id="btnFrameZoomOut" type="button" class="btn btn-ghost btn-sm" title="Alejar">➖ Alejar</button>
+            <button id="btnFrameCenter" type="button" class="btn btn-ghost btn-sm" title="Centrar foto">🎯 Centrar</button>
+            <button id="btnFrameZoomIn" type="button" class="btn btn-ghost btn-sm" title="Acercar">➕ Acercar</button>
+          </div>
+        </div>
+
+        <div class="frame-editor-controls">
+          <div class="frame-control-block">
+            <label class="frame-control-label">Forma del marco</label>
+            <div id="frameShapeGrid" class="frame-shape-grid">
+              <button type="button" class="frame-shape-btn active" data-shape="circle">⚪ Círculo</button>
+              <button type="button" class="frame-shape-btn" data-shape="star6">✶ Estrella 6 puntas</button>
+              <button type="button" class="frame-shape-btn" data-shape="star5">⭐ Estrella 5 puntas</button>
+              <button type="button" class="frame-shape-btn" data-shape="hexagon">⬡ Hexágono</button>
+              <button type="button" class="frame-shape-btn" data-shape="rounded">▢ Redondeado</button>
+              <button type="button" class="frame-shape-btn" data-shape="none">🖼️ Sin marco</button>
+            </div>
+          </div>
+
+          <div class="frame-control-block">
+            <div class="frame-range-head">
+              <label class="frame-control-label" for="frameZoomRange">Escala / Zoom de la foto</label>
+              <span id="frameZoomVal" class="frame-range-val">100%</span>
+            </div>
+            <input id="frameZoomRange" class="frame-range-input" type="range" min="50" max="300" step="2" value="100" />
+          </div>
+
+          <div id="frameBorderControls" class="frame-border-controls">
+            <div class="frame-control-block">
+              <label class="frame-control-label" for="frameBorderColor">Color del borde</label>
+              <div class="frame-color-row">
+                <input id="frameBorderColor" class="frame-color-picker" type="color" value="#FFFFFF" title="Elegir color del borde" />
+                <div id="frameColorSwatches" class="frame-color-swatches">
+                  <button type="button" class="frame-swatch active" data-color="#FFFFFF" style="background:#FFFFFF;" title="Blanco"></button>
+                  <button type="button" class="frame-swatch" data-color="#F5B800" style="background:#F5B800;" title="Dorado"></button>
+                  <button type="button" class="frame-swatch" data-color="#0A2E7A" style="background:#0A2E7A;" title="Azul institucional"></button>
+                  <button type="button" class="frame-swatch" data-color="#DA0081" style="background:#DA0081;" title="Magenta Nequi"></button>
+                  <button type="button" class="frame-swatch" data-color="#22C55E" style="background:#22C55E;" title="Verde"></button>
+                  <button type="button" class="frame-swatch" data-color="#0F172A" style="background:#0F172A;" title="Oscuro"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="frame-control-block">
+              <div class="frame-range-head">
+                <label class="frame-control-label" for="frameBorderWidth">Grosor del borde</label>
+                <span id="frameBorderWidthVal" class="frame-range-val">18 px</span>
+              </div>
+              <input id="frameBorderWidth" class="frame-range-input" type="range" min="0" max="45" step="1" value="18" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="frame-editor-actions">
+        <button id="btnFrameApplyPreview" type="button" class="btn btn-ghost">👁️ Solo vista previa</button>
+        <button id="btnFrameApplyUpload" type="button" class="btn btn-gold">⬆️ Aplicar y subir al mapa</button>
+      </div>
     </div>
   </div>
 

@@ -242,7 +242,11 @@
 
     document.getElementById('nequiNumberDisplay').textContent = formattedNequi;
     document.getElementById('brebKeyDisplay').textContent = rawBreb;
-    document.getElementById('nequiHolderDisplay').textContent = c.nequi_titular ? ('Titular: ' + c.nequi_titular) : '';
+    const holderEl = document.getElementById('nequiHolderDisplay');
+    if (holderEl) {
+      holderEl.textContent = c.nequi_titular ? ('Titular: ' + c.nequi_titular) : '';
+      holderEl.style.display = c.nequi_titular ? '' : 'none';
+    }
     setVisible('nequiMethodCard', !!formattedNequi, 'flex');
     setVisible('brebMethodCard', !!rawBreb, 'flex');
 

@@ -174,27 +174,42 @@
       </div>
 
       <div class="nequi-box">
-        <div style="flex:1 1 420px;">
-          <div class="payment-methods-row">
-            <div id="nequiMethodCard" class="payment-method-item">
-              <div style="font-size:0.82rem;opacity:0.88;margin-bottom:2px;">💜 Transferencia oficial por Nequi</div>
-              <div id="nequiNumberDisplay" class="nequi-number">xxx xxx xxxx</div>
-            </div>
-            <div id="brebMethodCard" class="payment-method-item">
-              <div style="font-size:0.82rem;opacity:0.88;margin-bottom:2px;">⚡ Transferencia por Llave Bre-B</div>
-              <div id="brebKeyDisplay" class="nequi-number">xxxxxxxxxx</div>
-            </div>
+        <div class="nequi-box-header">
+          <div class="nequi-box-heading">
+            <span class="nequi-box-kicker">💳 Medios oficiales para tu aporte</span>
+            <div id="nequiHolderDisplay" class="nequi-holder">Titular: —</div>
           </div>
-          <div id="nequiHolderDisplay" style="font-size:0.9rem;opacity:0.92;margin-top:8px;">Titular: —</div>
-          <div style="margin-top:10px;font-size:0.88rem;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.24);padding:8px 12px;border-radius:10px;max-width:560px;">
-            📹 <strong>¿Tienes dudas al consignar?</strong> ¡Siempre es bueno hacer una videollamada! 😊 Escríbenos por WhatsApp antes de transferir para confirmar con total tranquilidad.
+          <div class="nequi-primary-actions">
+            <button id="btnCustomDonation" type="button" class="btn btn-gold">✨ Registrar aporte libre</button>
           </div>
         </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button id="btnCopyNequi" class="btn btn-gold">📋 Copiar Nequi</button>
-          <button id="btnCopyBreb" class="btn btn-gold">⚡ Copiar Bre-B</button>
-          <a id="btnVideoCallWa" href="#" target="_blank" class="btn btn-outline-white" style="display:none;">📹 Videollamada / WhatsApp</a>
-          <button id="btnCustomDonation" class="btn btn-outline-white">✨ Registrar aporte libre</button>
+
+        <div class="payment-methods-row">
+          <div id="nequiMethodCard" class="payment-method-item">
+            <div class="payment-method-info">
+              <span class="payment-method-label">💜 Transferencia oficial por Nequi</span>
+              <div id="nequiNumberDisplay" class="nequi-number">xxx xxx xxxx</div>
+            </div>
+            <button id="btnCopyNequi" type="button" class="btn btn-copy-method">📋 Copiar Nequi</button>
+          </div>
+
+          <div id="brebMethodCard" class="payment-method-item">
+            <div class="payment-method-info">
+              <span class="payment-method-label">⚡ Transferencia por Llave Bre-B</span>
+              <div id="brebKeyDisplay" class="nequi-number">xxxxxxxxxx</div>
+            </div>
+            <button id="btnCopyBreb" type="button" class="btn btn-copy-method">⚡ Copiar Bre-B</button>
+          </div>
+        </div>
+
+        <div class="nequi-trust-bar">
+          <div class="nequi-trust-text">
+            <span class="nequi-trust-icon">📹</span>
+            <div>
+              <strong>¿Tienes dudas al consignar?</strong> ¡Siempre es bueno hacer una videollamada! 😊 Escríbenos por WhatsApp antes de transferir para confirmar con total tranquilidad.
+            </div>
+          </div>
+          <a id="btnVideoCallWa" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline-white nequi-wa-btn" style="display:none;">📹 Videollamada / WhatsApp</a>
         </div>
       </div>
 

@@ -409,6 +409,211 @@
   object-fit: contain;
 }
 
+/* ---- Editor de Marco para Foto del Mapa ---- */
+.frame-editor-modal {
+  width: min(760px, 100%);
+}
+
+.frame-editor-layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.frame-editor-preview-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.frame-editor-stage {
+  width: 320px;
+  height: 320px;
+  max-width: 100%;
+  border-radius: 16px;
+  border: 2px solid #93C5FD;
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.22) 1px, transparent 1px),
+    linear-gradient(135deg, #0D6EBD 0%, #1989D8 55%, #0F5EA8 100%);
+  background-size: 20px 20px, 100% 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: inset 0 2px 12px rgba(4, 24, 62, 0.28);
+}
+
+#frameEditorCanvas {
+  width: 320px;
+  height: 320px;
+  max-width: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+#frameEditorCanvas.is-dragging {
+  cursor: grabbing;
+}
+
+.frame-editor-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.frame-quick-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.frame-editor-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.frame-control-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.frame-control-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--uniajc-navy);
+}
+
+.frame-shape-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.frame-shape-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: #F8FAFC;
+  color: var(--uniajc-navy);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.frame-shape-btn:hover {
+  border-color: #93C5FD;
+  background: #EFF6FF;
+}
+
+.frame-shape-btn.active {
+  border-color: var(--uniajc-blue);
+  background: #DBEAFE;
+  color: var(--uniajc-navy);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+}
+
+.frame-range-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.frame-range-val {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--uniajc-blue);
+  background: #EFF6FF;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.frame-range-input {
+  width: 100%;
+  accent-color: var(--uniajc-blue);
+  cursor: pointer;
+}
+
+.frame-border-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+  transition: opacity 0.18s ease;
+}
+
+.frame-border-controls.is-disabled {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.frame-color-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.frame-color-picker {
+  width: 44px;
+  height: 36px;
+  padding: 2px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: #FFFFFF;
+  cursor: pointer;
+}
+
+.frame-color-swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.frame-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #CBD5E1;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.frame-swatch:hover {
+  transform: scale(1.1);
+}
+
+.frame-swatch.active {
+  border-color: var(--uniajc-navy);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+}
+
+.frame-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
 @media (max-width: 1020px) {
   .finance-grid { grid-template-columns: repeat(2, 1fr); }
   .toggle-grid, .map-states-grid { grid-template-columns: repeat(2, 1fr); }
@@ -419,6 +624,25 @@
     grid-template-columns: 1fr;
   }
   .plane-preview-box { margin: 0 auto; }
+  .frame-editor-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .frame-editor-stage {
+    width: min(260px, 100%);
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+  #frameEditorCanvas {
+    width: 100%;
+    height: 100%;
+  }
+  .frame-editor-actions {
+    flex-direction: column-reverse;
+  }
+  .frame-editor-actions .btn {
+    width: 100%;
+  }
 }
 
 /* ---- Tablero Maestro / Multiusuario ---- */
