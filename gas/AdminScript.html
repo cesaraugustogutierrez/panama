@@ -363,6 +363,55 @@
     banner.style.display = 'flex';
   }
 
+  function formatWhatsAppPhone(rawPhone) {
+    const digits = String(rawPhone || '').replace(/\D/g, '');
+    if (digits.length < 7) return '';
+    if (digits.length === 10 && digits.charAt(0) === '3') return '57' + digits;
+    return digits;
+  }
+
+  function buildTicketReceiptWaUrl(ticket) {
+    if (!ticket) return '';
+    const waDigits = formatWhatsAppPhone(ticket.celular);
+    if (!waDigits) return '';
+    const nums = [ticket.numero, ticket.numero2, ticket.numero3]
+      .map((x) => String(x || '').trim())
+      .filter(Boolean);
+    const numsList = nums.map((n, idx) => (idx + 1) + '. ' + n).join('\n');
+    const precio = Number(ticket.precio || (adminData.config && adminData.config.precio_boleta) || 40000);
+    const pagado = Number(ticket.monto_pagado || 0);
+    const isFullPaid = (ticket.estado === 'vendida' && (pagado === 0 || pagado >= precio)) || (precio > 0 && pagado >= precio);
+    const effectivePaid = (ticket.estado === 'vendida' && pagado === 0) ? precio : pagado;
+    const saldo = Math.max(0, precio - effectivePaid);
+    const winnersUrl = getPublicPageUrl() + '#ganadores';
+    const buyerName = String(ticket.nombre || '').trim();
+
+    let paymentLine = '';
+    if (isFullPaid) {
+      paymentLine = 'Confirmamos el pago total de tu boleta (' + formatCOP(effectivePaid || precio) + ').';
+    } else if (effectivePaid > 0) {
+      paymentLine = 'Confirmamos tu abono de ' + formatCOP(effectivePaid) + ' (saldo pendiente: ' + formatCOP(saldo) +
+        (ticket.fecha_compromiso ? (', compromiso: ' + ticket.fecha_compromiso) : '') + ').';
+    } else {
+      paymentLine = 'Confirmamos la reserva de tu boleta (valor: ' + formatCOP(precio) +
+        (ticket.fecha_compromiso ? (', fecha compromiso: ' + ticket.fecha_compromiso) : '') + ').';
+    }
+
+    const numsHeader = nums.length === 3
+      ? 'Los tres números de tu sorteo son:'
+      : (nums.length > 1 ? 'Los números de tu sorteo son:' : 'El número de tu sorteo es:');
+
+    const msg =
+      'Hola' + (buyerName ? (' *' + buyerName + '*') : '') + ', gracias por apoyarme 🙌\n' +
+      paymentLine + '\n\n' +
+      numsHeader + '\n' +
+      numsList + '\n\n' +
+      'Una vez tengamos ganador será publicado en nuestra sección de ganadores:\n' +
+      winnersUrl;
+
+    return 'https://wa.me/' + waDigits + '?text=' + encodeURIComponent(msg);
+  }
+
   function renderTicketsTable() {
     const tbody = document.getElementById('adminTicketsBody');
     if (!tbody) return;
@@ -421,7 +470,10 @@
             (saldo > 0 && t.estado !== 'disponible' ? '<div style="font-size:0.76rem;color:#B45309;">Falta: ' + formatCOP(saldo) + '</div>' : '') +
           '</div></td>' +
           '<td data-label="Compromiso">' + escapeHtml(t.fecha_compromiso || '—') + '</td>' +
-          '<td class="td-actions"><div style="display:flex;gap:6px;">' +
+          '<td class="td-actions"><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            (t.estado !== 'disponible' && formatWhatsAppPhone(t.celular)
+              ? '<button type="button" class="btn btn-success btn-sm btn-wa-ticket" data-num="' + escapeHtml(t.numero) + '" title="Enviar comprobante y números por WhatsApp">💬 WA</button>'
+              : '') +
             '<button class="btn btn-ghost btn-sm btn-edit-ticket" data-num="' + escapeHtml(t.numero) + '">✏️ Editar</button>' +
             '<button class="btn btn-danger btn-sm btn-del-ticket" data-num="' + escapeHtml(t.numero) + '">🗑️</button>' +
           '</div></td>' +
@@ -2813,6 +2865,16 @@
         return;
       }
 
+      const waTicketBtn = e.target.closest('.btn-wa-ticket');
+      if (waTicketBtn) {
+        const t = adminData.tickets.find((x) => x.numero === waTicketBtn.dataset.num);
+        if (!t) return;
+        const waUrl = buildTicketReceiptWaUrl(t);
+        if (!waUrl) return showToast('Esta boleta no tiene un número de celular válido.');
+        window.open(waUrl, '_blank', 'noopener');
+        return;
+      }
+
       const delBtn = e.target.closest('.btn-del-ticket');
       if (delBtn) {
         if (!confirm('¿Eliminar la boleta #' + delBtn.dataset.num + '?')) return;
@@ -2840,9 +2902,8 @@
       }
     });
 
-    document.getElementById('editTicketForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const payload = {
+    function readEditTicketPayload() {
+      return {
         numero: document.getElementById('etNumero').value,
         numero2: document.getElementById('etNumero2').value.trim(),
         numero3: document.getElementById('etNumero3').value.trim(),
@@ -2859,12 +2920,57 @@
         fecha_pago: document.getElementById('etFechaPago').value,
         notas: document.getElementById('etNotas').value.trim()
       };
+    }
+
+    document.getElementById('editTicketForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = readEditTicketPayload();
       const res = await window.PanamaAPI.updateTicket(adminAuth, payload);
       if (!res.ok) return showToast(res.error || 'Error guardando boleta');
       closeModal('editTicketModal');
       showToast('Boleta #' + payload.numero + ' actualizada.');
       await refreshAdmin();
     });
+
+    const btnSaveAndSendTicketWa = document.getElementById('btnSaveAndSendTicketWa');
+    if (btnSaveAndSendTicketWa) {
+      btnSaveAndSendTicketWa.addEventListener('click', async () => {
+        const payload = readEditTicketPayload();
+        if (payload.estado === 'disponible') {
+          return showToast('Cambia el estado a Reservada o Vendida antes de enviar el comprobante.');
+        }
+        if (!formatWhatsAppPhone(payload.celular)) {
+          return showToast('Ingresa un número de celular válido del comprador para enviar por WhatsApp.');
+        }
+        const waUrl = buildTicketReceiptWaUrl(payload);
+        if (!waUrl) return showToast('No se pudo generar el enlace de WhatsApp.');
+        const waWin = window.open('about:blank', '_blank');
+        const origTxt = btnSaveAndSendTicketWa.textContent;
+        btnSaveAndSendTicketWa.disabled = true;
+        btnSaveAndSendTicketWa.textContent = 'Guardando...';
+        try {
+          const res = await window.PanamaAPI.updateTicket(adminAuth, payload);
+          if (!res.ok) {
+            if (waWin && !waWin.closed) waWin.close();
+            return showToast(res.error || 'Error guardando boleta');
+          }
+          if (waWin && !waWin.closed) {
+            waWin.location.href = waUrl;
+          } else {
+            window.open(waUrl, '_blank', 'noopener');
+          }
+          closeModal('editTicketModal');
+          showToast('Boleta #' + payload.numero + ' guardada. Abriendo WhatsApp...');
+          await refreshAdmin();
+        } catch (err) {
+          if (waWin && !waWin.closed) waWin.close();
+          showToast(err.message || 'Error guardando boleta');
+        } finally {
+          btnSaveAndSendTicketWa.disabled = false;
+          btnSaveAndSendTicketWa.textContent = origTxt;
+        }
+      });
+    }
 
     // Aportes (Estudiante y Rifa Personal)
     document.getElementById('btnNewDonation').addEventListener('click', () => {
