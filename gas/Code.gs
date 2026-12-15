@@ -1326,8 +1326,8 @@ function buildConfigForUser(sheets, masterCfg, userRecord, campaign) {
   const sellerRol = userRecord ? (userRecord.rol || 'estudiante') : 'estudiante';
 
   const result = Object.assign({}, campCfg, {
-    nequi_numero: 'xxx xxx xxxx',
-    breb_llave: 'xxxxxxxxxx',
+    nequi_numero: '',
+    breb_llave: '',
     nequi_titular: sellerNombre,
     whatsapp_numero: sellerWa,
     aportes_titulo: campCfg.aportes_titulo || (isCustomCamp ? ('¿Quieres apoyarme sin comprar boleta?') : DEFAULT_CONFIG.aportes_titulo),
@@ -2132,7 +2132,11 @@ function handleAddTickets(sheets, cfg, body, activeUser) {
 
   const existingTickets = getAllTickets(sheets.shBoletas, uid);
   const existingSet = {};
-  existingTickets.forEach(function (t) { existingSet[t.numero] = true; });
+  existingTickets.forEach(function (t) {
+    if (t.numero) existingSet[String(t.numero).trim()] = true;
+    if (t.numero2) existingSet[String(t.numero2).trim()] = true;
+    if (t.numero3) existingSet[String(t.numero3).trim()] = true;
+  });
 
   const now = Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm');
   const toInsert = [];
@@ -2153,11 +2157,13 @@ function handleAddTickets(sheets, cfg, body, activeUser) {
       num3 = parts[2] || '';
     }
     if (!num1) return;
-    if (existingSet[num1]) {
+    if (existingSet[num1] || (num2 && existingSet[num2]) || (num3 && existingSet[num3])) {
       skipped++;
       return;
     }
     existingSet[num1] = true;
+    if (num2) existingSet[num2] = true;
+    if (num3) existingSet[num3] = true;
     toInsert.push([
       num1,
       'disponible',

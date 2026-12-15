@@ -318,6 +318,10 @@
 
     document.getElementById('reserveForm').addEventListener('submit', (e) => {
       e.preventDefault();
+      const consentChk = document.getElementById('reserveDataConsent');
+      if (consentChk && !consentChk.checked) {
+        return showToast('Debes aceptar el uso de tus datos personales para continuar.');
+      }
       const num = document.getElementById('reserveTicketInput').value;
       const nombre = document.getElementById('reserveName').value.trim();
       const celular = document.getElementById('reservePhone').value.trim();
@@ -360,6 +364,19 @@
     document.getElementById('btnCustomDonation').addEventListener('click', () => {
       openDonationDemo('', 'Aporte Libre');
     });
+
+    const btnOpenPrivacy = document.getElementById('btnOpenPrivacyModal');
+    if (btnOpenPrivacy) {
+      btnOpenPrivacy.addEventListener('click', () => openModal('privacyPolicyModal'));
+    }
+    const btnAcceptPrivacy = document.getElementById('btnAcceptPrivacy');
+    if (btnAcceptPrivacy) {
+      btnAcceptPrivacy.addEventListener('click', () => {
+        const chk = document.getElementById('reserveDataConsent');
+        if (chk) chk.checked = true;
+        closeModal('privacyPolicyModal');
+      });
+    }
 
     document.getElementById('donationForm').addEventListener('submit', (e) => {
       e.preventDefault();

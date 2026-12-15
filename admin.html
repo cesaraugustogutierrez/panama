@@ -933,9 +933,11 @@
           <div class="ai-scan-dropzone">
             <div class="ai-file-input-wrap">
               <input id="aiTicketFiles" class="form-control" type="file" accept="image/jpeg,image/png,image/webp,image/*" multiple />
+              <input id="aiTicketCameraInput" type="file" accept="image/*" capture="environment" style="display:none;" />
               <span id="aiFilesCountLabel" class="ai-files-count">Ninguna foto seleccionada (puedes elegir 40 o más)</span>
             </div>
             <div class="ai-scan-btns">
+              <button id="btnTakeAiPhoto" type="button" class="btn btn-gold">📷 Tomar foto</button>
               <button id="btnStartAiScan" type="button" class="btn btn-primary">🤖 Analizar fotos con IA</button>
               <button id="btnCancelAiScan" type="button" class="btn btn-danger btn-sm" style="display:none;">⏹️ Detener</button>
             </div>

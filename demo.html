@@ -446,6 +446,12 @@
             <label for="reserveAddress">Dirección (opcional · talonario interno)</label>
             <input id="reserveAddress" class="form-control" type="text" placeholder="Ej. Barrio / Dirección de referencia" />
           </div>
+          <div class="consent-box">
+            <label class="consent-label" for="reserveDataConsent">
+              <input id="reserveDataConsent" type="checkbox" required />
+              <span>Acepto el uso y tratamiento de mis datos personales conforme a los <button type="button" id="btnOpenPrivacyModal" class="consent-link-btn">Términos y condiciones</button>.</span>
+            </label>
+          </div>
           <button type="submit" class="btn btn-gold" style="width:100%;">
             ✅ Simular Reserva
           </button>
@@ -518,6 +524,28 @@
           <a href="https://wa.me/573188741217?text=Hola%20C%C3%A9sar!%20Prob%C3%A9%20el%20Demo%20de%20Rifity%20y%20quiero%20mi%20propia%20p%C3%A1gina." target="_blank" rel="noopener noreferrer" class="btn btn-success">💬 Contratar Rifity por WhatsApp</a>
           <button type="button" class="btn btn-ghost" data-close="donationModal">Cerrar</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Política de Tratamiento de Datos Personales -->
+  <div id="privacyPolicyModal" class="modal-backdrop modal-top">
+    <div class="modal-box" style="width:min(580px,100%);">
+      <button class="modal-close" data-close="privacyPolicyModal">&times;</button>
+      <span class="section-tag">Protección de Datos · Ley 1581 de 2012</span>
+      <h3 style="margin:6px 0 10px;color:var(--uniajc-navy);">Términos y Política de Tratamiento de Datos Personales</h3>
+      <div class="privacy-policy-content">
+        <p>De conformidad con la <strong>Ley Estatutaria 1581 de 2012</strong> y el <strong>Decreto 1377 de 2013</strong> de la República de Colombia, al marcar la casilla de aceptación autorizas de manera previa, expresa e informada el tratamiento de los datos personales suministrados (nombre completo, número de celular/WhatsApp y dirección opcional).</p>
+        <ul>
+          <li><strong>Finalidad:</strong> Gestionar la reserva y/o pago de la(s) boleta(s), validar la titularidad de los números elegidos, coordinar cobros o comprobantes vía WhatsApp y contactarte en caso de resultar ganador en el sorteo.</li>
+          <li><strong>Privacidad en el tablero público:</strong> Por seguridad, los datos mostrados públicamente en el tablero aparecen parcialmente ocultos (ej. <code>Ma***</code> y <code>******1234</code>). Tus datos no serán vendidos ni cedidos a terceros con fines comerciales.</li>
+          <li><strong>Derechos del titular (Habeas Data):</strong> Como titular tienes derecho a conocer, actualizar, rectificar y solicitar la supresión de tus datos o revocar esta autorización en cualquier momento escribiendo al organizador o vendedor de la campaña por WhatsApp.</li>
+          <li><strong>Vigencia:</strong> Los datos personales se conservarán únicamente durante la vigencia de la campaña y el periodo de entrega/verificación de premios, tras lo cual serán eliminados de los registros operativos.</li>
+        </ul>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+        <button type="button" id="btnAcceptPrivacy" class="btn btn-primary" style="flex:1;">✅ Entendido y aceptar</button>
+        <button type="button" class="btn btn-ghost" data-close="privacyPolicyModal">Cerrar</button>
       </div>
     </div>
   </div>

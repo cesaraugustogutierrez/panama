@@ -231,28 +231,42 @@
     document.getElementById('ticketPriceDisplay').textContent = formatCOP(c.precio_boleta || 50000);
     document.getElementById('ticketBonusNote').textContent = c.info_sorteo || '';
 
-    const rawNequiStr = String(c.nequi_numero != null ? c.nequi_numero : (isMaster ? '3188741217' : 'xxx xxx xxxx')).trim();
+    const rawNequiInput = String(c.nequi_numero != null ? c.nequi_numero : (isMaster ? '3188741217' : '')).trim();
+    const rawNequiStr = /^x[\sx]*$/i.test(rawNequiInput) ? '' : rawNequiInput;
     const rawNequiDigits = rawNequiStr.replace(/\D/g, '');
     const formattedNequi = rawNequiDigits
       ? (rawNequiDigits.length === 10
         ? rawNequiDigits.slice(0, 3) + ' ' + rawNequiDigits.slice(3, 6) + ' ' + rawNequiDigits.slice(6)
         : rawNequiDigits)
-      : (rawNequiStr || 'xxx xxx xxxx');
-    const rawBreb = String(c.breb_llave != null ? c.breb_llave : (isMaster ? '1116243119' : 'xxxxxxxxxx')).trim() || 'xxxxxxxxxx';
+      : rawNequiStr;
+    const rawBrebInput = String(c.breb_llave != null ? c.breb_llave : (isMaster ? '1116243119' : '')).trim();
+    const rawBreb = /^x[\sx]*$/i.test(rawBrebInput) ? '' : rawBrebInput;
 
-    document.getElementById('nequiNumberDisplay').textContent = formattedNequi;
-    document.getElementById('brebKeyDisplay').textContent = rawBreb;
+    const hasNequi = Boolean(formattedNequi);
+    const hasBreb = Boolean(rawBreb);
+
+    document.getElementById('nequiNumberDisplay').textContent = formattedNequi || '';
+    document.getElementById('brebKeyDisplay').textContent = rawBreb || '';
     const holderEl = document.getElementById('nequiHolderDisplay');
     if (holderEl) {
       holderEl.textContent = c.nequi_titular ? ('Titular: ' + c.nequi_titular) : '';
       holderEl.style.display = c.nequi_titular ? '' : 'none';
     }
-    setVisible('nequiMethodCard', !!formattedNequi, 'flex');
-    setVisible('brebMethodCard', !!rawBreb, 'flex');
+    setVisible('nequiMethodCard', hasNequi, 'flex');
+    setVisible('brebMethodCard', hasBreb, 'flex');
+    setVisible('paymentMethodsRow', hasNequi || hasBreb, 'grid');
+
+    const heroBtnAportes = document.getElementById('heroBtnAportes');
+    if (heroBtnAportes) {
+      if (hasNequi && hasBreb) heroBtnAportes.textContent = '💜 Aportar (Nequi / Bre-B)';
+      else if (hasNequi) heroBtnAportes.textContent = '💜 Aportar (Nequi)';
+      else if (hasBreb) heroBtnAportes.textContent = '💜 Aportar (Bre-B)';
+      else heroBtnAportes.textContent = '💜 Apoyar campaña';
+    }
 
     const payParts = [];
-    if (formattedNequi) payParts.push('Nequi <strong>' + escapeHtml(formattedNequi) + '</strong>');
-    if (rawBreb) payParts.push('llave Bre-B <strong>' + escapeHtml(rawBreb) + '</strong>');
+    if (hasNequi) payParts.push('Nequi <strong>' + escapeHtml(formattedNequi) + '</strong>');
+    if (hasBreb) payParts.push('llave Bre-B <strong>' + escapeHtml(rawBreb) + '</strong>');
     const payMethodsHtml = payParts.length ? payParts.join(' o ') : 'coordinación directa por WhatsApp';
 
     const reservePayText = document.getElementById('reserveSuccessPaymentText');
@@ -268,12 +282,18 @@
       const nequiOpt = donMethodEl.querySelector('option[value="Nequi"]');
       const brebOpt = donMethodEl.querySelector('option[value="Bre-B"]');
       if (nequiOpt) {
-        nequiOpt.textContent = formattedNequi ? ('Nequi (' + formattedNequi + ')') : 'Nequi';
-        nequiOpt.style.display = formattedNequi ? '' : 'none';
+        nequiOpt.textContent = hasNequi ? ('Nequi (' + formattedNequi + ')') : 'Nequi';
+        nequiOpt.style.display = hasNequi ? '' : 'none';
+        nequiOpt.disabled = !hasNequi;
       }
       if (brebOpt) {
-        brebOpt.textContent = rawBreb ? ('Llave Bre-B (' + rawBreb + ')') : 'Llave Bre-B';
-        brebOpt.style.display = rawBreb ? '' : 'none';
+        brebOpt.textContent = hasBreb ? ('Llave Bre-B (' + rawBreb + ')') : 'Llave Bre-B';
+        brebOpt.style.display = hasBreb ? '' : 'none';
+        brebOpt.disabled = !hasBreb;
+      }
+      if ((donMethodEl.value === 'Nequi' && !hasNequi) || (donMethodEl.value === 'Bre-B' && !hasBreb)) {
+        const firstEnabled = Array.from(donMethodEl.options).find((o) => !o.disabled);
+        if (firstEnabled) donMethodEl.value = firstEnabled.value;
       }
     }
 
@@ -865,8 +885,25 @@
     });
 
     // Enviar reserva de boleta
+    const btnOpenPrivacy = document.getElementById('btnOpenPrivacyModal');
+    if (btnOpenPrivacy) {
+      btnOpenPrivacy.addEventListener('click', () => openModal('privacyPolicyModal'));
+    }
+    const btnAcceptPrivacy = document.getElementById('btnAcceptPrivacy');
+    if (btnAcceptPrivacy) {
+      btnAcceptPrivacy.addEventListener('click', () => {
+        const chk = document.getElementById('reserveDataConsent');
+        if (chk) chk.checked = true;
+        closeModal('privacyPolicyModal');
+      });
+    }
+
     document.getElementById('reserveForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const consentChk = document.getElementById('reserveDataConsent');
+      if (consentChk && !consentChk.checked) {
+        return showToast('Debes aceptar el uso de tus datos personales para continuar.');
+      }
       const inputEl = document.getElementById('reserveTicketInput');
       const numero = inputEl.value;
       const num2 = inputEl.dataset.num2 || '';
@@ -934,6 +971,14 @@
         return;
       }
       document.getElementById('donationForm').reset();
+      const donMethodEl = document.getElementById('donMethod');
+      if (donMethodEl) {
+        const selectedOpt = donMethodEl.options[donMethodEl.selectedIndex];
+        if (selectedOpt && selectedOpt.disabled) {
+          const firstEnabled = Array.from(donMethodEl.options).find((o) => !o.disabled);
+          if (firstEnabled) donMethodEl.value = firstEnabled.value;
+        }
+      }
       document.getElementById('donCategory').value = cat;
       if (amount) document.getElementById('donAmount').value = amount;
       document.getElementById('donationFormView').style.display = 'block';
@@ -991,7 +1036,11 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    const genericPlane = window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
     flightMap = new window.PanamaFlightMap.FlightMap('flightMapCanvas', {
+      planeImageUrl: genericPlane,
+      colombiaImageUrl: genericPlane,
+      panamaImageUrl: genericPlane,
       demoClickEnabled: false,
       onDemoStateChange: (demoPct, label) => {
         document.getElementById('progressPct').textContent = demoPct + '%';
@@ -999,12 +1048,6 @@
         showToast(label);
       }
     });
-    if (flightMap) {
-      const genericPlane = window.PANAMA_CONFIG.DEFAULT_GENERIC_PLANE_IMAGE || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
-      flightMap.loadColombiaImage(genericPlane);
-      flightMap.loadPlaneImage(genericPlane);
-      flightMap.loadPanamaImage(genericPlane);
-    }
     initEvents();
     loadData();
   });

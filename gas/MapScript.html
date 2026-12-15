@@ -65,6 +65,11 @@ window.PanamaFlightMap = (function () {
       null;
   }
 
+  function getGenericPlaneFallback() {
+    const cfg = window.PANAMA_CONFIG || {};
+    return cfg.DEFAULT_GENERIC_PLANE_IMAGE || cfg.DEFAULT_PLANE_IMAGE || 'img/avion-pareja-default.svg';
+  }
+
   class FlightMap {
     constructor(canvasId, options = {}) {
       this.canvas = document.getElementById(canvasId);
@@ -79,15 +84,19 @@ window.PanamaFlightMap = (function () {
       this.distanceKm = 690;
       this.isRegionalPanama = true;
       this.bounds = { minLon: -83.5, maxLon: -72.0, minLat: 1.5, maxLat: 11.2 };
+      const genericFallback = getGenericPlaneFallback();
       this.planeImg = new Image();
       this.planeLoaded = false;
-      this.planeSrc = options.planeImageUrl || window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
+      this.planeSrc = options.planeImageUrl || genericFallback;
+      this._planeSeq = 0;
       this.colombiaImg = new Image();
       this.colombiaLoaded = false;
-      this.colombiaSrc = options.colombiaImageUrl || window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE;
+      this.colombiaSrc = options.colombiaImageUrl || genericFallback;
+      this._colombiaSeq = 0;
       this.panamaImg = new Image();
       this.panamaLoaded = false;
-      this.panamaSrc = options.panamaImageUrl || window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE;
+      this.panamaSrc = options.panamaImageUrl || genericFallback;
+      this._panamaSeq = 0;
       this.lastFlightState = 'colombia';
       this.panamaPopTime = 0;
       this.confetti = [];
@@ -232,32 +241,41 @@ window.PanamaFlightMap = (function () {
     }
 
     loadPlaneImage(src) {
-      const targetSrc = src && src.trim() ? src.trim() : window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE;
+      const fallback = getGenericPlaneFallback();
+      const targetSrc = src && src.trim() ? src.trim() : fallback;
+      const seq = ++this._planeSeq;
       this.planeSrc = targetSrc;
       this.planeLoaded = false;
-      this.loadImageAsset(targetSrc, window.PANAMA_CONFIG.DEFAULT_PLANE_IMAGE, (img) => {
+      this.loadImageAsset(targetSrc, fallback, (img) => {
+        if (seq !== this._planeSeq) return;
         this.planeImg = img;
         this.planeLoaded = true;
       });
     }
 
     loadColombiaImage(src) {
-      const targetSrc = src && src.trim() ? src.trim() : window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE;
+      const fallback = getGenericPlaneFallback();
+      const targetSrc = src && src.trim() ? src.trim() : fallback;
       if (!targetSrc) return;
+      const seq = ++this._colombiaSeq;
       this.colombiaSrc = targetSrc;
       this.colombiaLoaded = false;
-      this.loadImageAsset(targetSrc, window.PANAMA_CONFIG.DEFAULT_COLOMBIA_IMAGE, (img) => {
+      this.loadImageAsset(targetSrc, fallback, (img) => {
+        if (seq !== this._colombiaSeq) return;
         this.colombiaImg = img;
         this.colombiaLoaded = true;
       });
     }
 
     loadPanamaImage(src) {
-      const targetSrc = src && src.trim() ? src.trim() : window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE;
+      const fallback = getGenericPlaneFallback();
+      const targetSrc = src && src.trim() ? src.trim() : fallback;
       if (!targetSrc) return;
+      const seq = ++this._panamaSeq;
       this.panamaSrc = targetSrc;
       this.panamaLoaded = false;
-      this.loadImageAsset(targetSrc, window.PANAMA_CONFIG.DEFAULT_PANAMA_IMAGE, (img) => {
+      this.loadImageAsset(targetSrc, fallback, (img) => {
+        if (seq !== this._panamaSeq) return;
         this.panamaImg = img;
         this.panamaLoaded = true;
       });

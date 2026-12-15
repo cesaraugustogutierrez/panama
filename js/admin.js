@@ -1685,22 +1685,23 @@
         const pubUrl = getPublicPageUrl(u.user_id);
         const adminUrl = getAdminShareUrl();
         const pwd = recentPasswords[u.user_id] || u.password || '';
+        const cleanName = String(u.nombre || u.user_id || '').trim();
         const msg = u.rol === 'profesor'
-          ? ('Hola ' + (u.nombre || '') + '! Aquí está tu acceso de Profesor en Rifity para administrar la plantilla, los estudiantes y las ventas:\n' +
-             'Panel Admin: ' + adminUrl + '\n' +
-             'Usuario: ' + u.user_id + '\n' +
-             (pwd ? ('Contraseña: ' + pwd + '\n') : ''))
+          ? ('Hola *' + cleanName + '!* Aquí está tu acceso de Profesor en Rifity para administrar la plantilla, los estudiantes y las ventas:\n\n' +
+             'Panel Admin:\n' + adminUrl + '\n\n' +
+             'Usuario: ' + u.user_id +
+             (pwd ? ('\nContraseña: ' + pwd) : ''))
           : ((u.rol === 'independiente' || u.rol === 'personal')
-            ? ('Hola ' + (u.nombre || '') + '! Ya está lista tu cuenta Independiente en Rifity para tu rifa:\n' +
-               'Tu página pública de boletas: ' + pubUrl + '\n' +
-               'Tu panel para diseñar tu rifa y gestionar boletas: ' + adminUrl + '\n' +
-               'Usuario: ' + u.user_id + '\n' +
-               (pwd ? ('Contraseña: ' + pwd + '\n') : ''))
-            : ('Hola ' + (u.nombre || '') + '! Ya está lista tu página en Rifity:\n' +
-               'Tu página pública para vender: ' + pubUrl + '\n' +
-               'Tu panel para administrar: ' + adminUrl + '\n' +
-               'Usuario: ' + u.user_id + '\n' +
-               (pwd ? ('Contraseña: ' + pwd + '\n') : '')));
+            ? ('Hola *' + cleanName + '!* Ya está lista tu cuenta Independiente en Rifity para tu rifa:\n\n' +
+               'Tu página pública para *vender*:\n' + pubUrl + '\n\n' +
+               'Tu panel para *administrar:*\n' + adminUrl + '\n\n' +
+               'Usuario: ' + u.user_id +
+               (pwd ? ('\nContraseña: ' + pwd) : ''))
+            : ('Hola *' + cleanName + '!* Ya está lista tu página en Rifity:\n\n' +
+               'Tu página pública para *vender*:\n' + pubUrl + '\n\n' +
+               'Tu panel para *administrar:*\n' + adminUrl + '\n\n' +
+               'Usuario: ' + u.user_id +
+               (pwd ? ('\nContraseña: ' + pwd) : '')));
         window.open('https://wa.me/' + waDigits + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
         return;
       }
@@ -2199,6 +2200,8 @@
 
     // Escaneo de boletas con IA (Gemini Vision)
     const aiFilesInput = document.getElementById('aiTicketFiles');
+    const aiCameraInput = document.getElementById('aiTicketCameraInput');
+    const btnTakeAiPhoto = document.getElementById('btnTakeAiPhoto');
     const aiFilesCountLabel = document.getElementById('aiFilesCountLabel');
     const btnStartAiScan = document.getElementById('btnStartAiScan');
     const btnCancelAiScan = document.getElementById('btnCancelAiScan');
@@ -2428,116 +2431,165 @@
       });
     }
 
+    async function runAiScanOnFiles(files) {
+      if (!files || files.length === 0) return showToast('Selecciona o toma al menos una foto de boleta.');
+      if (aiScanRunning) return;
+
+      aiScanRunning = true;
+      aiScanAborted = false;
+      if (btnStartAiScan) btnStartAiScan.disabled = true;
+      if (btnTakeAiPhoto) btnTakeAiPhoto.disabled = true;
+      if (btnCancelAiScan) {
+        btnCancelAiScan.style.display = 'inline-flex';
+        btnCancelAiScan.disabled = false;
+      }
+      if (aiProgressWrap) aiProgressWrap.style.display = 'block';
+
+      const knownOpps = new Set();
+      (adminData.tickets || []).forEach((t) => {
+        if (t.numero) knownOpps.add(String(t.numero).trim());
+        if (t.numero2) knownOpps.add(String(t.numero2).trim());
+        if (t.numero3) knownOpps.add(String(t.numero3).trim());
+      });
+      aiScannedRows.forEach((r) => {
+        if (isFourDigitNum(r.n1)) knownOpps.add(String(r.n1).trim());
+        if (isFourDigitNum(r.n2)) knownOpps.add(String(r.n2).trim());
+        if (isFourDigitNum(r.n3)) knownOpps.add(String(r.n3).trim());
+      });
+
+      let addedInRun = 0;
+      let skippedDupInRun = 0;
+      let emptyPhotos = 0;
+      let errorCount = 0;
+
+      try {
+        for (let i = 0; i < files.length; i++) {
+          if (aiScanAborted) break;
+          const file = files[i];
+          const pct = Math.round((i / files.length) * 100);
+          if (aiStatusText) aiStatusText.textContent = 'Analizando foto ' + (i + 1) + ' de ' + files.length + ' (' + file.name + ')...';
+          if (aiPctText) aiPctText.textContent = pct + '%';
+          if (aiProgressFill) aiProgressFill.style.width = pct + '%';
+
+          let compressed;
+          try {
+            compressed = await compressPhotoForAI(file);
+          } catch (err) {
+            errorCount++;
+            continue;
+          }
+
+          let res = null;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            if (aiScanAborted) break;
+            res = await window.PanamaAPI.scanTicketsAI(adminAuth, {
+              base64Data: compressed.base64Data,
+              mimeType: 'image/jpeg',
+              fileName: file.name
+            });
+            if (res && res.rateLimited && attempt < 2) {
+              if (aiStatusText) aiStatusText.textContent = 'Cuota temporal alcanzada, reintentando foto ' + (i + 1) + ' en 5s...';
+              await new Promise((resolve) => setTimeout(resolve, 5000));
+              continue;
+            }
+            break;
+          }
+
+          if (aiScanAborted) break;
+          if (!res || !res.ok) {
+            if (res && res.notConfigured) {
+              showToast(res.error || 'Falta configurar Gemini API Key en Super Admin.');
+              break;
+            }
+            errorCount++;
+            showToast((res && res.error) || ('No se pudo leer ' + file.name));
+            continue;
+          }
+
+          const found = Array.isArray(res.boletas) ? res.boletas : [];
+          if (found.length === 0) {
+            emptyPhotos++;
+          } else {
+            let addedFromThisPhoto = 0;
+            found.forEach((b, bIdx) => {
+              const nums = Array.isArray(b.numeros) ? b.numeros : [];
+              const n1 = String(nums[0] || '').trim();
+              const n2 = String(nums[1] || '').trim();
+              const n3 = String(nums[2] || '').trim();
+              const validNums = [n1, n2, n3].filter(isFourDigitNum);
+
+              const isDuplicate = validNums.some((n) => knownOpps.has(n));
+              if (isDuplicate) {
+                skippedDupInRun++;
+                return;
+              }
+              validNums.forEach((n) => knownOpps.add(n));
+
+              aiScannedRows.push({
+                id: 'ai-' + Date.now() + '-' + i + '-' + bIdx + '-' + Math.random().toString(36).slice(2, 6),
+                fileName: file.name,
+                thumbUrl: compressed.thumbUrl,
+                previewUrl: compressed.previewUrl,
+                n1,
+                n2,
+                n3,
+                confianza: b.confianza || 'alta',
+                nota: b.nota || '',
+                selected: true,
+                _userToggled: false
+              });
+              addedInRun++;
+              addedFromThisPhoto++;
+            });
+            if (addedFromThisPhoto > 0) renderAiResults();
+          }
+        }
+
+        if (aiProgressFill) aiProgressFill.style.width = '100%';
+        if (aiPctText) aiPctText.textContent = '100%';
+        if (aiStatusText) {
+          aiStatusText.textContent = aiScanAborted
+            ? ('Escaneo detenido. Boletas nuevas: ' + addedInRun + (skippedDupInRun ? ' (' + skippedDupInRun + ' duplicada(s) omitida(s))' : ''))
+            : ('Listo: ' + addedInRun + ' boleta(s) nueva(s) en ' + files.length + ' foto(s).' +
+              (skippedDupInRun ? ' (' + skippedDupInRun + ' duplicada(s) omitida(s))' : '') +
+              (emptyPhotos ? ' (' + emptyPhotos + ' sin boletas legibles)' : '') +
+              (errorCount ? ' (' + errorCount + ' con error)' : ''));
+        }
+        if (addedInRun > 0) {
+          showToast('IA detectó ' + addedInRun + ' boleta(s) nueva(s)' + (skippedDupInRun ? ' (' + skippedDupInRun + ' duplicada(s) omitida(s)).' : '. Revisa y haz clic en Guardar.'));
+        } else if (skippedDupInRun > 0 && !aiScanAborted) {
+          showToast('Las ' + skippedDupInRun + ' boleta(s) detectadas ya existían o estaban repetidas (omitidas).');
+        } else if (!aiScanAborted && errorCount === 0) {
+          showToast('No se detectaron boletas legibles en las fotos seleccionadas.');
+        }
+      } finally {
+        aiScanRunning = false;
+        if (btnStartAiScan) btnStartAiScan.disabled = false;
+        if (btnTakeAiPhoto) btnTakeAiPhoto.disabled = false;
+        if (btnCancelAiScan) btnCancelAiScan.style.display = 'none';
+        if (aiFilesInput) aiFilesInput.value = '';
+        if (aiCameraInput) aiCameraInput.value = '';
+        if (aiFilesCountLabel) aiFilesCountLabel.textContent = 'Ninguna foto seleccionada (puedes elegir 40 o más)';
+        renderAiResults();
+      }
+    }
+
+    if (btnTakeAiPhoto && aiCameraInput) {
+      btnTakeAiPhoto.addEventListener('click', () => {
+        if (aiScanRunning) return;
+        aiCameraInput.click();
+      });
+      aiCameraInput.addEventListener('change', async () => {
+        const files = Array.from(aiCameraInput.files || []);
+        if (files.length === 0) return;
+        await runAiScanOnFiles(files);
+      });
+    }
+
     if (btnStartAiScan) {
       btnStartAiScan.addEventListener('click', async () => {
         const files = Array.from((aiFilesInput && aiFilesInput.files) || []);
-        if (files.length === 0) return showToast('Selecciona al menos una foto de boleta.');
-        if (aiScanRunning) return;
-
-        aiScanRunning = true;
-        aiScanAborted = false;
-        btnStartAiScan.disabled = true;
-        if (btnCancelAiScan) {
-          btnCancelAiScan.style.display = 'inline-flex';
-          btnCancelAiScan.disabled = false;
-        }
-        if (aiProgressWrap) aiProgressWrap.style.display = 'block';
-
-        let addedInRun = 0;
-        let emptyPhotos = 0;
-        let errorCount = 0;
-
-        try {
-          for (let i = 0; i < files.length; i++) {
-            if (aiScanAborted) break;
-            const file = files[i];
-            const pct = Math.round((i / files.length) * 100);
-            if (aiStatusText) aiStatusText.textContent = 'Analizando foto ' + (i + 1) + ' de ' + files.length + ' (' + file.name + ')...';
-            if (aiPctText) aiPctText.textContent = pct + '%';
-            if (aiProgressFill) aiProgressFill.style.width = pct + '%';
-
-            let compressed;
-            try {
-              compressed = await compressPhotoForAI(file);
-            } catch (err) {
-              errorCount++;
-              continue;
-            }
-
-            let res = null;
-            for (let attempt = 0; attempt < 3; attempt++) {
-              if (aiScanAborted) break;
-              res = await window.PanamaAPI.scanTicketsAI(adminAuth, {
-                base64Data: compressed.base64Data,
-                mimeType: 'image/jpeg',
-                fileName: file.name
-              });
-              if (res && res.rateLimited && attempt < 2) {
-                if (aiStatusText) aiStatusText.textContent = 'Cuota temporal alcanzada, reintentando foto ' + (i + 1) + ' en 5s...';
-                await new Promise((resolve) => setTimeout(resolve, 5000));
-                continue;
-              }
-              break;
-            }
-
-            if (aiScanAborted) break;
-            if (!res || !res.ok) {
-              if (res && res.notConfigured) {
-                showToast(res.error || 'Falta configurar Gemini API Key en Super Admin.');
-                break;
-              }
-              errorCount++;
-              showToast((res && res.error) || ('No se pudo leer ' + file.name));
-              continue;
-            }
-
-            const found = Array.isArray(res.boletas) ? res.boletas : [];
-            if (found.length === 0) {
-              emptyPhotos++;
-            } else {
-              found.forEach((b, bIdx) => {
-                const nums = Array.isArray(b.numeros) ? b.numeros : [];
-                aiScannedRows.push({
-                  id: 'ai-' + Date.now() + '-' + i + '-' + bIdx + '-' + Math.random().toString(36).slice(2, 6),
-                  fileName: file.name,
-                  thumbUrl: compressed.thumbUrl,
-                  previewUrl: compressed.previewUrl,
-                  n1: String(nums[0] || '').trim(),
-                  n2: String(nums[1] || '').trim(),
-                  n3: String(nums[2] || '').trim(),
-                  confianza: b.confianza || 'alta',
-                  nota: b.nota || '',
-                  selected: true,
-                  _userToggled: false
-                });
-                addedInRun++;
-              });
-              renderAiResults();
-            }
-          }
-
-          if (aiProgressFill) aiProgressFill.style.width = '100%';
-          if (aiPctText) aiPctText.textContent = '100%';
-          if (aiStatusText) {
-            aiStatusText.textContent = aiScanAborted
-              ? ('Escaneo detenido. Boletas detectadas: ' + addedInRun)
-              : ('Listo: ' + addedInRun + ' boleta(s) detectada(s) en ' + files.length + ' foto(s).' +
-                (emptyPhotos ? ' (' + emptyPhotos + ' sin boletas legibles)' : '') +
-                (errorCount ? ' (' + errorCount + ' con error)' : ''));
-          }
-          if (addedInRun > 0) {
-            showToast('IA detectó ' + addedInRun + ' boleta(s). Revisa y haz clic en Guardar.');
-          } else if (!aiScanAborted && errorCount === 0) {
-            showToast('No se detectaron boletas legibles en las fotos seleccionadas.');
-          }
-        } finally {
-          aiScanRunning = false;
-          btnStartAiScan.disabled = false;
-          if (btnCancelAiScan) btnCancelAiScan.style.display = 'none';
-          if (aiFilesInput) aiFilesInput.value = '';
-          if (aiFilesCountLabel) aiFilesCountLabel.textContent = 'Ninguna foto seleccionada (puedes elegir 40 o más)';
-          renderAiResults();
-        }
+        await runAiScanOnFiles(files);
       });
     }
 
