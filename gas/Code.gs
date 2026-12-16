@@ -7,6 +7,7 @@ const SUPER_ADMIN_ID = 'admin';
 const LEGACY_MASTER_ID = 'cesar';
 const DEFAULT_CAMPAIGN_ID = 'panama-uniajc-2027';
 const PURGE_GRACE_DAYS = 30;
+const SCHEMA_INIT_VERSION = 'v2026_12_15_v1';
 const RIFITY_FAVICON_URL = 'https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/rifity-favicon.png';
 
 const SHEET_BOLETAS = 'Boletas';
@@ -195,7 +196,7 @@ function checkAndIncrementRateLimit(key, maxCount, ttlSeconds) {
 
 function withScriptLock(fn, timeoutMs) {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(timeoutMs || 15000)) {
+  if (!lock.tryLock(timeoutMs || 25000)) {
     return jsonResponse({
       ok: false,
       error: 'El servidor está atendiendo varias operaciones simultáneas. Intenta de nuevo en unos segundos.'
@@ -204,6 +205,7 @@ function withScriptLock(fn, timeoutMs) {
   try {
     return fn();
   } finally {
+    try { SpreadsheetApp.flush(); } catch (e) {}
     lock.releaseLock();
   }
 }
@@ -400,6 +402,34 @@ function inicializarHojas() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
   let shBoletas = ss.getSheetByName(SHEET_BOLETAS);
+  let shAportes = ss.getSheetByName(SHEET_APORTES);
+  let shConfig = ss.getSheetByName(SHEET_CONFIG);
+  let shGaleria = ss.getSheetByName(SHEET_GALERIA);
+  let shGanadores = ss.getSheetByName(SHEET_GANADORES);
+  let shUsuarios = ss.getSheetByName(SHEET_USUARIOS);
+  let shConfigUsuarios = ss.getSheetByName(SHEET_CONFIG_USUARIOS);
+  let shCampanas = ss.getSheetByName(SHEET_CAMPANAS);
+
+  var schemaReady = false;
+  try {
+    schemaReady = CacheService.getScriptCache().get('schema_init_ready') === SCHEMA_INIT_VERSION;
+  } catch (e) {
+    schemaReady = false;
+  }
+
+  if (schemaReady && shBoletas && shAportes && shConfig && shGaleria && shGanadores && shUsuarios && shConfigUsuarios && shCampanas) {
+    return {
+      shBoletas: shBoletas,
+      shAportes: shAportes,
+      shConfig: shConfig,
+      shGaleria: shGaleria,
+      shGanadores: shGanadores,
+      shUsuarios: shUsuarios,
+      shConfigUsuarios: shConfigUsuarios,
+      shCampanas: shCampanas
+    };
+  }
+
   if (!shBoletas) {
     shBoletas = ss.insertSheet(SHEET_BOLETAS);
     shBoletas.appendRow(BOLETAS_HEADERS);
@@ -440,7 +470,6 @@ function inicializarHojas() {
     }
   }
 
-  let shAportes = ss.getSheetByName(SHEET_APORTES);
   if (!shAportes) {
     shAportes = ss.insertSheet(SHEET_APORTES);
     shAportes.appendRow(APORTES_HEADERS);
@@ -456,7 +485,6 @@ function inicializarHojas() {
       .setFontColor('#FFFFFF');
   }
 
-  let shConfig = ss.getSheetByName(SHEET_CONFIG);
   if (!shConfig) {
     shConfig = ss.insertSheet(SHEET_CONFIG);
     shConfig.appendRow(['clave', 'valor']);
@@ -476,7 +504,6 @@ function inicializarHojas() {
     seedSample40Tickets(shBoletas, getConfigMap(shConfig));
   }
 
-  let shGaleria = ss.getSheetByName(SHEET_GALERIA);
   if (!shGaleria) {
     shGaleria = ss.insertSheet(SHEET_GALERIA);
     shGaleria.appendRow(GALERIA_HEADERS);
@@ -496,7 +523,6 @@ function inicializarHojas() {
     ]);
   }
 
-  let shGanadores = ss.getSheetByName(SHEET_GANADORES);
   if (!shGanadores) {
     shGanadores = ss.insertSheet(SHEET_GANADORES);
     shGanadores.appendRow(GANADORES_HEADERS);
@@ -513,7 +539,6 @@ function inicializarHojas() {
       .setFontColor('#FFFFFF');
   }
 
-  let shUsuarios = ss.getSheetByName(SHEET_USUARIOS);
   if (!shUsuarios) {
     shUsuarios = ss.insertSheet(SHEET_USUARIOS);
     shUsuarios.appendRow(USUARIOS_HEADERS);
@@ -530,7 +555,6 @@ function inicializarHojas() {
       .setFontColor('#FFFFFF');
   }
 
-  let shConfigUsuarios = ss.getSheetByName(SHEET_CONFIG_USUARIOS);
   if (!shConfigUsuarios) {
     shConfigUsuarios = ss.insertSheet(SHEET_CONFIG_USUARIOS);
     shConfigUsuarios.appendRow(CONFIG_USUARIOS_HEADERS);
@@ -541,7 +565,6 @@ function inicializarHojas() {
       .setFontColor('#FFFFFF');
   }
 
-  let shCampanas = ss.getSheetByName(SHEET_CAMPANAS);
   if (!shCampanas) {
     shCampanas = ss.insertSheet(SHEET_CAMPANAS);
     shCampanas.appendRow(CAMPANAS_HEADERS);
@@ -720,6 +743,10 @@ function inicializarHojas() {
     }
     saveConfigMap(shConfig, { seed_panama_sanandres_v1: 'true' });
   }
+
+  try {
+    CacheService.getScriptCache().put('schema_init_ready', SCHEMA_INIT_VERSION, 21600);
+  } catch (e) {}
 
   return {
     shBoletas: shBoletas,
@@ -1024,25 +1051,50 @@ function getUserConfigOverrides(shConfigUsuarios, userId) {
 }
 
 function saveUserConfigOverrides(shConfigUsuarios, userId, updates) {
+  if (!updates) return;
+  const keys = Object.keys(updates);
+  if (keys.length === 0) return;
+
   const uid = normalizeUserId(userId);
   const lastRow = shConfigUsuarios.getLastRow();
   const existing = {};
+  var values = [];
   if (lastRow >= 2) {
-    const values = shConfigUsuarios.getRange(2, 1, lastRow - 1, CONFIG_USUARIOS_HEADERS.length).getValues();
+    values = shConfigUsuarios.getRange(2, 1, lastRow - 1, CONFIG_USUARIOS_HEADERS.length).getValues();
     for (var i = 0; i < values.length; i++) {
       var rUid = normalizeUserId(values[i][0]);
       var key = String(values[i][1] || '').trim();
-      if (rUid === uid && key) existing[key] = i + 2;
+      if (rUid === uid && key) existing[key] = i;
     }
   }
-  Object.keys(updates).forEach(function (key) {
+
+  var minModifiedIdx = -1;
+  var maxModifiedIdx = -1;
+  const toAppend = [];
+
+  keys.forEach(function (key) {
     var val = updates[key] !== undefined && updates[key] !== null ? String(updates[key]) : '';
-    if (existing[key]) {
-      shConfigUsuarios.getRange(existing[key], 3).setValue(val);
+    if (existing[key] !== undefined) {
+      var idx = existing[key];
+      values[idx][2] = val;
+      if (minModifiedIdx === -1 || idx < minModifiedIdx) minModifiedIdx = idx;
+      if (idx > maxModifiedIdx) maxModifiedIdx = idx;
     } else {
-      shConfigUsuarios.appendRow([uid, key, val]);
+      toAppend.push([uid, key, val]);
     }
   });
+
+  if (minModifiedIdx !== -1) {
+    var col3Slice = [];
+    for (var r = minModifiedIdx; r <= maxModifiedIdx; r++) {
+      col3Slice.push([values[r][2]]);
+    }
+    shConfigUsuarios.getRange(minModifiedIdx + 2, 3, col3Slice.length, 1).setValues(col3Slice);
+  }
+
+  if (toAppend.length > 0) {
+    shConfigUsuarios.getRange(shConfigUsuarios.getLastRow() + 1, 1, toAppend.length, CONFIG_USUARIOS_HEADERS.length).setValues(toAppend);
+  }
 }
 
 function getMasterTop3PlansJson(masterCfg) {
@@ -1194,24 +1246,48 @@ function getConfigMap(shConfig) {
 }
 
 function saveConfigMap(shConfig, updates) {
+  if (!updates) return;
+  const keys = Object.keys(updates);
+  if (keys.length === 0) return;
+
   const lastRow = shConfig.getLastRow();
   const existing = {};
+  var values = [];
   if (lastRow >= 2) {
-    const values = shConfig.getRange(2, 1, lastRow - 1, 2).getValues();
-    values.forEach(function (row, idx) {
-      const k = String(row[0] || '').trim();
-      if (k) existing[k] = idx + 2;
-    });
+    values = shConfig.getRange(2, 1, lastRow - 1, 2).getValues();
+    for (var i = 0; i < values.length; i++) {
+      var k = String(values[i][0] || '').trim();
+      if (k) existing[k] = i;
+    }
   }
 
-  Object.keys(updates).forEach(function (key) {
+  var minModifiedIdx = -1;
+  var maxModifiedIdx = -1;
+  const toAppend = [];
+
+  keys.forEach(function (key) {
     const val = updates[key] !== undefined && updates[key] !== null ? String(updates[key]) : '';
-    if (existing[key]) {
-      shConfig.getRange(existing[key], 2).setValue(val);
+    if (existing[key] !== undefined) {
+      var idx = existing[key];
+      values[idx][1] = val;
+      if (minModifiedIdx === -1 || idx < minModifiedIdx) minModifiedIdx = idx;
+      if (idx > maxModifiedIdx) maxModifiedIdx = idx;
     } else {
-      shConfig.appendRow([key, val]);
+      toAppend.push([key, val]);
     }
   });
+
+  if (minModifiedIdx !== -1) {
+    var col2Slice = [];
+    for (var r = minModifiedIdx; r <= maxModifiedIdx; r++) {
+      col2Slice.push([values[r][1]]);
+    }
+    shConfig.getRange(minModifiedIdx + 2, 2, col2Slice.length, 1).setValues(col2Slice);
+  }
+
+  if (toAppend.length > 0) {
+    shConfig.getRange(shConfig.getLastRow() + 1, 1, toAppend.length, 2).setValues(toAppend);
+  }
 }
 
 function getAllTickets(shBoletas, filterUserId) {
@@ -1359,7 +1435,7 @@ function sanitizePlansListJson(rawJson, maxCount) {
   return JSON.stringify(maxCount ? list.slice(0, maxCount) : list);
 }
 
-function buildConfigForUser(sheets, masterCfg, userRecord, campaign) {
+function buildConfigForUser(sheets, masterCfg, userRecord, campaign, preloadedOverrides) {
   const campaigns = campaign ? [campaign] : getAllCampaigns(sheets.shCampanas);
   const campId = (userRecord && userRecord.campaign_id) ? userRecord.campaign_id : DEFAULT_CAMPAIGN_ID;
   const targetCamp = campaign || findCampaign(campaigns, campId) || findCampaign(campaigns, DEFAULT_CAMPAIGN_ID);
@@ -1429,7 +1505,9 @@ function buildConfigForUser(sheets, masterCfg, userRecord, campaign) {
   });
 
   if (userRecord) {
-    const overrides = getUserConfigOverrides(sheets.shConfigUsuarios, userRecord.user_id);
+    const overrides = preloadedOverrides !== undefined
+      ? preloadedOverrides
+      : getUserConfigOverrides(sheets.shConfigUsuarios, userRecord.user_id);
     STUDENT_ALLOWED_CONFIG_KEYS.forEach(function (k) {
       if (overrides[k] !== undefined) {
         if ((k === 'colombia_imagen_url' || k === 'avion_imagen_url' || k === 'panama_imagen_url') && String(overrides[k]).trim() === '') {
@@ -1453,12 +1531,19 @@ function buildConfigForUser(sheets, masterCfg, userRecord, campaign) {
   return attachCampaignFields(result, targetCamp);
 }
 
-function buildMasterOverview(sheets, masterCfg, campaignFilter) {
-  const users = getAllUsers(sheets.shUsuarios);
-  const campaigns = getAllCampaigns(sheets.shCampanas);
+function buildMasterOverview(sheets, masterCfg, campaignFilter, preloadedUsers, preloadedCampaigns) {
+  const users = preloadedUsers || getAllUsers(sheets.shUsuarios);
+  const campaigns = preloadedCampaigns || getAllCampaigns(sheets.shCampanas);
   const allTickets = getAllTickets(sheets.shBoletas);
   const allDonations = getAllDonations(sheets.shAportes);
+  const allUserConfigs = getAllUserConfigRows(sheets.shConfigUsuarios);
   const filterCid = campaignFilter ? normalizeUserId(campaignFilter) : '';
+
+  const overridesByUser = {};
+  allUserConfigs.forEach(function (row) {
+    if (!overridesByUser[row.user_id]) overridesByUser[row.user_id] = {};
+    overridesByUser[row.user_id][row.clave] = row.valor;
+  });
 
   const campMap = {};
   campaigns.forEach(function (c) { campMap[c.campaign_id] = c; });
@@ -1485,7 +1570,7 @@ function buildMasterOverview(sheets, masterCfg, campaignFilter) {
     var uCamp = campMap[uCid] || campMap[DEFAULT_CAMPAIGN_ID] || null;
     var uTickets = ticketsByUser[u.user_id] || [];
     var uDonations = donationsByUser[u.user_id] || [];
-    var uCfg = buildConfigForUser(sheets, masterCfg, u, uCamp);
+    var uCfg = buildConfigForUser(sheets, masterCfg, u, uCamp, overridesByUser[u.user_id] || {});
     var st = computeStats(uTickets, uDonations, uCfg);
 
     list.push({
@@ -1810,15 +1895,15 @@ function authenticateRequest(sheets, masterCfg, body) {
   const uid = normalizeUserId(body.user) || SUPER_ADMIN_ID;
   const pass = String(body.pin || '').trim();
 
-  if (getRateLimitCount('login_fail_global') >= 40 || getRateLimitCount('login_fail_' + uid) >= 5) {
-    return { ok: false, error: 'Demasiados intentos fallidos. Espera 10 minutos e intenta de nuevo.' };
+  if (getRateLimitCount('login_fail_global') >= 250 || getRateLimitCount('login_fail_' + uid) >= 8) {
+    return { ok: false, error: 'Demasiados intentos fallidos. Espera 5 minutos e intenta de nuevo.' };
   }
 
   const users = getAllUsers(sheets.shUsuarios);
   const user = findUser(users, uid);
 
   if (!user) {
-    incrementRateLimit('login_fail_' + uid, 600);
+    incrementRateLimit('login_fail_' + uid, 300);
     incrementRateLimit('login_fail_global', 300);
     return { ok: false, error: 'Usuario o contraseña incorrectos.' };
   }
@@ -1830,12 +1915,12 @@ function authenticateRequest(sheets, masterCfg, body) {
     valid = validatePin(masterCfg, pass);
   }
   if (!valid) {
-    incrementRateLimit('login_fail_' + uid, 600);
+    incrementRateLimit('login_fail_' + uid, 300);
     incrementRateLimit('login_fail_global', 300);
     return { ok: false, error: 'Usuario o contraseña incorrectos.' };
   }
   clearRateLimit('login_fail_' + uid);
-  return { ok: true, user: user };
+  return { ok: true, user: user, users: users };
 }
 
 function apiDispatch(payload) {
@@ -1908,7 +1993,7 @@ function doPost(e) {
           user: publicUser,
           currentUser: publicUser,
           campaigns: campaigns,
-          users: getAllUsers(sheets.shUsuarios).map(sanitizeUserForClient),
+          users: (auth.users || getAllUsers(sheets.shUsuarios)).map(sanitizeUserForClient),
           hasPurgeTrigger: hasPurgeTriggerInstalled(),
           hasBackupTrigger: hasBackupTriggerInstalled(),
           lastBackupAt: masterProps.getProperty('LAST_BACKUP_AT') || '',
@@ -1925,7 +2010,7 @@ function doPost(e) {
       }
 
       if (isProfessor) {
-        const allUsers = getAllUsers(sheets.shUsuarios);
+        const allUsers = auth.users || getAllUsers(sheets.shUsuarios);
         const campStudents = allUsers.filter(function (u) {
           return u.campaign_id === publicUser.campaign_id && u.rol === 'estudiante';
         }).map(sanitizeUserForClient);
@@ -1935,7 +2020,7 @@ function doPost(e) {
           currentUser: publicUser,
           campaign: userCamp,
           users: campStudents,
-          overview: buildMasterOverview(sheets, cfg, publicUser.campaign_id),
+          overview: buildMasterOverview(sheets, cfg, publicUser.campaign_id, allUsers, campaigns),
           winners: getAllWinners(sheets.shGanadores, publicUser.campaign_id),
           config: {}
         });
@@ -2188,7 +2273,7 @@ function handleReserveTicket(sheets, cfg, body) {
       message: '¡Boleta ' + labelParts + ' reservada con éxito!',
       ticket: { numero: numero, numero2: target.numero2 || '', numero3: target.numero3 || '', estado: 'reservada' }
     });
-  }, 12000);
+  }, 25000);
 }
 
 function handleCreateDonation(sheets, body) {
@@ -2243,7 +2328,7 @@ function handleCreateDonation(sheets, body) {
     ]);
 
     return jsonResponse({ ok: true, id: id, message: '¡Gracias por registrar tu aporte!' });
-  }, 12000);
+  }, 25000);
 }
 
 function handleAddTickets(sheets, cfg, body, activeUser) {
@@ -2330,7 +2415,7 @@ function handleAddTickets(sheets, cfg, body, activeUser) {
       added: toInsert.length,
       skipped: skipped
     });
-  }, 15000);
+  }, 25000);
 }
 
 function handleUpdateTicket(sheets, cfg, body, activeUser) {
@@ -2411,7 +2496,7 @@ function handleUpdateTicket(sheets, cfg, body, activeUser) {
 
     sheets.shBoletas.getRange(target.rowIndex, 1, 1, BOLETAS_HEADERS.length).setValues([rowValues]);
     return jsonResponse({ ok: true, message: 'Boleta #' + numero + ' actualizada.' });
-  }, 15000);
+  }, 25000);
 }
 
 function handleClearAllTickets(sheets, body, activeUser) {
@@ -2453,7 +2538,7 @@ function handleClearAllTickets(sheets, body, activeUser) {
       protectedCount: protectedTickets.length,
       message: msg
     });
-  }, 15000);
+  }, 25000);
 }
 
 function handleDeleteTicket(sheets, body, activeUser) {
@@ -2468,7 +2553,7 @@ function handleDeleteTicket(sheets, body, activeUser) {
       }
     }
     return jsonResponse({ ok: false, error: 'Boleta no encontrada.' });
-  }, 15000);
+  }, 25000);
 }
 
 function handleSaveDonation(sheets, body, activeUser) {
@@ -2514,7 +2599,7 @@ function handleSaveDonation(sheets, body, activeUser) {
       uid
     ]);
     return jsonResponse({ ok: true, id: newId, message: 'Aporte registrado.' });
-  }, 15000);
+  }, 25000);
 }
 
 function handleDeleteDonation(sheets, body, activeUser) {
@@ -2529,7 +2614,7 @@ function handleDeleteDonation(sheets, body, activeUser) {
       }
     }
     return jsonResponse({ ok: false, error: 'Aporte no encontrado.' });
-  }, 15000);
+  }, 25000);
 }
 
 function handleUpdateConfig(sheets, body, activeUser) {
@@ -2604,7 +2689,41 @@ function handleUpdateConfig(sheets, body, activeUser) {
       }
     }
     return jsonResponse({ ok: true, message: 'Tu perfil y datos de pago han sido guardados.' });
-  }, 15000);
+  }, 25000);
+}
+
+function getOrCreateAssetsFolder() {
+  const props = PropertiesService.getScriptProperties();
+  const cachedId = String(props.getProperty('ASSETS_FOLDER_ID') || '').trim();
+  if (cachedId) {
+    try {
+      const existing = DriveApp.getFolderById(cachedId);
+      if (existing && !existing.isTrashed()) return existing;
+    } catch (e) {}
+  }
+
+  const folderName = 'Panama_Crowdfunding_Assets';
+  const lock = LockService.getScriptLock();
+  const locked = lock.tryLock(10000);
+  try {
+    if (locked) {
+      const recheckId = String(props.getProperty('ASSETS_FOLDER_ID') || '').trim();
+      if (recheckId) {
+        try {
+          const existing2 = DriveApp.getFolderById(recheckId);
+          if (existing2 && !existing2.isTrashed()) return existing2;
+        } catch (e) {}
+      }
+    }
+    const folders = DriveApp.getFoldersByName(folderName);
+    const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+    props.setProperty('ASSETS_FOLDER_ID', folder.getId());
+    return folder;
+  } finally {
+    if (locked) {
+      try { lock.releaseLock(); } catch (e) {}
+    }
+  }
 }
 
 function saveDriveAsset(base64Data, mimeType, fileName) {
@@ -2613,10 +2732,7 @@ function saveDriveAsset(base64Data, mimeType, fileName) {
   const decoded = Utilities.base64Decode(cleanBase64);
   const blob = Utilities.newBlob(decoded, mimeType || 'image/jpeg', fileName || ('asset-' + new Date().getTime() + '.jpg'));
 
-  const folderName = 'Panama_Crowdfunding_Assets';
-  const folders = DriveApp.getFoldersByName(folderName);
-  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
-
+  const folder = getOrCreateAssetsFolder();
   const file = folder.createFile(blob);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   return 'https://lh3.googleusercontent.com/d/' + file.getId();
@@ -2639,8 +2755,10 @@ function handleUploadPlaneImage(sheets, body, activeUser) {
   }
 
   const url = saveDriveAsset(base64Data, mimeType, fileName);
-  saveUserConfigOverrides(sheets.shConfigUsuarios, activeUser.user_id, { avion_imagen_url: url });
-  return jsonResponse({ ok: true, url: url, message: 'Imagen del avión actualizada.' });
+  return withScriptLock(function () {
+    saveUserConfigOverrides(sheets.shConfigUsuarios, activeUser.user_id, { avion_imagen_url: url });
+    return jsonResponse({ ok: true, url: url, message: 'Imagen del avión actualizada.' });
+  }, 25000);
 }
 
 function handleAddGalleryItem(sheets, body) {
@@ -2667,7 +2785,7 @@ function handleAddGalleryItem(sheets, body) {
     sheets.shGaleria.appendRow([id, tipo, url, titulo, descripcion, now]);
 
     return jsonResponse({ ok: true, id: id, url: url, message: 'Elemento agregado a la galería.' });
-  }, 15000);
+  }, 25000);
 }
 
 function handleDeleteGalleryItem(sheets, body) {
@@ -2681,7 +2799,7 @@ function handleDeleteGalleryItem(sheets, body) {
       }
     }
     return jsonResponse({ ok: false, error: 'Elemento no encontrado.' });
-  }, 15000);
+  }, 25000);
 }
 
 function handleSaveWinner(sheets, body, activeUser) {
@@ -2726,7 +2844,7 @@ function handleSaveWinner(sheets, body, activeUser) {
     const newId = 'GAN-' + new Date().getTime().toString().slice(-6);
     sheets.shGanadores.appendRow([newId, nombre, boleta, premio, fechaSorteo, resena, fotosJson, now, campaignId]);
     return jsonResponse({ ok: true, id: newId, message: 'Ganador publicado correctamente.' });
-  }, 15000);
+  }, 25000);
 }
 
 function handleDeleteWinner(sheets, body, activeUser) {
@@ -2745,7 +2863,7 @@ function handleDeleteWinner(sheets, body, activeUser) {
       }
     }
     return jsonResponse({ ok: false, error: 'Ganador no encontrado.' });
-  }, 15000);
+  }, 25000);
 }
 
 function handleUploadWinnerPhoto(body) {
@@ -2771,8 +2889,10 @@ function handleUploadSponsorLogo(sheets, body) {
     String(body.mimeType || 'image/png'),
     String(body.fileName || ('sponsor-logo-' + new Date().getTime() + '.png'))
   );
-  saveConfigMap(sheets.shConfig, { sponsor_logo_url: url });
-  return jsonResponse({ ok: true, url: url, message: 'Logo del patrocinador actualizado.' });
+  return withScriptLock(function () {
+    saveConfigMap(sheets.shConfig, { sponsor_logo_url: url });
+    return jsonResponse({ ok: true, url: url, message: 'Logo del patrocinador actualizado.' });
+  }, 25000);
 }
 
 function handleUploadAssetImage(sheets, body, activeUser) {
@@ -2800,8 +2920,10 @@ function handleUploadAssetImage(sheets, body, activeUser) {
   );
   const updateObj = {};
   updateObj[configKey] = url;
-  saveUserConfigOverrides(sheets.shConfigUsuarios, activeUser.user_id, updateObj);
-  return jsonResponse({ ok: true, url: url, configKey: configKey, message: 'Imagen actualizada correctamente.' });
+  return withScriptLock(function () {
+    saveUserConfigOverrides(sheets.shConfigUsuarios, activeUser.user_id, updateObj);
+    return jsonResponse({ ok: true, url: url, configKey: configKey, message: 'Imagen actualizada correctamente.' });
+  }, 25000);
 }
 
 function handleCreateUser(sheets, body, activeUser) {
@@ -2880,7 +3002,7 @@ function handleCreateUser(sheets, body, activeUser) {
 
     sheets.shUsuarios.appendRow([uid, nombre, rol, password, activo, whatsapp, notas, now, campaignId]);
     return jsonResponse({ ok: true, user_id: uid, campaign_id: campaignId, message: 'Usuario "' + uid + '" creado correctamente.' });
-  }, 15000);
+  }, 25000);
 }
 
 function handleUpdateUser(sheets, body, activeUser) {
@@ -2934,7 +3056,7 @@ function handleUpdateUser(sheets, body, activeUser) {
     }
 
     return jsonResponse({ ok: true, message: 'Usuario "' + uid + '" actualizado.' });
-  }, 15000);
+  }, 25000);
 }
 
 function handleDeleteUser(sheets, body, activeUser) {
@@ -2957,7 +3079,7 @@ function handleDeleteUser(sheets, body, activeUser) {
 
     sheets.shUsuarios.deleteRow(target.rowIndex);
     return jsonResponse({ ok: true, message: 'Usuario "' + uid + '" eliminado.' });
-  }, 15000);
+  }, 25000);
 }
 
 function handleSaveCampaign(sheets, body) {
@@ -3033,7 +3155,7 @@ function handleSaveCampaign(sheets, body) {
       now
     ]);
     return jsonResponse({ ok: true, campaign_id: cid, message: 'Campaña "' + nombre + '" creada correctamente.' });
-  }, 15000);
+  }, 25000);
 }
 
 function handleSaveCampaignTemplate(sheets, body, activeUser) {
@@ -3083,7 +3205,7 @@ function handleSaveCampaignTemplate(sheets, body, activeUser) {
     ]]);
 
     return jsonResponse({ ok: true, campaign_id: existing.campaign_id, message: 'Plantilla de "' + existing.nombre + '" guardada para toda la campaña.' });
-  }, 15000);
+  }, 25000);
 }
 
 function handlePurgeCampaignData(sheets, body) {
@@ -3141,17 +3263,20 @@ function handleUploadCampaignAsset(sheets, body, activeUser) {
     ? normalizeUserId(body.campaign_id)
     : ((activeUser && activeUser.campaign_id) || DEFAULT_CAMPAIGN_ID);
   if (cid) {
-    const campaigns = getAllCampaigns(sheets.shCampanas);
-    const existing = findCampaign(campaigns, cid);
-    if (existing) {
-      if (assetKey === 'banner_imagen_url') {
-        sheets.shCampanas.getRange(existing.rowIndex, 9).setValue(url);
-      } else {
-        const mergedCfg = Object.assign({}, existing.config || {});
-        mergedCfg[assetKey] = url;
-        sheets.shCampanas.getRange(existing.rowIndex, 12).setValue(JSON.stringify(mergedCfg));
+    return withScriptLock(function () {
+      const campaigns = getAllCampaigns(sheets.shCampanas);
+      const existing = findCampaign(campaigns, cid);
+      if (existing) {
+        if (assetKey === 'banner_imagen_url') {
+          sheets.shCampanas.getRange(existing.rowIndex, 9).setValue(url);
+        } else {
+          const mergedCfg = Object.assign({}, existing.config || {});
+          mergedCfg[assetKey] = url;
+          sheets.shCampanas.getRange(existing.rowIndex, 12).setValue(JSON.stringify(mergedCfg));
+        }
       }
-    }
+      return jsonResponse({ ok: true, url: url, assetKey: assetKey, message: 'Imagen de plantilla subida.' });
+    }, 25000);
   }
 
   return jsonResponse({ ok: true, url: url, assetKey: assetKey, message: 'Imagen de plantilla subida.' });
@@ -3179,9 +3304,10 @@ function handleScanTicketsAI(sheets, cfg, body, activeUser) {
   const userCamp = activeUser
     ? (findCampaign(campaigns, activeUser.campaign_id) || findCampaign(campaigns, DEFAULT_CAMPAIGN_ID))
     : null;
-  const userCfg = buildConfigForUser(sheets, cfg, activeUser, userCamp);
   const promptText = String(
-    userCfg.ia_boletas_prompt || cfg.ia_boletas_prompt || DEFAULT_AI_TICKET_PROMPT
+    (userCamp && userCamp.config && userCamp.config.ia_boletas_prompt) ||
+    cfg.ia_boletas_prompt ||
+    DEFAULT_AI_TICKET_PROMPT
   ).trim() || DEFAULT_AI_TICKET_PROMPT;
 
   const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' +
