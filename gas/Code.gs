@@ -2059,6 +2059,9 @@ function doPost(e) {
     if (action === 'uploadCampaignAsset' && !isMaster && !isProfessor && !isPersonal) {
       return jsonResponse({ ok: false, error: 'No tienes permiso para subir imágenes de campaña.' });
     }
+    if (action === 'getCampaignReport' && !isMaster && !isProfessor) {
+      return jsonResponse({ ok: false, error: 'Solo el Super Admin o Profesor puede generar informes de campaña.' });
+    }
     if (['createUser', 'updateUser', 'deleteUser'].indexOf(action) !== -1) {
       if (!isMaster && !isProfessor) {
         return jsonResponse({ ok: false, error: 'No tienes permiso para administrar usuarios.' });
@@ -2121,6 +2124,9 @@ function doPost(e) {
     }
     if (action === 'uploadCampaignAsset') {
       return handleUploadCampaignAsset(sheets, body, activeUser);
+    }
+    if (action === 'getCampaignReport') {
+      return handleGetCampaignReport(sheets, cfg, body, activeUser);
     }
 
     if (action === 'addTickets') {
@@ -4197,4 +4203,182 @@ function handleRestoreCampaignBackup(sheets, body) {
       message: 'Campaña "' + cid + '" restaurada (' + userRows.length + ' usuarios, ' + ticketRowsAll.length + ' boletas, ' + donationRowsAll.length + ' aportes). Respaldo previo: ' + preRestoreFile
     });
   }, 25000);
+}
+
+/**
+ * Genera el informe general de una campaña y el detalle por estudiante
+ * con compradores enmascarados (2 primeras letras + ***, celular *** + últimos 2 dígitos).
+ */
+function handleGetCampaignReport(sheets, masterCfg, body, activeUser) {
+  const isProf = activeUser && activeUser.rol === 'profesor';
+  const targetCid = isProf
+    ? (normalizeUserId(activeUser.campaign_id) || DEFAULT_CAMPAIGN_ID)
+    : (normalizeUserId(body && body.campaign_id) || DEFAULT_CAMPAIGN_ID);
+
+  const campaigns = getAllCampaigns(sheets.shCampanas);
+  const camp = findCampaign(campaigns, targetCid);
+  if (!camp) {
+    return jsonResponse({ ok: false, error: 'Campaña no encontrada: ' + targetCid });
+  }
+
+  const allUsers = getAllUsers(sheets.shUsuarios);
+  const allTickets = getAllTickets(sheets.shBoletas);
+  const allDonations = getAllDonations(sheets.shAportes);
+  const allUserConfigs = getAllUserConfigRows(sheets.shConfigUsuarios);
+
+  const overridesByUser = {};
+  allUserConfigs.forEach(function (row) {
+    if (!overridesByUser[row.user_id]) overridesByUser[row.user_id] = {};
+    overridesByUser[row.user_id][row.clave] = row.valor;
+  });
+
+  const ticketsByUser = {};
+  allTickets.forEach(function (t) {
+    var uid = t.user_id || LEGACY_MASTER_ID;
+    if (!ticketsByUser[uid]) ticketsByUser[uid] = [];
+    ticketsByUser[uid].push(t);
+  });
+
+  const donationsByUser = {};
+  allDonations.forEach(function (d) {
+    var uid = d.user_id || LEGACY_MASTER_ID;
+    if (!donationsByUser[uid]) donationsByUser[uid] = [];
+    donationsByUser[uid].push(d);
+  });
+
+  const sellers = allUsers.filter(function (u) {
+    return u.rol !== 'master' && u.rol !== 'profesor' && (u.campaign_id || DEFAULT_CAMPAIGN_ID) === targetCid;
+  });
+
+  sellers.sort(function (a, b) {
+    return String(a.nombre || a.user_id).localeCompare(String(b.nombre || b.user_id), 'es');
+  });
+
+  const students = [];
+  var sumTotalBoletas = 0;
+  var sumVendidas = 0;
+  var sumReservadas = 0;
+  var sumDisponibles = 0;
+  var sumRecaudadoBoletas = 0;
+  var sumRecaudadoAportes = 0;
+  var sumTotalRecaudado = 0;
+  var sumPendientePorCobrar = 0;
+  var sumMetaTotal = 0;
+  var activeSellersCount = 0;
+  var activePctSum = 0;
+
+  sellers.forEach(function (u) {
+    var uTickets = (ticketsByUser[u.user_id] || []).slice();
+    uTickets.sort(function (a, b) {
+      var sa = String(a.numero || '').trim();
+      var sb = String(b.numero || '').trim();
+      if (/^\d+$/.test(sa) && /^\d+$/.test(sb)) {
+        return Number(sa) - Number(sb);
+      }
+      return sa.localeCompare(sb, 'es');
+    });
+
+    var uDonations = donationsByUser[u.user_id] || [];
+    var uCfg = buildConfigForUser(sheets, masterCfg, u, camp, overridesByUser[u.user_id] || {});
+    var st = computeStats(uTickets, uDonations, uCfg);
+    var precioBase = Number(uCfg.precio_boleta || 50000);
+    var isActivo = u.activo === 'true';
+
+    var maskedTickets = uTickets.map(function (t) {
+      var occupied = t.estado === 'vendida' || t.estado === 'reservada';
+      var precio = Number(t.precio || 0) > 0 ? Number(t.precio) : precioBase;
+      var pagado = Number(t.monto_pagado || 0);
+      if (t.estado === 'vendida' && pagado === 0) pagado = precio;
+      var saldo = (t.estado === 'reservada' || (t.estado === 'vendida' && pagado < precio))
+        ? Math.max(0, precio - pagado)
+        : 0;
+      return {
+        numero: t.numero,
+        numero2: t.numero2 || '',
+        numero3: t.numero3 || '',
+        estado: t.estado || 'disponible',
+        comprador_mask: occupied ? maskName(t.nombre) : '—',
+        celular_mask: occupied ? maskPhone(t.celular) : '—',
+        precio: precio,
+        monto_pagado: pagado,
+        saldo: saldo,
+        metodo_pago: occupied ? (t.metodo_pago || '') : '',
+        fecha: occupied ? (t.fecha_pago || t.fecha_reserva || '') : ''
+      };
+    });
+
+    sumTotalBoletas += Number(st.totalBoletas || 0);
+    sumVendidas += Number(st.vendidas || 0);
+    sumReservadas += Number(st.reservadas || 0);
+    sumDisponibles += Number(st.disponibles || 0);
+    sumRecaudadoBoletas += Number(st.recaudadoBoletas || 0);
+    sumRecaudadoAportes += Number(st.recaudadoAportes || 0);
+    sumTotalRecaudado += Number(st.totalRecaudado || 0);
+    sumPendientePorCobrar += Number(st.pendientePorCobrar || 0);
+    sumMetaTotal += Number(st.metaDinero || 0);
+
+    if (isActivo) {
+      activeSellersCount++;
+      activePctSum += Math.min(100, Math.max(0, Number(st.porcentajeAvance || 0)));
+    }
+
+    students.push({
+      user_id: u.user_id,
+      nombre: u.nombre || u.user_id,
+      rol: u.rol,
+      activo: isActivo,
+      totalBoletas: st.totalBoletas,
+      vendidas: st.vendidas,
+      reservadas: st.reservadas,
+      disponibles: st.disponibles,
+      porcentajeAvance: st.porcentajeAvance,
+      recaudadoBoletas: st.recaudadoBoletas,
+      recaudadoAportes: st.recaudadoAportes,
+      recaudadoTotal: st.totalRecaudado,
+      metaDinero: st.metaDinero,
+      pendientePorCobrar: st.pendientePorCobrar,
+      aportesConfirmados: st.aportesConfirmados,
+      tickets: maskedTickets
+    });
+  });
+
+  var promedioCumplimiento = activeSellersCount > 0
+    ? Math.round((activePctSum / activeSellersCount) * 10) / 10
+    : 0;
+  var porcentajeGlobalMeta = sumMetaTotal > 0
+    ? Math.min(100, Math.round((sumTotalRecaudado / sumMetaTotal) * 1000) / 10)
+    : 0;
+
+  return jsonResponse({
+    ok: true,
+    report: {
+      generated_at: Utilities.formatDate(new Date(), 'America/Bogota', 'yyyy-MM-dd HH:mm'),
+      generated_by: activeUser.nombre || activeUser.user_id,
+      campaign: {
+        campaign_id: camp.campaign_id,
+        nombre: camp.nombre,
+        institucion: camp.institucion || '',
+        tipo_campana: camp.tipo_campana || 'universidad',
+        estado: camp.effective_estado || camp.estado || 'activa',
+        fecha_inicio: camp.fecha_inicio || '',
+        fecha_fin: camp.fecha_fin || ''
+      },
+      summary: {
+        totalVendedores: students.length,
+        vendedoresActivos: activeSellersCount,
+        totalBoletas: sumTotalBoletas,
+        vendidas: sumVendidas,
+        reservadas: sumReservadas,
+        disponibles: sumDisponibles,
+        recaudadoBoletas: sumRecaudadoBoletas,
+        recaudadoAportes: sumRecaudadoAportes,
+        totalRecaudado: sumTotalRecaudado,
+        pendientePorCobrar: sumPendientePorCobrar,
+        metaTotal: sumMetaTotal,
+        promedioCumplimiento: promedioCumplimiento,
+        porcentajeGlobalMeta: porcentajeGlobalMeta
+      },
+      students: students
+    }
+  });
 }

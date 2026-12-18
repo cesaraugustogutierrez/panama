@@ -632,6 +632,147 @@ window.PanamaAPI = (function () {
       });
     }
 
+    if (action === 'getCampaignReport') {
+      const role = userRec ? userRec.rol : 'master';
+      if (role !== 'master' && role !== 'profesor') {
+        return Promise.resolve({ ok: false, error: 'Solo el Super Admin o Profesor puede generar informes de campaña.' });
+      }
+      const targetCid = role === 'profesor'
+        ? ((userRec && userRec.campaign_id) || 'panama-uniajc-2027')
+        : (String(body.campaign_id || '').trim().toLowerCase() || 'panama-uniajc-2027');
+      const camp = (store.campaigns || []).find((c) => c.campaign_id === targetCid) || (store.campaigns || [])[0];
+      if (!camp) return Promise.resolve({ ok: false, error: 'Campaña no encontrada: ' + targetCid });
+
+      const demoMaskName = (name) => {
+        const clean = String(name || '').trim();
+        if (!clean) return 'An*****';
+        if (clean.length <= 2) return clean + '***';
+        return clean.slice(0, 2) + '*'.repeat(Math.min(12, Math.max(4, clean.length - 2)));
+      };
+      const demoMaskPhone = (phone) => {
+        const digits = String(phone || '').replace(/\D/g, '');
+        if (!digits) return '********';
+        if (digits.length <= 2) return '******' + digits;
+        return '*'.repeat(Math.max(6, digits.length - 2)) + digits.slice(-2);
+      };
+
+      const sellers = (store.users || []).filter(
+        (u) => u.rol !== 'master' && u.rol !== 'profesor' && (u.campaign_id || 'panama-uniajc-2027') === camp.campaign_id
+      ).sort((a, b) => String(a.nombre || a.user_id).localeCompare(String(b.nombre || b.user_id), 'es'));
+
+      let sumTotalBoletas = 0, sumVendidas = 0, sumReservadas = 0, sumDisponibles = 0;
+      let sumRecBoletas = 0, sumRecAportes = 0, sumTotalRec = 0, sumPend = 0, sumMeta = 0;
+      let activeCount = 0, activePctSum = 0;
+
+      const students = sellers.map((u) => {
+        const uTickets = (store.tickets || [])
+          .filter((t) => (t.user_id || 'cesar') === u.user_id)
+          .slice()
+          .sort((a, b) => {
+            const sa = String(a.numero || '').trim();
+            const sb = String(b.numero || '').trim();
+            return (/^\d+$/.test(sa) && /^\d+$/.test(sb)) ? Number(sa) - Number(sb) : sa.localeCompare(sb, 'es');
+          });
+        const uDonations = (store.donations || []).filter((d) => (d.user_id || 'cesar') === u.user_id);
+        const uCfg = Object.assign({}, store.config, camp.config || {});
+        const st = computeLocalStats({ tickets: uTickets, donations: uDonations, config: uCfg });
+        const precioBase = Number(uCfg.precio_boleta || 50000);
+        const isActivo = u.activo === 'true';
+
+        const maskedTickets = uTickets.map((t) => {
+          const occupied = t.estado === 'vendida' || t.estado === 'reservada';
+          const precio = Number(t.precio || 0) > 0 ? Number(t.precio) : precioBase;
+          let pagado = Number(t.monto_pagado || 0);
+          if (t.estado === 'vendida' && pagado === 0) pagado = precio;
+          const saldo = (t.estado === 'reservada' || (t.estado === 'vendida' && pagado < precio))
+            ? Math.max(0, precio - pagado)
+            : 0;
+          return {
+            numero: t.numero,
+            numero2: t.numero2 || '',
+            numero3: t.numero3 || '',
+            estado: t.estado || 'disponible',
+            comprador_mask: occupied ? demoMaskName(t.nombre) : '—',
+            celular_mask: occupied ? demoMaskPhone(t.celular) : '—',
+            precio,
+            monto_pagado: pagado,
+            saldo,
+            metodo_pago: occupied ? (t.metodo_pago || '') : '',
+            fecha: occupied ? (t.fecha_pago || t.fecha_reserva || '') : ''
+          };
+        });
+
+        sumTotalBoletas += st.totalBoletas;
+        sumVendidas += st.vendidas;
+        sumReservadas += st.reservadas;
+        sumDisponibles += st.disponibles;
+        sumRecBoletas += st.recaudadoBoletas;
+        sumRecAportes += st.recaudadoAportes;
+        sumTotalRec += st.totalRecaudado;
+        sumPend += st.pendientePorCobrar;
+        sumMeta += st.metaDinero;
+        if (isActivo) {
+          activeCount++;
+          activePctSum += Math.min(100, Math.max(0, Number(st.porcentajeAvance || 0)));
+        }
+
+        return {
+          user_id: u.user_id,
+          nombre: u.nombre || u.user_id,
+          rol: u.rol,
+          activo: isActivo,
+          totalBoletas: st.totalBoletas,
+          vendidas: st.vendidas,
+          reservadas: st.reservadas,
+          disponibles: st.disponibles,
+          porcentajeAvance: st.porcentajeAvance,
+          recaudadoBoletas: st.recaudadoBoletas,
+          recaudadoAportes: st.recaudadoAportes,
+          recaudadoTotal: st.totalRecaudado,
+          metaDinero: st.metaDinero,
+          pendientePorCobrar: st.pendientePorCobrar,
+          aportesConfirmados: st.aportesConfirmados,
+          tickets: maskedTickets
+        };
+      });
+
+      const promedioCumplimiento = activeCount > 0 ? Math.round((activePctSum / activeCount) * 10) / 10 : 0;
+      const porcentajeGlobalMeta = sumMeta > 0 ? Math.min(100, Math.round((sumTotalRec / sumMeta) * 1000) / 10) : 0;
+
+      return Promise.resolve({
+        ok: true,
+        report: {
+          generated_at: now,
+          generated_by: (userRec && userRec.nombre) || reqUser,
+          campaign: {
+            campaign_id: camp.campaign_id,
+            nombre: camp.nombre,
+            institucion: camp.institucion || '',
+            tipo_campana: camp.tipo_campana || 'universidad',
+            estado: camp.effective_estado || camp.estado || 'activa',
+            fecha_inicio: camp.fecha_inicio || '',
+            fecha_fin: camp.fecha_fin || ''
+          },
+          summary: {
+            totalVendedores: students.length,
+            vendedoresActivos: activeCount,
+            totalBoletas: sumTotalBoletas,
+            vendidas: sumVendidas,
+            reservadas: sumReservadas,
+            disponibles: sumDisponibles,
+            recaudadoBoletas: sumRecBoletas,
+            recaudadoAportes: sumRecAportes,
+            totalRecaudado: sumTotalRec,
+            pendientePorCobrar: sumPend,
+            metaTotal: sumMeta,
+            promedioCumplimiento,
+            porcentajeGlobalMeta
+          },
+          students
+        }
+      });
+    }
+
     return Promise.resolve({ ok: false, error: 'Acción desconocida' });
   }
 
@@ -683,6 +824,7 @@ window.PanamaAPI = (function () {
     listBackups: (auth, campaign_id) => requestPost(withAuth(auth, { action: 'listBackups', campaign_id: campaign_id || '' })),
     exportCampaignBackup: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'exportCampaignBackup' }, payload || {}))),
     restoreCampaignBackup: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'restoreCampaignBackup' }, payload || {}))),
-    uploadCampaignAsset: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadCampaignAsset' }, imgData)))
+    uploadCampaignAsset: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadCampaignAsset' }, imgData))),
+    getCampaignReport: (auth, campaign_id) => requestPost(withAuth(auth, { action: 'getCampaignReport', campaign_id: campaign_id || '' }))
   };
 })();

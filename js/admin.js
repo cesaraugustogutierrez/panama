@@ -978,6 +978,7 @@
           '<td data-label="Estado / Purga"><div>' + stBadge + purgeNote + '</div></td>' +
           '<td class="td-actions"><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
             '<a href="' + escapeHtml(campUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Abrir campaña">🌎</a>' +
+            '<button type="button" class="btn btn-primary btn-sm btn-report-camp" data-id="' + escapeHtml(c.campaign_id) + '" title="Generar informe PDF de la campaña">📄 PDF</button>' +
             '<button type="button" class="btn btn-ghost btn-sm btn-edit-camp" data-id="' + escapeHtml(c.campaign_id) + '" title="Editar vigencia y datos">✏️</button>' +
             '<button type="button" class="btn btn-danger btn-sm btn-purge-camp" data-id="' + escapeHtml(c.campaign_id) + '" title="Purgar estudiantes y bases de datos (conserva la campaña)">🧹</button>' +
           '</div></td>' +
@@ -1494,6 +1495,371 @@
     await refreshAdmin();
   }
 
+  function formatTicketNumbers(t) {
+    return [t.numero, t.numero2, t.numero3].filter(Boolean).join(' / ');
+  }
+
+  function formatTicketStatusLabel(estado) {
+    if (estado === 'vendida') return 'Vendida';
+    if (estado === 'reservada') return 'Reservada';
+    return 'Disponible';
+  }
+
+  function openPrintableReportFallback(report) {
+    const camp = report.campaign || {};
+    const summary = report.summary || {};
+    const students = Array.isArray(report.students) ? report.students : [];
+    const win = window.open('', '_blank');
+    if (!win) {
+      showToast('Permite las ventanas emergentes para imprimir el informe.');
+      return;
+    }
+
+    const studentsSummaryRows = students.map((s) =>
+      '<tr>' +
+        '<td><strong>' + escapeHtml(s.nombre) + '</strong></td>' +
+        '<td><code>' + escapeHtml(s.user_id) + '</code></td>' +
+        '<td>' + Number(s.totalBoletas || 0) + '</td>' +
+        '<td>' + Number(s.vendidas || 0) + '</td>' +
+        '<td>' + Number(s.reservadas || 0) + '</td>' +
+        '<td>' + Number(s.disponibles || 0) + '</td>' +
+        '<td>' + Number(s.porcentajeAvance || 0) + '%</td>' +
+        '<td>' + escapeHtml(formatCOP(s.recaudadoTotal)) + '</td>' +
+        '<td>' + escapeHtml(formatCOP(s.pendientePorCobrar)) + '</td>' +
+      '</tr>'
+    ).join('');
+
+    const detailSections = students.map((s, idx) => {
+      const tickets = Array.isArray(s.tickets) ? s.tickets : [];
+      const rowsHtml = tickets.length
+        ? tickets.map((t) =>
+            '<tr>' +
+              '<td>' + escapeHtml(formatTicketNumbers(t)) + '</td>' +
+              '<td>' + escapeHtml(formatTicketStatusLabel(t.estado)) + '</td>' +
+              '<td>' + escapeHtml(t.comprador_mask || '—') + '</td>' +
+              '<td>' + escapeHtml(t.celular_mask || '—') + '</td>' +
+              '<td>' + (t.estado === 'disponible' ? '—' : escapeHtml(formatCOP(t.monto_pagado))) + '</td>' +
+              '<td>' + (Number(t.saldo || 0) > 0 ? escapeHtml(formatCOP(t.saldo)) : '—') + '</td>' +
+            '</tr>'
+          ).join('')
+        : '<tr><td colspan="6" style="text-align:center;color:#64748B;">Sin boletas cargadas.</td></tr>';
+
+      return (
+        '<div class="student-block">' +
+          '<div class="student-head">' +
+            '<div><strong>' + (idx + 1) + '. ' + escapeHtml(s.nombre) + '</strong> (@' + escapeHtml(s.user_id) + ') · ' + (s.activo ? 'Activo' : 'Inactivo') + '</div>' +
+            '<div class="student-meta">Boletas: ' + Number(s.totalBoletas || 0) + ' (Vend: ' + Number(s.vendidas || 0) + ', Res: ' + Number(s.reservadas || 0) + ', Disp: ' + Number(s.disponibles || 0) + ') · Avance: ' + Number(s.porcentajeAvance || 0) + '% · Recaudado: ' + escapeHtml(formatCOP(s.recaudadoTotal)) + ' · Por cobrar: ' + escapeHtml(formatCOP(s.pendientePorCobrar)) + '</div>' +
+          '</div>' +
+          '<table><thead><tr><th>Boleta / Números</th><th>Estado</th><th>Comprador</th><th>Celular</th><th>Pagado</th><th>Saldo</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+        '</div>'
+      );
+    }).join('');
+
+    const html =
+      '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8" />' +
+      '<title>Informe ' + escapeHtml(camp.nombre || camp.campaign_id || 'Campaña') + '</title>' +
+      '<style>' +
+        'body{font-family:Inter,Arial,sans-serif;color:#0F172A;margin:24px;font-size:12px;}' +
+        '.top-bar{display:flex;justify-content:space-between;align-items:center;background:#0B2545;color:#fff;padding:16px 20px;border-radius:10px;border-bottom:4px solid #F59E0B;margin-bottom:18px;}' +
+        '.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px;}' +
+        '.kpi{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:10px;}' +
+        '.kpi-label{font-size:10px;color:#64748B;text-transform:uppercase;font-weight:700;}' +
+        '.kpi-val{font-size:15px;font-weight:800;color:#0B2545;margin-top:4px;}' +
+        'table{width:100%;border-collapse:collapse;margin-bottom:16px;}' +
+        'th{background:#0B2545;color:#fff;text-align:left;padding:6px 8px;font-size:11px;}' +
+        'td{border-bottom:1px solid #E2E8F0;padding:5px 8px;font-size:11px;}' +
+        'tr:nth-child(even) td{background:#F8FAFC;}' +
+        '.student-block{margin-bottom:18px;page-break-inside:avoid;}' +
+        '.student-head{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:6px;padding:8px 10px;margin-bottom:6px;color:#1E3A8A;}' +
+        '.student-meta{font-size:11px;color:#334155;margin-top:2px;}' +
+        '.no-print{margin-bottom:14px;}' +
+        '@media print{.no-print{display:none;}body{margin:10mm;}}' +
+      '</style></head><body>' +
+      '<div class="no-print"><button onclick="window.print()" style="padding:8px 16px;background:#0B2545;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;">Imprimir / Guardar PDF</button></div>' +
+      '<div class="top-bar"><div><h2 style="margin:0;">INFORME GENERAL DE CAMPAÑA - RIFITY</h2><div style="margin-top:4px;">' + escapeHtml(camp.nombre || '') + (camp.institucion ? ' · ' + escapeHtml(camp.institucion) : '') + '</div><div style="font-size:11px;color:#CBD5E1;margin-top:4px;">Generado: ' + escapeHtml(report.generated_at || '') + ' | Por: ' + escapeHtml(report.generated_by || '') + ' | Estado: ' + escapeHtml(String(camp.estado || 'activa').toUpperCase()) + '</div></div></div>' +
+      '<div class="kpis">' +
+        '<div class="kpi"><div class="kpi-label">Vendedores Activos</div><div class="kpi-val">' + Number(summary.vendedoresActivos || 0) + ' / ' + Number(summary.totalVendedores || 0) + '</div></div>' +
+        '<div class="kpi"><div class="kpi-label">Boletas Cargadas</div><div class="kpi-val">' + Number(summary.totalBoletas || 0) + ' (V:' + Number(summary.vendidas || 0) + ' / R:' + Number(summary.reservadas || 0) + ' / D:' + Number(summary.disponibles || 0) + ')</div></div>' +
+        '<div class="kpi"><div class="kpi-label">Cumplimiento Promedio</div><div class="kpi-val">' + Number(summary.promedioCumplimiento || 0) + '%</div></div>' +
+        '<div class="kpi"><div class="kpi-label">Total Recaudado</div><div class="kpi-val">' + escapeHtml(formatCOP(summary.totalRecaudado)) + '</div></div>' +
+        '<div class="kpi"><div class="kpi-label">Boletas / Aportes</div><div class="kpi-val">' + escapeHtml(formatCOP(summary.recaudadoBoletas)) + ' / ' + escapeHtml(formatCOP(summary.recaudadoAportes)) + '</div></div>' +
+        '<div class="kpi"><div class="kpi-label">Pendiente por Cobrar</div><div class="kpi-val">' + escapeHtml(formatCOP(summary.pendientePorCobrar)) + '</div></div>' +
+      '</div>' +
+      '<h3>Resumen por Estudiante</h3>' +
+      '<table><thead><tr><th>Estudiante</th><th>Usuario</th><th>Boletas</th><th>Vend.</th><th>Res.</th><th>Disp.</th><th>Avance</th><th>Recaudado</th><th>Por Cobrar</th></tr></thead><tbody>' + studentsSummaryRows + '</tbody></table>' +
+      '<h3>Detalle de Boletas por Estudiante (Datos Protegidos)</h3>' +
+      '<p style="color:#64748B;font-size:11px;">Por seguridad, los nombres muestran solo las 2 primeras letras y los celulares los 2 últimos dígitos.</p>' +
+      detailSections +
+      '</body></html>';
+
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    setTimeout(() => { try { win.print(); } catch (e) {} }, 300);
+  }
+
+  function generateCampaignPdf(report) {
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      openPrintableReportFallback(report);
+      return;
+    }
+
+    const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    if (typeof doc.autoTable !== 'function') {
+      openPrintableReportFallback(report);
+      return;
+    }
+
+    const pdfTxt = (val) => String(val === undefined || val === null ? '' : val).replace(/[\u2013\u2014]/g, '-');
+    const camp = report.campaign || {};
+    const summary = report.summary || {};
+    const students = Array.isArray(report.students) ? report.students : [];
+
+    // Encabezado principal
+    doc.setFillColor(11, 37, 69);
+    doc.rect(0, 0, 210, 30, 'F');
+    doc.setFillColor(245, 158, 11);
+    doc.rect(0, 30, 210, 1.5, 'F');
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.text('INFORME GENERAL DE CAMPAÑA - RIFITY', 14, 12);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    const subtitle = pdfTxt(camp.nombre || camp.campaign_id || 'Campaña') + (camp.institucion ? ' · ' + pdfTxt(camp.institucion) : '');
+    doc.text(subtitle, 14, 19);
+
+    doc.setTextColor(203, 213, 225);
+    doc.setFontSize(8);
+    const metaLine = 'Generado: ' + pdfTxt(report.generated_at || '') + '  |  Por: ' + pdfTxt(report.generated_by || '') + '  |  Estado: ' + pdfTxt(String(camp.estado || 'activa').toUpperCase());
+    doc.text(metaLine, 14, 25.5);
+
+    // Seccion 1: Resumen General de la Campana
+    doc.setTextColor(11, 37, 69);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('RESUMEN GENERAL DE LA CAMPAÑA', 14, 39);
+
+    const kpis = [
+      { label: 'Vendedores Activos', value: Number(summary.vendedoresActivos || 0) + ' / ' + Number(summary.totalVendedores || 0), sub: 'Cuentas habilitadas' },
+      { label: 'Boletas Cargadas', value: String(Number(summary.totalBoletas || 0)), sub: 'V:' + Number(summary.vendidas || 0) + ' / R:' + Number(summary.reservadas || 0) + ' / D:' + Number(summary.disponibles || 0) },
+      { label: 'Cumplimiento Promedio', value: Number(summary.promedioCumplimiento || 0) + '%', sub: 'Meta global: ' + Number(summary.porcentajeGlobalMeta || 0) + '%' },
+      { label: 'Total Recaudado', value: formatCOP(summary.totalRecaudado), sub: 'Boletas + Aportes' },
+      { label: 'Boletas / Aportes', value: formatCOP(summary.recaudadoBoletas), sub: 'Aportes: ' + formatCOP(summary.recaudadoAportes) },
+      { label: 'Pendiente por Cobrar', value: formatCOP(summary.pendientePorCobrar), sub: 'Reservadas / cuotas' }
+    ];
+
+    const cardW = 58;
+    const cardH = 16;
+    const gapX = 4;
+    const gapY = 4;
+    kpis.forEach((k, i) => {
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      const x = 14 + col * (cardW + gapX);
+      const y = 43 + row * (cardH + gapY);
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(x, y, cardW, cardH, 2, 2, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(pdfTxt(k.label), x + 3, y + 4.8);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.setTextColor(11, 37, 69);
+      doc.text(pdfTxt(k.value), x + 3, y + 10.2);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7);
+      doc.setTextColor(71, 85, 105);
+      doc.text(pdfTxt(k.sub), x + 3, y + 14.2);
+    });
+
+    const summaryBody = students.map((s) => [
+      pdfTxt(s.nombre || s.user_id),
+      pdfTxt(s.user_id),
+      String(Number(s.totalBoletas || 0)),
+      String(Number(s.vendidas || 0)),
+      String(Number(s.reservadas || 0)),
+      String(Number(s.disponibles || 0)),
+      Number(s.porcentajeAvance || 0) + '%',
+      formatCOP(s.recaudadoTotal),
+      formatCOP(s.pendientePorCobrar)
+    ]);
+
+    doc.autoTable({
+      startY: 85,
+      margin: { left: 14, right: 14 },
+      head: [['Estudiante', 'Usuario', 'Boletas', 'Vend.', 'Res.', 'Disp.', 'Avance', 'Recaudado', 'Por Cobrar']],
+      body: summaryBody.length ? summaryBody : [['Sin vendedores registrados', '-', '0', '0', '0', '0', '0%', '$0', '$0']],
+      foot: [[
+        'TOTAL CAMPAÑA',
+        students.length + ' est.',
+        String(Number(summary.totalBoletas || 0)),
+        String(Number(summary.vendidas || 0)),
+        String(Number(summary.reservadas || 0)),
+        String(Number(summary.disponibles || 0)),
+        Number(summary.promedioCumplimiento || 0) + '%',
+        formatCOP(summary.totalRecaudado),
+        formatCOP(summary.pendientePorCobrar)
+      ]],
+      theme: 'striped',
+      styles: { font: 'helvetica', fontSize: 8, cellPadding: 2, textColor: [15, 23, 42] },
+      headStyles: { fillColor: [11, 37, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
+      footStyles: { fillColor: [241, 245, 249], textColor: [11, 37, 69], fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      columnStyles: {
+        2: { halign: 'center' },
+        3: { halign: 'center' },
+        4: { halign: 'center' },
+        5: { halign: 'center' },
+        6: { halign: 'right' },
+        7: { halign: 'right' },
+        8: { halign: 'right' }
+      }
+    });
+
+    // Seccion 2: Detalle de Boletas por Estudiante
+    let cursorY = (doc.lastAutoTable && doc.lastAutoTable.finalY ? doc.lastAutoTable.finalY : 95) + 10;
+    if (cursorY > 255) {
+      doc.addPage();
+      cursorY = 16;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(11, 37, 69);
+    doc.text('DETALLE DE BOLETAS POR ESTUDIANTE (DATOS PROTEGIDOS)', 14, cursorY);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Por seguridad, los nombres muestran solo las 2 primeras letras y los celulares los 2 últimos dígitos.', 14, cursorY + 5);
+    cursorY += 10;
+
+    if (students.length === 0) {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.text('No hay estudiantes registrados en esta campaña.', 14, cursorY + 4);
+    }
+
+    students.forEach((s, idx) => {
+      if (cursorY > 255) {
+        doc.addPage();
+        cursorY = 16;
+      }
+
+      doc.setFillColor(239, 246, 255);
+      doc.setDrawColor(191, 219, 254);
+      doc.roundedRect(14, cursorY, 182, 13, 1.5, 1.5, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(30, 58, 138);
+      doc.text(pdfTxt((idx + 1) + '. ' + (s.nombre || s.user_id) + ' (@' + s.user_id + ') - ' + (s.activo ? 'Activo' : 'Inactivo')), 17, cursorY + 5.2);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.8);
+      doc.setTextColor(51, 65, 85);
+      doc.text(
+        'Boletas: ' + Number(s.totalBoletas || 0) +
+        ' (Vend: ' + Number(s.vendidas || 0) + ', Res: ' + Number(s.reservadas || 0) + ', Disp: ' + Number(s.disponibles || 0) + ')' +
+        '  |  Avance: ' + Number(s.porcentajeAvance || 0) + '%' +
+        '  |  Recaudado: ' + formatCOP(s.recaudadoTotal) +
+        '  |  Por cobrar: ' + formatCOP(s.pendientePorCobrar),
+        17,
+        cursorY + 10.4
+      );
+      cursorY += 15;
+
+      const sTickets = Array.isArray(s.tickets) ? s.tickets : [];
+      if (sTickets.length === 0) {
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(8.2);
+        doc.setTextColor(100, 116, 139);
+        doc.text('Sin boletas cargadas.', 16, cursorY + 3);
+        cursorY += 10;
+        return;
+      }
+
+      const ticketRows = sTickets.map((t) => [
+        pdfTxt(formatTicketNumbers(t)),
+        formatTicketStatusLabel(t.estado),
+        pdfTxt(t.comprador_mask || '-'),
+        pdfTxt(t.celular_mask || '-'),
+        t.estado === 'disponible' ? '-' : formatCOP(t.monto_pagado),
+        Number(t.saldo || 0) > 0 ? formatCOP(t.saldo) : '-'
+      ]);
+
+      doc.autoTable({
+        startY: cursorY,
+        margin: { left: 14, right: 14 },
+        head: [['Boleta / Números', 'Estado', 'Comprador', 'Celular', 'Pagado', 'Saldo']],
+        body: ticketRows,
+        theme: 'striped',
+        styles: { font: 'helvetica', fontSize: 7.8, cellPadding: 1.8, textColor: [15, 23, 42] },
+        headStyles: { fillColor: [11, 37, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: {
+          1: { fontStyle: 'bold' },
+          4: { halign: 'right' },
+          5: { halign: 'right' }
+        },
+        didParseCell: function (data) {
+          if (data.section === 'body' && data.column.index === 1) {
+            const val = String(data.cell.raw || '');
+            if (val === 'Vendida') data.cell.styles.textColor = [21, 128, 61];
+            else if (val === 'Reservada') data.cell.styles.textColor = [180, 83, 9];
+            else data.cell.styles.textColor = [100, 116, 139];
+          }
+        }
+      });
+
+      cursorY = (doc.lastAutoTable && doc.lastAutoTable.finalY ? doc.lastAutoTable.finalY : cursorY) + 8;
+    });
+
+    // Pie de pagina en todas las hojas
+    const pageCount = doc.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text('Rifity · Informe confidencial (compradores protegidos)', 14, 290);
+      doc.text('Página ' + i + ' de ' + pageCount, 196, 290, { align: 'right' });
+    }
+
+    const dateSlug = String(report.generated_at || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+    const safeCid = String(camp.campaign_id || 'campana').replace(/[^a-z0-9_-]/gi, '_');
+    doc.save('Informe_' + safeCid + '_' + dateSlug + '.pdf');
+  }
+
+  async function handleGenerateCampaignReport(triggerBtn, campaignId) {
+    if (!triggerBtn) return;
+    const origTxt = triggerBtn.textContent;
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = '⏳ Generando PDF...';
+    try {
+      const res = await window.PanamaAPI.getCampaignReport(adminAuth, campaignId || '');
+      if (!res || !res.ok || !res.report) {
+        throw new Error((res && res.error) || 'No se pudo obtener el informe de la campaña.');
+      }
+      generateCampaignPdf(res.report);
+      showToast('Informe PDF descargado correctamente.');
+    } catch (err) {
+      showToast(err.message || 'Error generando el informe PDF.');
+    } finally {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = origTxt;
+    }
+  }
+
   function initEvents() {
     // Login
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -1552,6 +1918,18 @@
       const el = document.getElementById(id);
       if (el) el.addEventListener(id === 'ovSearch' ? 'input' : 'change', renderMasterOverview);
     });
+
+    const btnCreateReport = document.getElementById('btnCreateCampaignReport');
+    if (btnCreateReport) {
+      btnCreateReport.addEventListener('click', () => {
+        const cid = isMasterRole()
+          ? ((document.getElementById('ovCampaignFilter') && document.getElementById('ovCampaignFilter').value !== 'all')
+            ? document.getElementById('ovCampaignFilter').value
+            : '')
+          : ((currentUser && currentUser.campaign_id) || '');
+        handleGenerateCampaignReport(btnCreateReport, cid);
+      });
+    }
 
     // Campañas (solo Super Admin)
     document.getElementById('btnActivatePurgeTrigger').addEventListener('click', async () => {
@@ -1616,6 +1994,12 @@
         if (sel) sel.value = c.campaign_id;
         fillTemplateForm(c);
         switchTab('tabPlantilla');
+        return;
+      }
+
+      const reportBtn = e.target.closest('.btn-report-camp');
+      if (reportBtn) {
+        handleGenerateCampaignReport(reportBtn, reportBtn.dataset.id);
         return;
       }
 

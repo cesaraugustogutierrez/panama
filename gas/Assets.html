@@ -167,7 +167,8 @@ window.PanamaAPI = (function () {
     listBackups: function (auth, campaign_id) { return runServer('apiDispatch', withAuth(auth, { action: 'listBackups', campaign_id: campaign_id || '' })); },
     exportCampaignBackup: function (auth, payload) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'exportCampaignBackup' }, payload || {}))); },
     restoreCampaignBackup: function (auth, payload) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'restoreCampaignBackup' }, payload || {}))); },
-    uploadCampaignAsset: function (auth, imgData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'uploadCampaignAsset' }, imgData))); }
+    uploadCampaignAsset: function (auth, imgData) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'uploadCampaignAsset' }, imgData))); },
+    getCampaignReport: function (auth, campaign_id) { return runServer('apiDispatch', withAuth(auth, { action: 'getCampaignReport', campaign_id: campaign_id || '' })); }
   };
 })();
 </script>
