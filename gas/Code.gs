@@ -74,8 +74,139 @@ const CAMPAIGN_TEMPLATE_KEYS = [
   'mision_fecha', 'mision_dirigido', 'mision_duracion', 'mision_enfoque',
   'terminos_titulo', 'terminos_subtitulo', 'terminos_premios',
   'terminos_sorteos', 'terminos_reclamo', 'terminos_generales',
-  'ia_boletas_prompt'
+  'ia_boletas_prompt', 'requisitos_json'
 ];
+
+function parseCampaignRequirements(rawJson) {
+  var list = [];
+  if (Array.isArray(rawJson)) {
+    list = rawJson;
+  } else {
+    try {
+      var parsed = JSON.parse(String(rawJson || '[]'));
+      if (Array.isArray(parsed)) list = parsed;
+    } catch (e) {
+      list = [];
+    }
+  }
+  var clean = [];
+  var seenIds = {};
+  for (var i = 0; i < list.length && clean.length < 50; i++) {
+    var item = list[i];
+    if (!item || typeof item !== 'object') continue;
+    var nombre = String(item.nombre || '').trim().slice(0, 140);
+    if (!nombre) continue;
+    var id = String(item.id || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!id || seenIds[id]) {
+      id = 'req-' + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+    }
+    seenIds[id] = true;
+    var rawDate = String(item.fecha_limite || '').trim();
+    var fechaLimite = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+    var reqFoto = item.requiere_foto === true || String(item.requiere_foto || '').toLowerCase() === 'true';
+    var montoNum = Number(item.monto || 0);
+    var monto = (!isNaN(montoNum) && montoNum > 0) ? Math.round(montoNum) : 0;
+    clean.push({
+      id: id,
+      nombre: nombre,
+      descripcion: String(item.descripcion || '').trim().slice(0, 300),
+      requiere_foto: reqFoto,
+      fecha_limite: fechaLimite,
+      monto: monto
+    });
+  }
+  return clean;
+}
+
+function parseStudentRequirementsState(rawJson) {
+  var obj = {};
+  if (rawJson && typeof rawJson === 'object' && !Array.isArray(rawJson)) {
+    obj = rawJson;
+  } else {
+    try {
+      var parsed = JSON.parse(String(rawJson || '{}'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        obj = parsed;
+      }
+    } catch (e) {
+      obj = {};
+    }
+  }
+  var clean = {};
+  Object.keys(obj).forEach(function (k) {
+    var item = obj[k];
+    if (!item || typeof item !== 'object') return;
+    clean[String(k)] = {
+      cumplido: Boolean(item.cumplido === true || String(item.cumplido || '').toLowerCase() === 'true'),
+      foto_url: String(item.foto_url || '').trim(),
+      fecha_cumplimiento: String(item.fecha_cumplimiento || '').trim(),
+      nota: String(item.nota || '').trim().slice(0, 300),
+      observacion_profesor: String(item.observacion_profesor || '').trim().slice(0, 300)
+    };
+  });
+  return clean;
+}
+
+function computeRequirementsProgress(requirements, stateMap, todayYmd) {
+  var reqs = Array.isArray(requirements) ? requirements : [];
+  var stMap = stateMap && typeof stateMap === 'object' ? stateMap : {};
+  var today = todayYmd || getBogotaTodayYmd();
+  var total = reqs.length;
+  var completados = 0;
+  var pendientes = 0;
+  var vencidos = 0;
+  var conFotoPendiente = 0;
+  var observados = 0;
+
+  for (var i = 0; i < reqs.length; i++) {
+    var req = reqs[i];
+    var st = stMap[req.id] || {};
+    var hasPhoto = Boolean(st.foto_url);
+    var cumplido = Boolean(st.cumplido) && (!req.requiere_foto || hasPhoto);
+    var faltaFoto = Boolean(st.cumplido) && Boolean(req.requiere_foto) && !hasPhoto;
+    var vencido = !cumplido && Boolean(req.fecha_limite) && today > req.fecha_limite;
+    var observado = !cumplido && Boolean(st.observacion_profesor);
+
+    if (cumplido) {
+      completados++;
+    } else {
+      pendientes++;
+      if (faltaFoto) conFotoPendiente++;
+      if (vencido) vencidos++;
+      if (observado) observados++;
+    }
+  }
+
+  var porcentaje = total > 0 ? Math.round((completados / total) * 1000) / 10 : 0;
+  return {
+    total: total,
+    completados: completados,
+    pendientes: pendientes,
+    vencidos: vencidos,
+    conFotoPendiente: conFotoPendiente,
+    observados: observados,
+    porcentaje: porcentaje
+  };
+}
+
+function saveDriveRequirementPhoto(base64Data, mimeType, fileName, campaignId, userId) {
+  const raw = String(base64Data || '');
+  const cleanBase64 = raw.indexOf(',') > -1 ? raw.split(',')[1] : raw;
+  const decoded = Utilities.base64Decode(cleanBase64);
+  const blob = Utilities.newBlob(
+    decoded,
+    mimeType || 'image/jpeg',
+    fileName || ('req-' + new Date().getTime() + '.jpg')
+  );
+
+  const rootAssets = getOrCreateAssetsFolder();
+  const reqRoot = getOrCreateSubfolder(rootAssets, 'Requisitos_Evidencias');
+  const campFolder = getOrCreateSubfolder(reqRoot, normalizeUserId(campaignId) || DEFAULT_CAMPAIGN_ID);
+  const userFolder = getOrCreateSubfolder(campFolder, normalizeUserId(userId) || 'estudiante');
+  const file = userFolder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return 'https://lh3.googleusercontent.com/d/' + file.getId();
+}
 
 const DEFAULT_AI_TICKET_PROMPT = [
   'Eres un lector experto de boletas de rifa colombianas. Analiza cuidadosamente la imagen proporcionada (puede estar vertical, horizontal o rotada 90/180/270 grados, y puede mostrar 1 boleta o varias boletas juntas sobre una superficie).',
@@ -1563,6 +1694,7 @@ function buildMasterOverview(sheets, masterCfg, campaignFilter, preloadedUsers, 
   });
 
   const list = [];
+  const todayYmd = getBogotaTodayYmd();
   users.forEach(function (u) {
     if (u.rol === 'master' || u.rol === 'profesor') return;
     var uCid = u.campaign_id || DEFAULT_CAMPAIGN_ID;
@@ -1570,8 +1702,12 @@ function buildMasterOverview(sheets, masterCfg, campaignFilter, preloadedUsers, 
     var uCamp = campMap[uCid] || campMap[DEFAULT_CAMPAIGN_ID] || null;
     var uTickets = ticketsByUser[u.user_id] || [];
     var uDonations = donationsByUser[u.user_id] || [];
-    var uCfg = buildConfigForUser(sheets, masterCfg, u, uCamp, overridesByUser[u.user_id] || {});
+    var uOverrides = overridesByUser[u.user_id] || {};
+    var uCfg = buildConfigForUser(sheets, masterCfg, u, uCamp, uOverrides);
     var st = computeStats(uTickets, uDonations, uCfg);
+    var uReqs = parseCampaignRequirements(uCamp && uCamp.config && uCamp.config.requisitos_json);
+    var uReqState = parseStudentRequirementsState(uOverrides.requisitos_estado_json);
+    var reqStats = computeRequirementsProgress(uReqs, uReqState, todayYmd);
 
     list.push({
       user_id: u.user_id,
@@ -1590,7 +1726,13 @@ function buildMasterOverview(sheets, masterCfg, campaignFilter, preloadedUsers, 
       recaudadoTotal: st.totalRecaudado,
       metaDinero: st.metaDinero,
       pendientePorCobrar: st.pendientePorCobrar,
-      aportesConfirmados: st.aportesConfirmados
+      aportesConfirmados: st.aportesConfirmados,
+      requisitosTotal: reqStats.total,
+      requisitosCumplidos: reqStats.completados,
+      requisitosVencidos: reqStats.vencidos,
+      requisitosConFotoPendiente: reqStats.conFotoPendiente,
+      requisitosPct: reqStats.porcentaje,
+      requisitosEstado: uReqState
     });
   });
 
@@ -1850,6 +1992,7 @@ function apiGetPublicData(uParam, cParam) {
   const winners = pubCfg.sec_ganadores !== 'false' ? getAllWinners(sheets.shGanadores, cid) : [];
   const stats = computeStats(tickets, donations, pubCfg);
   delete pubCfg.meta_dinero;
+  delete pubCfg.requisitos_json;
 
   return {
     ok: true,
@@ -2022,12 +2165,14 @@ function doPost(e) {
           users: campStudents,
           overview: buildMasterOverview(sheets, cfg, publicUser.campaign_id, allUsers, campaigns),
           winners: getAllWinners(sheets.shGanadores, publicUser.campaign_id),
+          requirements: parseCampaignRequirements(userCamp && userCamp.config && userCamp.config.requisitos_json),
           config: {}
         });
       }
 
       const gemCfgSeller = getGeminiConfig();
-      const userCfg = buildConfigForUser(sheets, cfg, activeUser, userCamp);
+      const sellerOverrides = getUserConfigOverrides(sheets.shConfigUsuarios, activeUser.user_id);
+      const userCfg = buildConfigForUser(sheets, cfg, activeUser, userCamp, sellerOverrides);
       userCfg.ai_scan_enabled = Boolean(gemCfgSeller.apiKey);
       const tickets = getAllTickets(sheets.shBoletas, activeUser.user_id);
       const donations = getAllDonations(sheets.shAportes, activeUser.user_id);
@@ -2041,6 +2186,8 @@ function doPost(e) {
         tickets: tickets,
         donations: donations,
         winners: isPersonal ? getAllWinners(sheets.shGanadores, publicUser.campaign_id) : [],
+        requirements: isStudent ? parseCampaignRequirements(userCamp && userCamp.config && userCamp.config.requisitos_json) : [],
+        myRequirementsState: isStudent ? parseStudentRequirementsState(sellerOverrides.requisitos_estado_json) : {},
         config: userCfg,
         stats: stats
       });
@@ -2061,6 +2208,21 @@ function doPost(e) {
     }
     if (action === 'getCampaignReport' && !isMaster && !isProfessor) {
       return jsonResponse({ ok: false, error: 'Solo el Super Admin o Profesor puede generar informes de campaña.' });
+    }
+    if (['saveCampaignRequirements', 'reviewStudentRequirement'].indexOf(action) !== -1) {
+      if (!isMaster && !isProfessor) {
+        return jsonResponse({ ok: false, error: 'Solo el Super Admin o Profesor puede gestionar los requisitos de la movilidad.' });
+      }
+      if (isProfessor) {
+        const profCampsReq = getAllCampaigns(sheets.shCampanas);
+        const profCampReq = findCampaign(profCampsReq, activeUser.campaign_id);
+        if (profCampReq && profCampReq.tipo_campana === 'personal') {
+          return jsonResponse({ ok: false, error: 'Las campañas personales no utilizan formulario de requisitos grupales.' });
+        }
+      }
+    }
+    if (['saveStudentRequirement', 'uploadRequirementPhoto'].indexOf(action) !== -1 && !isStudent) {
+      return jsonResponse({ ok: false, error: 'Esta acción es exclusiva para cuentas de estudiante.' });
     }
     if (['createUser', 'updateUser', 'deleteUser'].indexOf(action) !== -1) {
       if (!isMaster && !isProfessor) {
@@ -2127,6 +2289,18 @@ function doPost(e) {
     }
     if (action === 'getCampaignReport') {
       return handleGetCampaignReport(sheets, cfg, body, activeUser);
+    }
+    if (action === 'saveCampaignRequirements') {
+      return handleSaveCampaignRequirements(sheets, body, activeUser);
+    }
+    if (action === 'saveStudentRequirement') {
+      return handleSaveStudentRequirement(sheets, body, activeUser);
+    }
+    if (action === 'uploadRequirementPhoto') {
+      return handleUploadRequirementPhoto(sheets, body, activeUser);
+    }
+    if (action === 'reviewStudentRequirement') {
+      return handleReviewStudentRequirement(sheets, body, activeUser);
     }
 
     if (action === 'addTickets') {
@@ -4255,6 +4429,8 @@ function handleGetCampaignReport(sheets, masterCfg, body, activeUser) {
   });
 
   const students = [];
+  const campReqs = parseCampaignRequirements(camp.config && camp.config.requisitos_json);
+  const todayYmd = getBogotaTodayYmd();
   var sumTotalBoletas = 0;
   var sumVendidas = 0;
   var sumReservadas = 0;
@@ -4279,8 +4455,11 @@ function handleGetCampaignReport(sheets, masterCfg, body, activeUser) {
     });
 
     var uDonations = donationsByUser[u.user_id] || [];
-    var uCfg = buildConfigForUser(sheets, masterCfg, u, camp, overridesByUser[u.user_id] || {});
+    var uOverrides = overridesByUser[u.user_id] || {};
+    var uCfg = buildConfigForUser(sheets, masterCfg, u, camp, uOverrides);
     var st = computeStats(uTickets, uDonations, uCfg);
+    var uReqState = parseStudentRequirementsState(uOverrides.requisitos_estado_json);
+    var reqStats = computeRequirementsProgress(campReqs, uReqState, todayYmd);
     var precioBase = Number(uCfg.precio_boleta || 50000);
     var isActivo = u.activo === 'true';
 
@@ -4338,6 +4517,10 @@ function handleGetCampaignReport(sheets, masterCfg, body, activeUser) {
       metaDinero: st.metaDinero,
       pendientePorCobrar: st.pendientePorCobrar,
       aportesConfirmados: st.aportesConfirmados,
+      requisitosTotal: reqStats.total,
+      requisitosCumplidos: reqStats.completados,
+      requisitosVencidos: reqStats.vencidos,
+      requisitosPct: reqStats.porcentaje,
       tickets: maskedTickets
     });
   });
@@ -4376,9 +4559,230 @@ function handleGetCampaignReport(sheets, masterCfg, body, activeUser) {
         pendientePorCobrar: sumPendientePorCobrar,
         metaTotal: sumMetaTotal,
         promedioCumplimiento: promedioCumplimiento,
-        porcentajeGlobalMeta: porcentajeGlobalMeta
+        porcentajeGlobalMeta: porcentajeGlobalMeta,
+        requisitosTotal: campReqs.length
       },
       students: students
     }
   });
+}
+
+function handleSaveCampaignRequirements(sheets, body, activeUser) {
+  const isMaster = activeUser && activeUser.rol === 'master';
+  const cid = isMaster
+    ? (normalizeUserId(body && body.campaign_id) || DEFAULT_CAMPAIGN_ID)
+    : ((activeUser && activeUser.campaign_id) || DEFAULT_CAMPAIGN_ID);
+  const cleanList = parseCampaignRequirements(body && body.requirements);
+
+  return withScriptLock(function () {
+    const campaigns = getAllCampaigns(sheets.shCampanas);
+    const existing = findCampaign(campaigns, cid);
+    if (!existing) {
+      return jsonResponse({ ok: false, error: 'Campaña no encontrada: ' + cid });
+    }
+    const mergedCfg = Object.assign({}, existing.config || {});
+    mergedCfg.requisitos_json = JSON.stringify(cleanList);
+    sheets.shCampanas.getRange(existing.rowIndex, 12).setValue(JSON.stringify(mergedCfg));
+    return jsonResponse({
+      ok: true,
+      campaign_id: existing.campaign_id,
+      requirements: cleanList,
+      message: 'Requisitos de movilidad guardados correctamente.'
+    });
+  }, 25000);
+}
+
+function handleSaveStudentRequirement(sheets, body, activeUser) {
+  const uid = activeUser ? activeUser.user_id : '';
+  const cid = (activeUser && activeUser.campaign_id) || DEFAULT_CAMPAIGN_ID;
+  const reqId = String((body && body.req_id) || '').trim();
+  if (!uid || !reqId) {
+    return jsonResponse({ ok: false, error: 'Identificador de requisito requerido.' });
+  }
+
+  const campaigns = getAllCampaigns(sheets.shCampanas);
+  const camp = findCampaign(campaigns, cid);
+  const reqs = parseCampaignRequirements(camp && camp.config && camp.config.requisitos_json);
+  var reqDef = null;
+  for (var i = 0; i < reqs.length; i++) {
+    if (reqs[i].id === reqId) {
+      reqDef = reqs[i];
+      break;
+    }
+  }
+  if (!reqDef) {
+    return jsonResponse({ ok: false, error: 'El requisito seleccionado ya no existe en la campaña.' });
+  }
+
+  return withScriptLock(function () {
+    const overrides = getUserConfigOverrides(sheets.shConfigUsuarios, uid);
+    const stateMap = parseStudentRequirementsState(overrides.requisitos_estado_json);
+    const prev = stateMap[reqId] || {};
+
+    const fotoUrl = (body && body.foto_url !== undefined)
+      ? String(body.foto_url || '').trim()
+      : String(prev.foto_url || '').trim();
+
+    const cumplido = (body && body.cumplido !== undefined)
+      ? Boolean(body.cumplido === true || String(body.cumplido).toLowerCase() === 'true')
+      : Boolean(prev.cumplido);
+
+    if (reqDef.requiere_foto && cumplido && !fotoUrl) {
+      return jsonResponse({
+        ok: false,
+        error: 'Este requisito requiere adjuntar una foto de evidencia antes de marcarlo como cumplido.'
+      });
+    }
+
+    const nextNota = (body && body.nota !== undefined)
+      ? String(body.nota || '').trim().slice(0, 300)
+      : String(prev.nota || '').trim();
+
+    const todayYmd = getBogotaTodayYmd();
+    stateMap[reqId] = {
+      cumplido: cumplido,
+      foto_url: fotoUrl,
+      fecha_cumplimiento: cumplido ? (prev.fecha_cumplimiento || todayYmd) : '',
+      nota: nextNota,
+      observacion_profesor: cumplido ? '' : String(prev.observacion_profesor || '').trim()
+    };
+
+    saveUserConfigOverrides(sheets.shConfigUsuarios, uid, {
+      requisitos_estado_json: JSON.stringify(stateMap)
+    });
+
+    return jsonResponse({
+      ok: true,
+      req_id: reqId,
+      itemState: stateMap[reqId],
+      myRequirementsState: stateMap,
+      message: cumplido ? ('Requisito "' + reqDef.nombre + '" marcado como cumplido.') : 'Requisito actualizado.'
+    });
+  }, 25000);
+}
+
+function handleUploadRequirementPhoto(sheets, body, activeUser) {
+  const uid = activeUser ? activeUser.user_id : '';
+  const cid = (activeUser && activeUser.campaign_id) || DEFAULT_CAMPAIGN_ID;
+  const reqId = String((body && body.req_id) || '').trim();
+  const base64Data = String((body && body.base64Data) || '').trim();
+
+  if (!uid || !reqId) {
+    return jsonResponse({ ok: false, error: 'Identificador de requisito requerido.' });
+  }
+  if (!base64Data) {
+    return jsonResponse({ ok: false, error: 'No se recibió la fotografía de evidencia.' });
+  }
+
+  const campaigns = getAllCampaigns(sheets.shCampanas);
+  const camp = findCampaign(campaigns, cid);
+  const reqs = parseCampaignRequirements(camp && camp.config && camp.config.requisitos_json);
+  var reqDef = null;
+  for (var i = 0; i < reqs.length; i++) {
+    if (reqs[i].id === reqId) {
+      reqDef = reqs[i];
+      break;
+    }
+  }
+  if (!reqDef) {
+    return jsonResponse({ ok: false, error: 'El requisito seleccionado ya no existe en la campaña.' });
+  }
+
+  const mimeType = String(body.mimeType || 'image/jpeg').trim() || 'image/jpeg';
+  const fileName = String(body.fileName || (uid + '-' + reqId + '-' + new Date().getTime() + '.jpg'));
+  const url = saveDriveRequirementPhoto(base64Data, mimeType, fileName, cid, uid);
+
+  return withScriptLock(function () {
+    const overrides = getUserConfigOverrides(sheets.shConfigUsuarios, uid);
+    const stateMap = parseStudentRequirementsState(overrides.requisitos_estado_json);
+    const prev = stateMap[reqId] || {};
+    const autoCheck = body.autoCheck !== false && String(body.autoCheck).toLowerCase() !== 'false';
+    const nextCumplido = autoCheck ? true : Boolean(prev.cumplido);
+    const todayYmd = getBogotaTodayYmd();
+
+    stateMap[reqId] = {
+      cumplido: nextCumplido,
+      foto_url: url,
+      fecha_cumplimiento: nextCumplido ? (prev.fecha_cumplimiento || todayYmd) : '',
+      nota: String(prev.nota || '').trim(),
+      observacion_profesor: nextCumplido ? '' : String(prev.observacion_profesor || '').trim()
+    };
+
+    saveUserConfigOverrides(sheets.shConfigUsuarios, uid, {
+      requisitos_estado_json: JSON.stringify(stateMap)
+    });
+
+    return jsonResponse({
+      ok: true,
+      req_id: reqId,
+      url: url,
+      itemState: stateMap[reqId],
+      myRequirementsState: stateMap,
+      message: 'Foto de evidencia guardada.'
+    });
+  }, 25000);
+}
+
+function handleReviewStudentRequirement(sheets, body, activeUser) {
+  const isMaster = activeUser && activeUser.rol === 'master';
+  const profCid = (activeUser && activeUser.campaign_id) || DEFAULT_CAMPAIGN_ID;
+  const studentUid = normalizeUserId(body && body.student_user_id);
+  const reqId = String((body && body.req_id) || '').trim();
+  const accion = String((body && body.accion) || 'observar').trim().toLowerCase();
+
+  if (!studentUid || !reqId) {
+    return jsonResponse({ ok: false, error: 'Estudiante y requisito son obligatorios.' });
+  }
+  if (accion !== 'observar' && accion !== 'limpiar') {
+    return jsonResponse({ ok: false, error: 'Acción de revisión inválida.' });
+  }
+
+  return withScriptLock(function () {
+    const users = getAllUsers(sheets.shUsuarios);
+    const student = findUser(users, studentUid);
+    if (!student || student.rol !== 'estudiante') {
+      return jsonResponse({ ok: false, error: 'Estudiante no encontrado.' });
+    }
+    if (!isMaster && (student.campaign_id || DEFAULT_CAMPAIGN_ID) !== profCid) {
+      return jsonResponse({ ok: false, error: 'No tienes permiso para revisar estudiantes de otra campaña.' });
+    }
+
+    const overrides = getUserConfigOverrides(sheets.shConfigUsuarios, studentUid);
+    const stateMap = parseStudentRequirementsState(overrides.requisitos_estado_json);
+    const prev = stateMap[reqId] || {};
+
+    if (accion === 'observar') {
+      var obs = String((body && body.observacion) || '').trim().slice(0, 300);
+      if (!obs) obs = 'Por favor revisa y vuelve a cargar este requisito.';
+      stateMap[reqId] = {
+        cumplido: false,
+        foto_url: String(prev.foto_url || '').trim(),
+        fecha_cumplimiento: '',
+        nota: String(prev.nota || '').trim(),
+        observacion_profesor: obs
+      };
+    } else {
+      stateMap[reqId] = {
+        cumplido: Boolean(prev.cumplido),
+        foto_url: String(prev.foto_url || '').trim(),
+        fecha_cumplimiento: String(prev.fecha_cumplimiento || '').trim(),
+        nota: String(prev.nota || '').trim(),
+        observacion_profesor: ''
+      };
+    }
+
+    saveUserConfigOverrides(sheets.shConfigUsuarios, studentUid, {
+      requisitos_estado_json: JSON.stringify(stateMap)
+    });
+
+    return jsonResponse({
+      ok: true,
+      student_user_id: studentUid,
+      req_id: reqId,
+      studentState: stateMap,
+      message: accion === 'observar'
+        ? 'Requisito observado y devuelto al estudiante para corrección.'
+        : 'Observación eliminada.'
+    });
+  }, 25000);
 }

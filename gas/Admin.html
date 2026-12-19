@@ -112,6 +112,7 @@
       <!-- Pestañas por Rol -->
       <div class="admin-tabs">
         <button id="tabBtnMaestro" class="tab-btn" data-tab="tabMaestro" style="display:none;">📊 Seguimiento</button>
+        <button id="tabBtnRequisitos" class="tab-btn" data-tab="tabRequisitos" style="display:none;">📋 Requisitos</button>
         <button id="tabBtnCampanas" class="tab-btn" data-tab="tabCampanas" style="display:none;">🚀 Campañas</button>
         <button id="tabBtnUsuarios" class="tab-btn" data-tab="tabUsuarios" style="display:none;">👥 Usuarios</button>
         <button id="tabBtnPlantilla" class="tab-btn" data-tab="tabPlantilla" style="display:none;">🎨 Plantilla Campaña</button>
@@ -196,6 +197,7 @@
                   <th>Vend. / Res.</th>
                   <th style="min-width:150px;">Progreso %</th>
                   <th>Recaudado</th>
+                  <th>Requisitos</th>
                   <th>Estado</th>
                   <th>Acciones</th>
                 </tr>
@@ -203,6 +205,163 @@
               <tbody id="masterOverviewBody"></tbody>
             </table>
           </div>
+        </div>
+      </div>
+
+      <!-- TAB: REQUISITOS DE MOVILIDAD (PROFESOR + ESTUDIANTE) -->
+      <div id="tabRequisitos" class="tab-panel">
+        <!-- Subpanel Profesor: Constructor y Seguimiento -->
+        <div id="profRequirementsPanel" style="display:none;">
+          <div class="card-panel">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
+              <div>
+                <h3 id="reqFormTitle" style="margin:0;">📋 Formulario de Requisitos de la Movilidad</h3>
+                <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.88rem;">
+                  Define las condiciones, documentos, indumentaria o abonos que cada estudiante debe cumplir. Puedes exigir foto de evidencia, indicar valor/abono en COP y establecer una fecha límite.
+                </p>
+              </div>
+            </div>
+
+            <div class="req-presets-bar">
+              <span class="req-presets-label">Plantillas rápidas:</span>
+              <button id="btnPresetPanama" type="button" class="btn btn-ghost btn-sm">✈️ Cargar ejemplo Panamá</button>
+              <button id="btnPresetCosta" type="button" class="btn btn-ghost btn-sm">⛑️ Cargar ejemplo Costa / Visita Industrial</button>
+            </div>
+
+            <form id="requirementForm">
+              <input type="hidden" id="reqEditId" value="" />
+              <div class="form-grid-3">
+                <div class="form-group">
+                  <label for="reqNombre">Nombre de la condición / requisito *</label>
+                  <input id="reqNombre" class="form-control" type="text" required maxlength="140" placeholder="Ej. Carnet vacuna fiebre amarilla" />
+                </div>
+                <div class="form-group">
+                  <label for="reqFechaLimite">Fecha límite de cumplimiento (opcional)</label>
+                  <input id="reqFechaLimite" class="form-control" type="date" />
+                </div>
+                <div class="form-group">
+                  <label for="reqMonto">Valor / Abono COP (opcional)</label>
+                  <input id="reqMonto" class="form-control" type="number" min="0" step="10000" placeholder="Ej. 2000000" />
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="reqDescripcion">Indicaciones o detalles para el estudiante (opcional)</label>
+                  <input id="reqDescripcion" class="form-control" type="text" maxlength="300" placeholder="Ej. Foto nítida donde se vea fecha y lote de aplicación" />
+                </div>
+                <div class="form-group" style="display:flex;align-items:flex-end;">
+                  <label class="toggle-item" style="width:100%;margin:0;padding:10px 14px;">
+                    <div>
+                      <strong>📷 Exigir foto de evidencia</strong>
+                      <span>El estudiante debe adjuntar foto para marcarlo</span>
+                    </div>
+                    <input id="reqRequiereFoto" type="checkbox" class="toggle-switch" />
+                  </label>
+                </div>
+              </div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button id="btnSaveRequirement" type="submit" class="btn btn-primary">➕ Agregar requisito</button>
+                <button id="btnCancelRequirementEdit" type="button" class="btn btn-ghost" style="display:none;">Cancelar edición</button>
+              </div>
+            </form>
+
+            <div class="table-wrap" style="margin-top:20px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="width:68px;">Orden</th>
+                    <th>Requisito / Detalle</th>
+                    <th>Abono / Valor</th>
+                    <th>Fecha límite</th>
+                    <th>Evidencia</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="profRequirementsListBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card-panel">
+            <h3 style="margin:0 0 6px;">📊 Cumplimiento de Requisitos por Estudiante</h3>
+            <p style="margin:0 0 14px;color:var(--text-muted);font-size:0.88rem;">
+              Revisa qué estudiantes ya cumplieron, abre sus fotos de evidencia, envía recordatorios por WhatsApp o devuelve un requisito si requiere corrección.
+            </p>
+
+            <div class="finance-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px;">
+              <div class="fin-card fin-highlight">
+                <div class="fin-label">Requisitos Activos</div>
+                <div id="reqKpiTotal" class="fin-value">0</div>
+                <div class="fin-sub">Ítems en el formulario</div>
+              </div>
+              <div class="fin-card">
+                <div class="fin-label">✅ Al 100%</div>
+                <div id="reqKpiCompletos" class="fin-value">0</div>
+                <div class="fin-sub">Estudiantes al día</div>
+              </div>
+              <div class="fin-card">
+                <div class="fin-label">📈 Promedio Grupo</div>
+                <div id="reqKpiPromedio" class="fin-value">0%</div>
+                <div class="fin-sub">Cumplimiento promedio</div>
+              </div>
+              <div class="fin-card">
+                <div class="fin-label">⚠️ Con Vencidos</div>
+                <div id="reqKpiVencidos" class="fin-value">0</div>
+                <div class="fin-sub">Estudiantes con pendientes vencidos</div>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <select id="reqStudentFilter" class="form-control" style="max-width:240px;">
+                <option value="all">Todos los estudiantes</option>
+                <option value="completos">Completos (100%)</option>
+                <option value="pendientes">Con pendientes (&lt;100%)</option>
+                <option value="vencidos">Con requisitos vencidos</option>
+              </select>
+              <input id="reqStudentSearch" class="form-control" type="search" placeholder="Buscar estudiante o usuario..." style="max-width:260px;" />
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Estudiante</th>
+                    <th>Cumplidos</th>
+                    <th style="min-width:150px;">Progreso %</th>
+                    <th>Alertas</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="profReqTrackingBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subpanel Estudiante: Checklist con Evidencia -->
+        <div id="studentRequirementsPanel" style="display:none;">
+          <div class="card-panel">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
+              <div>
+                <h3 style="margin:0;">✅ Mis Requisitos de la Movilidad</h3>
+                <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.88rem;">
+                  Marca cada condición a medida que la vayas cumpliendo. En los ítems con <strong>foto obligatoria</strong>, debes tomar o subir una evidencia clara antes de completarlos.
+                </p>
+              </div>
+              <div id="studentReqCounter" class="badge-chip">0 / 0 cumplidos</div>
+            </div>
+
+            <div class="ov-progress-wrap" style="margin-top:14px;">
+              <div class="ov-progress-bar" style="height:12px;">
+                <div id="studentReqProgressFill" class="ov-progress-fill ov-fill-low" style="width:0%;"></div>
+              </div>
+              <span id="studentReqProgressPct" class="ov-progress-pct">0%</span>
+            </div>
+
+            <div id="studentReqSummaryBadges" class="req-meta-row" style="margin-top:12px;"></div>
+          </div>
+
+          <div id="studentRequirementsList" class="req-student-list"></div>
         </div>
       </div>
 
@@ -1146,6 +1305,16 @@
             ℹ️ <strong>Plantilla grupal bloqueada:</strong> El valor de la boleta, cantidad de boletas, mapa o banner, información institucional, términos, ganadores y planes de crowdfunding son definidos por el Profesor de tu campaña. Aquí configuras tus cuentas de pago y tu sección personal <em>"¿Quién soy?"</em>.
           </div>
 
+          <div id="studentProfileReqCard" class="card-panel student-req-summary-card" style="display:none;">
+            <div>
+              <h3 style="margin:0 0 4px;">📋 Mis Requisitos de Movilidad</h3>
+              <p id="studentProfileReqSummaryText" style="margin:0;color:var(--text-muted);font-size:0.88rem;">
+                Revisa tus documentos, abonos y condiciones pendientes para el viaje.
+              </p>
+            </div>
+            <button id="btnGoToMyRequirements" type="button" class="btn btn-primary btn-sm">✅ Abrir mis requisitos</button>
+          </div>
+
           <div class="card-panel">
             <h3>🖼️ Mi Foto Principal (¿Quién soy?)</h3>
             <div class="plane-upload-grid">
@@ -1662,6 +1831,22 @@
       <div style="background:#0B162C;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;max-height:72vh;">
         <img id="aiPhotoZoomImg" src="" alt="Vista ampliada de boleta" style="max-width:100%;max-height:72vh;object-fit:contain;" />
       </div>
+    </div>
+  </div>
+
+  <!-- Modal Revisión de Requisitos de Estudiante (Profesor) -->
+  <div id="studentReqDetailModal" class="modal-backdrop">
+    <div class="modal-box" style="width:min(760px,100%);max-height:90vh;overflow-y:auto;">
+      <button class="modal-close" data-close="studentReqDetailModal">&times;</button>
+      <span class="section-tag">Revisión de Requisitos</span>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin:6px 0 14px;">
+        <div>
+          <h3 id="detailReqStudentName" style="margin:0;color:var(--uniajc-navy);">Estudiante</h3>
+          <p id="detailReqStudentMeta" style="margin:4px 0 0;color:var(--text-muted);font-size:0.86rem;"></p>
+        </div>
+        <button id="btnDetailReqWa" type="button" class="btn btn-success btn-sm" style="display:none;">💬 Enviar recordatorio por WA</button>
+      </div>
+      <div id="detailReqItemsContainer" class="req-detail-list"></div>
     </div>
   </div>
 

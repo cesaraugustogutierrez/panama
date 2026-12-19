@@ -26,6 +26,7 @@ window.PanamaAPI = (function () {
       tickets: [],
       donations: [],
       winners: [],
+      studentReqStates: {},
       users: [
         {
           user_id: 'admin',
@@ -74,6 +75,52 @@ window.PanamaAPI = (function () {
 
   function saveDemoStore(store) {
     localStorage.setItem(DEMO_KEY, JSON.stringify(store));
+  }
+
+  function parseDemoRequirements(rawJson) {
+    let list = [];
+    if (Array.isArray(rawJson)) list = rawJson;
+    else {
+      try {
+        const parsed = JSON.parse(String(rawJson || '[]'));
+        if (Array.isArray(parsed)) list = parsed;
+      } catch (e) { list = []; }
+    }
+    return list
+      .filter((x) => x && typeof x === 'object' && String(x.nombre || '').trim())
+      .slice(0, 50)
+      .map((item, idx) => ({
+        id: String(item.id || ('req-demo-' + idx)).trim(),
+        nombre: String(item.nombre || '').trim().slice(0, 140),
+        descripcion: String(item.descripcion || '').trim().slice(0, 300),
+        requiere_foto: Boolean(item.requiere_foto === true || String(item.requiere_foto || '').toLowerCase() === 'true'),
+        fecha_limite: /^\d{4}-\d{2}-\d{2}$/.test(String(item.fecha_limite || '').trim()) ? String(item.fecha_limite).trim() : '',
+        monto: Math.max(0, Math.round(Number(item.monto || 0) || 0))
+      }));
+  }
+
+  function computeDemoReqProgress(reqs, stateMap) {
+    const today = new Date().toISOString().slice(0, 10);
+    const list = Array.isArray(reqs) ? reqs : [];
+    const map = stateMap && typeof stateMap === 'object' ? stateMap : {};
+    let completados = 0, vencidos = 0, conFotoPendiente = 0;
+    list.forEach((req) => {
+      const st = map[req.id] || {};
+      const hasPhoto = Boolean(st.foto_url);
+      const cumplido = Boolean(st.cumplido) && (!req.requiere_foto || hasPhoto);
+      if (cumplido) completados++;
+      else {
+        if (Boolean(st.cumplido) && req.requiere_foto && !hasPhoto) conFotoPendiente++;
+        if (req.fecha_limite && today > req.fecha_limite) vencidos++;
+      }
+    });
+    return {
+      total: list.length,
+      completados,
+      vencidos,
+      conFotoPendiente,
+      porcentaje: list.length > 0 ? Math.round((completados / list.length) * 1000) / 10 : 0
+    };
   }
 
   function computeLocalStats(store) {
@@ -291,16 +338,21 @@ window.PanamaAPI = (function () {
 
     if (action === 'getAdminData') {
       store.winners = store.winners || [];
+      store.studentReqStates = store.studentReqStates || {};
       const userTickets = store.tickets.filter((t) => (t.user_id || 'cesar') === reqUser);
       const userDonations = store.donations.filter((d) => (d.user_id || 'cesar') === reqUser);
       const userCampId = userRec.campaign_id || 'panama-uniajc-2027';
       const userCamp = store.campaigns.find((c) => c.campaign_id === userCampId) || store.campaigns[0];
+      const campReqs = parseDemoRequirements(userCamp && userCamp.config && userCamp.config.requisitos_json);
       const overviewRows = store.users
         .filter((u) => u.rol !== 'profesor')
         .filter((u) => userRec.rol !== 'profesor' || (u.campaign_id || 'panama-uniajc-2027') === userCampId)
         .map((u) => {
           const cid = u.campaign_id || 'panama-uniajc-2027';
           const cObj = store.campaigns.find((c) => c.campaign_id === cid);
+          const uReqs = parseDemoRequirements(cObj && cObj.config && cObj.config.requisitos_json);
+          const uReqState = store.studentReqStates[u.user_id] || {};
+          const reqStats = computeDemoReqProgress(uReqs, uReqState);
           const st = computeLocalStats({
             tickets: store.tickets.filter((t) => (t.user_id || 'cesar') === u.user_id),
             donations: store.donations.filter((d) => (d.user_id || 'cesar') === u.user_id),
@@ -314,10 +366,17 @@ window.PanamaAPI = (function () {
             campaign_id: cid,
             campaign_nombre: cObj ? cObj.nombre : cid,
             whatsapp: u.whatsapp,
-            recaudadoTotal: st.totalRecaudado
+            recaudadoTotal: st.totalRecaudado,
+            requisitosTotal: reqStats.total,
+            requisitosCumplidos: reqStats.completados,
+            requisitosVencidos: reqStats.vencidos,
+            requisitosConFotoPendiente: reqStats.conFotoPendiente,
+            requisitosPct: reqStats.porcentaje,
+            requisitosEstado: uReqState
           }, st);
         });
       const publicUser = { user_id: userRec.user_id, nombre: userRec.nombre, rol: userRec.rol, whatsapp: userRec.whatsapp, campaign_id: userCampId };
+      const isStudentDemo = userRec.rol === 'estudiante';
       return Promise.resolve({
         ok: true,
         demo: true,
@@ -330,6 +389,8 @@ window.PanamaAPI = (function () {
         winners: store.winners,
         users: userRec.rol === 'master' ? store.users : [],
         overview: overviewRows,
+        requirements: (userRec.rol === 'profesor' || isStudentDemo) ? campReqs : [],
+        myRequirementsState: isStudentDemo ? (store.studentReqStates[reqUser] || {}) : {},
         hasPurgeTrigger: false,
         config: Object.assign({}, store.config, (userCamp && userCamp.config) || {}, { tenant_id: reqUser, is_master_page: false, campaign_id: userCampId }),
         stats: computeLocalStats({ tickets: userTickets, donations: userDonations, config: store.config })
@@ -452,6 +513,80 @@ window.PanamaAPI = (function () {
 
     if (action === 'uploadCampaignAsset') {
       return Promise.resolve({ ok: true, url: body.base64Data, assetKey: body.assetKey || '' });
+    }
+
+    if (action === 'saveCampaignRequirements') {
+      const cid = String(body.campaign_id || userRec.campaign_id || 'panama-uniajc-2027').trim().toLowerCase();
+      const camp = store.campaigns.find((c) => c.campaign_id === cid);
+      if (!camp) return Promise.resolve({ ok: false, error: 'Campaña no encontrada.' });
+      const cleanList = parseDemoRequirements(body.requirements);
+      camp.config = Object.assign({}, camp.config || {}, { requisitos_json: JSON.stringify(cleanList) });
+      saveDemoStore(store);
+      return Promise.resolve({ ok: true, campaign_id: cid, requirements: cleanList, message: 'Requisitos guardados.' });
+    }
+
+    if (action === 'saveStudentRequirement') {
+      store.studentReqStates = store.studentReqStates || {};
+      const cid = userRec.campaign_id || 'panama-uniajc-2027';
+      const camp = store.campaigns.find((c) => c.campaign_id === cid) || store.campaigns[0];
+      const reqs = parseDemoRequirements(camp && camp.config && camp.config.requisitos_json);
+      const reqDef = reqs.find((r) => r.id === body.req_id);
+      if (!reqDef) return Promise.resolve({ ok: false, error: 'Requisito no encontrado.' });
+      const stateMap = store.studentReqStates[reqUser] || {};
+      const prev = stateMap[body.req_id] || {};
+      const fotoUrl = body.foto_url !== undefined ? String(body.foto_url || '').trim() : String(prev.foto_url || '').trim();
+      const cumplido = body.cumplido !== undefined ? Boolean(body.cumplido) : Boolean(prev.cumplido);
+      if (reqDef.requiere_foto && cumplido && !fotoUrl) {
+        return Promise.resolve({ ok: false, error: 'Este requisito requiere adjuntar una foto de evidencia antes de marcarlo como cumplido.' });
+      }
+      stateMap[body.req_id] = {
+        cumplido,
+        foto_url: fotoUrl,
+        fecha_cumplimiento: cumplido ? (prev.fecha_cumplimiento || new Date().toISOString().slice(0, 10)) : '',
+        nota: body.nota !== undefined ? String(body.nota || '').trim().slice(0, 300) : String(prev.nota || ''),
+        observacion_profesor: cumplido ? '' : String(prev.observacion_profesor || '')
+      };
+      store.studentReqStates[reqUser] = stateMap;
+      saveDemoStore(store);
+      return Promise.resolve({ ok: true, req_id: body.req_id, itemState: stateMap[body.req_id], myRequirementsState: stateMap, message: 'Requisito actualizado.' });
+    }
+
+    if (action === 'uploadRequirementPhoto') {
+      store.studentReqStates = store.studentReqStates || {};
+      const stateMap = store.studentReqStates[reqUser] || {};
+      const prev = stateMap[body.req_id] || {};
+      const nextCumplido = body.autoCheck !== false ? true : Boolean(prev.cumplido);
+      stateMap[body.req_id] = {
+        cumplido: nextCumplido,
+        foto_url: body.base64Data || '',
+        fecha_cumplimiento: nextCumplido ? (prev.fecha_cumplimiento || new Date().toISOString().slice(0, 10)) : '',
+        nota: String(prev.nota || ''),
+        observacion_profesor: nextCumplido ? '' : String(prev.observacion_profesor || '')
+      };
+      store.studentReqStates[reqUser] = stateMap;
+      saveDemoStore(store);
+      return Promise.resolve({ ok: true, req_id: body.req_id, url: body.base64Data || '', itemState: stateMap[body.req_id], myRequirementsState: stateMap, message: 'Foto guardada.' });
+    }
+
+    if (action === 'reviewStudentRequirement') {
+      store.studentReqStates = store.studentReqStates || {};
+      const stUid = String(body.student_user_id || '').trim().toLowerCase();
+      const stateMap = store.studentReqStates[stUid] || {};
+      const prev = stateMap[body.req_id] || {};
+      if (body.accion === 'observar') {
+        stateMap[body.req_id] = {
+          cumplido: false,
+          foto_url: String(prev.foto_url || ''),
+          fecha_cumplimiento: '',
+          nota: String(prev.nota || ''),
+          observacion_profesor: String(body.observacion || 'Por favor revisa y vuelve a cargar este requisito.').trim()
+        };
+      } else {
+        stateMap[body.req_id] = Object.assign({}, prev, { observacion_profesor: '' });
+      }
+      store.studentReqStates[stUid] = stateMap;
+      saveDemoStore(store);
+      return Promise.resolve({ ok: true, student_user_id: stUid, req_id: body.req_id, studentState: stateMap, message: 'Revisión guardada.' });
     }
 
     if (action === 'addTickets') {
@@ -664,6 +799,8 @@ window.PanamaAPI = (function () {
       let sumRecBoletas = 0, sumRecAportes = 0, sumTotalRec = 0, sumPend = 0, sumMeta = 0;
       let activeCount = 0, activePctSum = 0;
 
+      const campReqs = parseDemoRequirements(camp.config && camp.config.requisitos_json);
+      store.studentReqStates = store.studentReqStates || {};
       const students = sellers.map((u) => {
         const uTickets = (store.tickets || [])
           .filter((t) => (t.user_id || 'cesar') === u.user_id)
@@ -676,6 +813,7 @@ window.PanamaAPI = (function () {
         const uDonations = (store.donations || []).filter((d) => (d.user_id || 'cesar') === u.user_id);
         const uCfg = Object.assign({}, store.config, camp.config || {});
         const st = computeLocalStats({ tickets: uTickets, donations: uDonations, config: uCfg });
+        const reqStats = computeDemoReqProgress(campReqs, store.studentReqStates[u.user_id] || {});
         const precioBase = Number(uCfg.precio_boleta || 50000);
         const isActivo = u.activo === 'true';
 
@@ -732,6 +870,10 @@ window.PanamaAPI = (function () {
           metaDinero: st.metaDinero,
           pendientePorCobrar: st.pendientePorCobrar,
           aportesConfirmados: st.aportesConfirmados,
+          requisitosTotal: reqStats.total,
+          requisitosCumplidos: reqStats.completados,
+          requisitosVencidos: reqStats.vencidos,
+          requisitosPct: reqStats.porcentaje,
           tickets: maskedTickets
         };
       });
@@ -766,7 +908,8 @@ window.PanamaAPI = (function () {
             pendientePorCobrar: sumPend,
             metaTotal: sumMeta,
             promedioCumplimiento,
-            porcentajeGlobalMeta
+            porcentajeGlobalMeta,
+            requisitosTotal: campReqs.length
           },
           students
         }
@@ -825,6 +968,10 @@ window.PanamaAPI = (function () {
     exportCampaignBackup: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'exportCampaignBackup' }, payload || {}))),
     restoreCampaignBackup: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'restoreCampaignBackup' }, payload || {}))),
     uploadCampaignAsset: (auth, imgData) => requestPost(withAuth(auth, Object.assign({ action: 'uploadCampaignAsset' }, imgData))),
-    getCampaignReport: (auth, campaign_id) => requestPost(withAuth(auth, { action: 'getCampaignReport', campaign_id: campaign_id || '' }))
+    getCampaignReport: (auth, campaign_id) => requestPost(withAuth(auth, { action: 'getCampaignReport', campaign_id: campaign_id || '' })),
+    saveCampaignRequirements: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'saveCampaignRequirements' }, payload || {}))),
+    saveStudentRequirement: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'saveStudentRequirement' }, payload || {}))),
+    uploadRequirementPhoto: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'uploadRequirementPhoto' }, payload || {}))),
+    reviewStudentRequirement: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'reviewStudentRequirement' }, payload || {})))
   };
 })();

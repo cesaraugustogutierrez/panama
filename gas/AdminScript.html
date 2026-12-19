@@ -23,11 +23,15 @@
     campaigns: [],
     campaign: null,
     overview: [],
+    requirements: [],
+    myRequirementsState: {},
     config: {},
     stats: {}
   };
   let currentWinnerPhotos = [];
   let currentPlans = [];
+  let currentRequirements = [];
+  let activeDetailStudentId = '';
   let defaultAiPromptText = '';
   let aiScannedRows = [];
   let aiScanRunning = false;
@@ -258,8 +262,10 @@
 
     const campIsPersonal = Boolean(adminData.campaign && adminData.campaign.tipo_campana === 'personal');
     const canManageUsers = isMaster || (isProf && !campIsPersonal);
+    const canUseRequirements = (isProf && !campIsPersonal) || isStudent;
 
     setDisplay('tabBtnMaestro', isProf);
+    setDisplay('tabBtnRequisitos', canUseRequirements);
     setDisplay('tabBtnCampanas', isMaster);
     setDisplay('tabBtnUsuarios', canManageUsers);
     setDisplay('tabBtnPlantilla', isProf || isIndep);
@@ -267,6 +273,14 @@
     setDisplay('tabBtnBoletas', isSeller);
     setDisplay('tabBtnAportes', isSeller);
     setDisplay('tabBtnConfig', true);
+
+    const reqTabBtn = document.getElementById('tabBtnRequisitos');
+    if (reqTabBtn && isProf) {
+      reqTabBtn.textContent = '📋 Requisitos';
+    }
+    setDisplay('profRequirementsPanel', isProf && !campIsPersonal, 'block');
+    setDisplay('studentRequirementsPanel', isStudent, 'block');
+    setDisplay('studentProfileReqCard', isStudent && currentRequirements.length > 0, 'flex');
 
     const cfgBtn = document.getElementById('tabBtnConfig');
     if (cfgBtn) {
@@ -1074,7 +1088,7 @@
     });
 
     if (filtered.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="9" class="td-empty" style="text-align:center;color:var(--text-muted);padding:24px;">No hay vendedores que coincidan con el filtro.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" class="td-empty" style="text-align:center;color:var(--text-muted);padding:24px;">No hay vendedores que coincidan con el filtro.</td></tr>';
       return;
     }
 
@@ -1096,6 +1110,15 @@
         ? '<a href="https://wa.me/' + escapeHtml(waDigits) + '?text=' + waMsg + '" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm">💬</a>'
         : '';
 
+      const reqTotal = Number(u.requisitosTotal || 0);
+      const reqDone = Number(u.requisitosCumplidos || 0);
+      const reqOver = Number(u.requisitosVencidos || 0);
+      let reqCellHtml = '<span style="color:var(--text-muted);font-size:0.82rem;">—</span>';
+      if (reqTotal > 0) {
+        const reqBadgeCls = reqOver > 0 ? 'req-chip-danger' : (reqDone >= reqTotal ? 'req-chip-ok' : 'req-chip-warn');
+        reqCellHtml = '<button type="button" class="req-chip ' + reqBadgeCls + ' btn-ov-req-detail" data-id="' + escapeHtml(u.user_id) + '" style="cursor:pointer;border:none;" title="Ver detalle y fotos de requisitos">📋 ' + reqDone + '/' + reqTotal + (reqOver > 0 ? ' ⚠️' : '') + '</button>';
+      }
+
       return (
         '<tr>' +
           '<td data-label="Vendedor / Rol"><div><strong>' + escapeHtml(u.nombre || u.user_id) + '</strong><div><span class="' + roleCls + '">' + roleLabel + '</span></div></div></td>' +
@@ -1110,6 +1133,7 @@
             '</div>' +
           '</td>' +
           '<td data-label="Recaudado"><strong>' + formatCOP(u.recaudadoTotal) + '</strong></td>' +
+          '<td data-label="Requisitos">' + reqCellHtml + '</td>' +
           '<td data-label="Estado">' + statusHtml + '</td>' +
           '<td class="td-actions"><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
             '<a href="' + escapeHtml(pubUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Abrir página pública">🌎</a>' +
@@ -1472,17 +1496,31 @@
       }
 
       if (isProfRole()) {
+        currentRequirements = Array.isArray(res.requirements) ? res.requirements.slice() : [];
         renderMasterOverview();
         renderMasterUsersTable();
+        renderProfRequirementsTable();
+        renderProfReqTracking();
+        const detailModal = document.getElementById('studentReqDetailModal');
+        if (activeDetailStudentId && detailModal && detailModal.classList.contains('open')) {
+          openStudentReqDetailModal(activeDetailStudentId);
+        }
       }
       if (isProfRole() || isIndependentRole()) {
         fillTemplateForm(getEditableCampaign());
         renderWinnersTable();
       }
       if (isSellerRole()) {
+        currentRequirements = Array.isArray(res.requirements) ? res.requirements.slice() : [];
+        adminData.myRequirementsState = (res.myRequirementsState && typeof res.myRequirementsState === 'object')
+          ? res.myRequirementsState
+          : {};
         renderFinance();
         renderTicketsTable();
         renderDonationsTable();
+        if (!isIndependentRole()) {
+          renderStudentRequirements();
+        }
       }
       fillConfigForm();
     } catch (err) {
@@ -1549,7 +1587,9 @@
         '<div class="student-block">' +
           '<div class="student-head">' +
             '<div><strong>' + (idx + 1) + '. ' + escapeHtml(s.nombre) + '</strong> (@' + escapeHtml(s.user_id) + ') · ' + (s.activo ? 'Activo' : 'Inactivo') + '</div>' +
-            '<div class="student-meta">Boletas: ' + Number(s.totalBoletas || 0) + ' (Vend: ' + Number(s.vendidas || 0) + ', Res: ' + Number(s.reservadas || 0) + ', Disp: ' + Number(s.disponibles || 0) + ') · Avance: ' + Number(s.porcentajeAvance || 0) + '% · Recaudado: ' + escapeHtml(formatCOP(s.recaudadoTotal)) + ' · Por cobrar: ' + escapeHtml(formatCOP(s.pendientePorCobrar)) + '</div>' +
+            '<div class="student-meta">Boletas: ' + Number(s.totalBoletas || 0) + ' (Vend: ' + Number(s.vendidas || 0) + ', Res: ' + Number(s.reservadas || 0) + ', Disp: ' + Number(s.disponibles || 0) + ') · Avance: ' + Number(s.porcentajeAvance || 0) + '% · Recaudado: ' + escapeHtml(formatCOP(s.recaudadoTotal)) + ' · Por cobrar: ' + escapeHtml(formatCOP(s.pendientePorCobrar)) +
+              (Number(summary.requisitosTotal || 0) > 0 ? (' · Requisitos: ' + Number(s.requisitosCumplidos || 0) + '/' + Number(s.requisitosTotal || summary.requisitosTotal || 0)) : '') +
+            '</div>' +
           '</div>' +
           '<table><thead><tr><th>Boleta / Números</th><th>Estado</th><th>Comprador</th><th>Celular</th><th>Pagado</th><th>Saldo</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
         '</div>'
@@ -1773,7 +1813,10 @@
         ' (Vend: ' + Number(s.vendidas || 0) + ', Res: ' + Number(s.reservadas || 0) + ', Disp: ' + Number(s.disponibles || 0) + ')' +
         '  |  Avance: ' + Number(s.porcentajeAvance || 0) + '%' +
         '  |  Recaudado: ' + formatCOP(s.recaudadoTotal) +
-        '  |  Por cobrar: ' + formatCOP(s.pendientePorCobrar),
+        '  |  Por cobrar: ' + formatCOP(s.pendientePorCobrar) +
+        (Number(summary.requisitosTotal || 0) > 0
+          ? ('  |  Requisitos: ' + Number(s.requisitosCumplidos || 0) + '/' + Number(s.requisitosTotal || summary.requisitosTotal || 0))
+          : ''),
         17,
         cursorY + 10.4
       );
@@ -1861,6 +1904,439 @@
     }
   }
 
+  // ==========================================================
+  // REQUISITOS Y CONDICIONES DE MOVILIDAD ACADÉMICA
+  // ==========================================================
+  const REQ_PRESETS = {
+    panama: [
+      { nombre: 'Carnet de vacuna fiebre amarilla', descripcion: 'Foto legible donde se vea fecha de aplicación, lote y firma.', requiere_foto: true, fecha_limite: '', monto: 0 },
+      { nombre: 'Pasaporte vigente', descripcion: 'Foto de la página principal con vigencia mínima de 6 meses.', requiere_foto: true, fecha_limite: '', monto: 0 },
+      { nombre: 'Cédula física original', descripcion: 'Documento de identidad físico vigente por ambas caras.', requiere_foto: true, fecha_limite: '', monto: 0 },
+      { nombre: 'Certificado sin demandas de alimentos', descripcion: 'Verificar que no existan reportes ni impedimentos para salir del país (REDAM).', requiere_foto: true, fecha_limite: '', monto: 0 },
+      { nombre: 'Abono inicial movilidad', descripcion: 'Adjunta comprobante de transferencia o recibo de pago del abono.', requiere_foto: true, fecha_limite: '', monto: 2000000 }
+    ],
+    costa: [
+      { nombre: 'Casco de seguridad', descripcion: 'Casco industrial en buen estado para visitas técnicas.', requiere_foto: false, fecha_limite: '', monto: 0 },
+      { nombre: 'Botas industriales con puntera', descripcion: 'Botas de seguridad con puntera reforzada.', requiere_foto: true, fecha_limite: '', monto: 0 },
+      { nombre: 'Jean sin rotos', descripcion: 'Pantalón jean clásico sin desgastes ni aberturas.', requiere_foto: false, fecha_limite: '', monto: 0 },
+      { nombre: 'Camisa blanca', descripcion: 'Camisa o camiseta blanca institucional / formal.', requiere_foto: false, fecha_limite: '', monto: 0 },
+      { nombre: 'Cédula física original', descripcion: 'Documento físico obligatorio para ingreso a planta y viajes.', requiere_foto: false, fecha_limite: '', monto: 0 }
+    ]
+  };
+
+  function getTodayYmdLocal() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function formatDaysToDeadline(ymd, todayYmd) {
+    if (!ymd) return '';
+    const m1 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+    const m2 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(todayYmd || getTodayYmdLocal());
+    if (!m1 || !m2) return ymd;
+    const d1 = new Date(Number(m1[1]), Number(m1[2]) - 1, Number(m1[3]));
+    const d2 = new Date(Number(m2[1]), Number(m2[2]) - 1, Number(m2[3]));
+    const diff = Math.round((d1.getTime() - d2.getTime()) / 86400000);
+    if (diff < 0) return 'Vencido (' + ymd + ')';
+    if (diff === 0) return 'Vence hoy (' + ymd + ')';
+    if (diff === 1) return 'Vence mañana (' + ymd + ')';
+    return 'Límite: ' + ymd;
+  }
+
+  function openPhotoZoomModal(url, title) {
+    const img = document.getElementById('aiPhotoZoomImg');
+    const tit = document.getElementById('aiPhotoZoomTitle');
+    if (!img || !url) return;
+    if (tit) tit.textContent = title || 'Evidencia fotográfica';
+    applySafeImageSrc(img, url);
+    openModal('aiPhotoZoomModal');
+  }
+
+  function resetRequirementForm() {
+    const form = document.getElementById('requirementForm');
+    if (form) form.reset();
+    const editId = document.getElementById('reqEditId');
+    if (editId) editId.value = '';
+    const reqFoto = document.getElementById('reqRequiereFoto');
+    if (reqFoto) reqFoto.checked = false;
+    const titleEl = document.getElementById('reqFormTitle');
+    if (titleEl) titleEl.textContent = '📋 Formulario de Requisitos de la Movilidad';
+    const saveBtn = document.getElementById('btnSaveRequirement');
+    if (saveBtn) saveBtn.textContent = '➕ Agregar requisito';
+    const cancelBtn = document.getElementById('btnCancelRequirementEdit');
+    if (cancelBtn) cancelBtn.style.display = 'none';
+  }
+
+  async function persistCampaignRequirements(nextList, successMsg) {
+    const camp = adminData.campaign;
+    const cid = (camp && camp.campaign_id) || (currentUser && currentUser.campaign_id) || 'panama-uniajc-2027';
+    const res = await window.PanamaAPI.saveCampaignRequirements(adminAuth, {
+      campaign_id: cid,
+      requirements: nextList
+    });
+    if (!res.ok) throw new Error(res.error || 'No se pudieron guardar los requisitos.');
+    currentRequirements = Array.isArray(res.requirements) ? res.requirements.slice() : nextList.slice();
+    showToast(successMsg || res.message || 'Requisitos guardados.');
+    await refreshAdmin();
+  }
+
+  function renderProfRequirementsTable() {
+    const tbody = document.getElementById('profRequirementsListBody');
+    if (!tbody) return;
+    const list = Array.isArray(currentRequirements) ? currentRequirements : [];
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="td-empty" style="text-align:center;color:var(--text-muted);padding:22px;">Aún no has creado requisitos para esta movilidad. Agrega ítems arriba o usa una plantilla rápida (Panamá / Costa).</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map((req, idx) => {
+      const montoTxt = Number(req.monto || 0) > 0
+        ? '<span class="req-chip req-chip-money">💵 ' + escapeHtml(formatCOP(req.monto)) + '</span>'
+        : '<span style="color:var(--text-muted);font-size:0.84rem;">—</span>';
+      const dateTxt = req.fecha_limite
+        ? '<span class="req-chip req-chip-date">📅 ' + escapeHtml(req.fecha_limite) + '</span>'
+        : '<span style="color:var(--text-muted);font-size:0.84rem;">Sin límite</span>';
+      const photoTxt = req.requiere_foto
+        ? '<span class="req-chip req-chip-photo">📷 Obligatoria</span>'
+        : '<span class="req-chip req-chip-neutral">✅ Solo check</span>';
+
+      return (
+        '<tr>' +
+          '<td data-label="Orden"><strong>#' + (idx + 1) + '</strong></td>' +
+          '<td data-label="Requisito / Detalle"><div><strong>' + escapeHtml(req.nombre) + '</strong>' +
+            (req.descripcion ? '<div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">' + escapeHtml(req.descripcion) + '</div>' : '') +
+          '</div></td>' +
+          '<td data-label="Abono / Valor">' + montoTxt + '</td>' +
+          '<td data-label="Fecha límite">' + dateTxt + '</td>' +
+          '<td data-label="Evidencia">' + photoTxt + '</td>' +
+          '<td class="td-actions"><div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+            '<button type="button" class="btn btn-ghost btn-sm btn-req-up" data-idx="' + idx + '" ' + (idx === 0 ? 'disabled' : '') + ' title="Subir">↑</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm btn-req-down" data-idx="' + idx + '" ' + (idx === list.length - 1 ? 'disabled' : '') + ' title="Bajar">↓</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm btn-req-edit" data-id="' + escapeHtml(req.id) + '" title="Editar">✏️</button>' +
+            '<button type="button" class="btn btn-danger btn-sm btn-req-del" data-id="' + escapeHtml(req.id) + '" title="Eliminar">🗑️</button>' +
+          '</div></td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  function buildStudentReqReminderWaUrl(studentRow) {
+    const waDigits = formatWhatsAppPhone(studentRow.whatsapp || '');
+    if (!waDigits) return '';
+    const stMap = (studentRow && studentRow.requisitosEstado && typeof studentRow.requisitosEstado === 'object')
+      ? studentRow.requisitosEstado
+      : {};
+    const today = getTodayYmdLocal();
+    const pendingLines = [];
+    (currentRequirements || []).forEach((req) => {
+      const st = stMap[req.id] || {};
+      const hasPhoto = Boolean(st.foto_url);
+      const done = Boolean(st.cumplido) && (!req.requiere_foto || hasPhoto);
+      if (done) return;
+      const extras = [];
+      if (Number(req.monto || 0) > 0) extras.push(formatCOP(req.monto));
+      if (req.fecha_limite) extras.push((today > req.fecha_limite ? 'VENCIDO ' : 'límite ') + req.fecha_limite);
+      if (req.requiere_foto && !hasPhoto) extras.push('falta foto');
+      if (st.observacion_profesor) extras.push('corregir: ' + st.observacion_profesor);
+      pendingLines.push('• ' + req.nombre + (extras.length ? ' (' + extras.join(', ') + ')' : ''));
+    });
+
+    const campName = (adminData.campaign && adminData.campaign.nombre) || 'nuestra movilidad académica';
+    const msg = pendingLines.length > 0
+      ? ('Hola *' + (studentRow.nombre || studentRow.user_id) + '*, te recuerdo los requisitos pendientes para *' + campName + '*:\n\n' +
+          pendingLines.join('\n') + '\n\nPor favor ingresa a tu panel en Rifity para actualizarlos.')
+      : ('Hola *' + (studentRow.nombre || studentRow.user_id) + '*, ¡felicitaciones! Ya completaste todos los requisitos de *' + campName + '*. 🙌');
+
+    return 'https://wa.me/' + waDigits + '?text=' + encodeURIComponent(msg);
+  }
+
+  function renderProfReqTracking() {
+    const tbody = document.getElementById('profReqTrackingBody');
+    if (!tbody) return;
+    const students = (Array.isArray(adminData.overview) ? adminData.overview : [])
+      .filter((u) => u.rol === 'estudiante');
+    const reqTotal = currentRequirements.length;
+
+    const completos = reqTotal > 0 ? students.filter((s) => Number(s.requisitosCumplidos || 0) >= reqTotal).length : 0;
+    const avgPct = (reqTotal > 0 && students.length > 0)
+      ? Math.round((students.reduce((acc, s) => acc + Number(s.requisitosPct || 0), 0) / students.length) * 10) / 10
+      : 0;
+    const conVencidos = reqTotal > 0 ? students.filter((s) => Number(s.requisitosVencidos || 0) > 0).length : 0;
+
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('reqKpiTotal', reqTotal);
+    setTxt('reqKpiCompletos', completos);
+    setTxt('reqKpiPromedio', avgPct + '%');
+    setTxt('reqKpiVencidos', conVencidos);
+
+    const filterVal = (document.getElementById('reqStudentFilter') && document.getElementById('reqStudentFilter').value) || 'all';
+    const q = ((document.getElementById('reqStudentSearch') && document.getElementById('reqStudentSearch').value) || '').trim().toLowerCase();
+
+    const filtered = students.filter((s) => {
+      const done = Number(s.requisitosCumplidos || 0);
+      const venc = Number(s.requisitosVencidos || 0);
+      if (filterVal === 'completos' && !(reqTotal > 0 && done >= reqTotal)) return false;
+      if (filterVal === 'pendientes' && !(reqTotal > 0 && done < reqTotal)) return false;
+      if (filterVal === 'vencidos' && venc <= 0) return false;
+      if (q) {
+        const hay = (String(s.nombre || '') + ' ' + String(s.user_id || '')).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    if (reqTotal === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="td-empty" style="text-align:center;color:var(--text-muted);padding:22px;">Agrega al menos un requisito en el formulario superior para ver el cumplimiento de los estudiantes.</td></tr>';
+      return;
+    }
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="td-empty" style="text-align:center;color:var(--text-muted);padding:22px;">No hay estudiantes que coincidan con el filtro.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map((s) => {
+      const done = Number(s.requisitosCumplidos || 0);
+      const pct = Math.min(100, Math.max(0, Number(s.requisitosPct || 0)));
+      const venc = Number(s.requisitosVencidos || 0);
+      const noPhoto = Number(s.requisitosConFotoPendiente || 0);
+      const fillCls = pct >= 100 ? 'ov-fill-high' : (pct >= 50 ? 'ov-fill-mid' : 'ov-fill-low');
+
+      const alerts = [];
+      if (done >= reqTotal) alerts.push('<span class="req-chip req-chip-ok">✅ Completo</span>');
+      if (venc > 0) alerts.push('<span class="req-chip req-chip-danger">⏰ ' + venc + ' vencido(s)</span>');
+      if (noPhoto > 0) alerts.push('<span class="req-chip req-chip-warn">📷 ' + noPhoto + ' sin foto</span>');
+      if (alerts.length === 0) alerts.push('<span class="req-chip req-chip-neutral">En progreso</span>');
+
+      const waUrl = buildStudentReqReminderWaUrl(s);
+      return (
+        '<tr>' +
+          '<td data-label="Estudiante"><div><strong>' + escapeHtml(s.nombre || s.user_id) + '</strong><div style="font-size:0.76rem;color:var(--text-muted);">@' + escapeHtml(s.user_id) + '</div></div></td>' +
+          '<td data-label="Cumplidos"><strong>' + done + ' / ' + reqTotal + '</strong></td>' +
+          '<td data-label="Progreso">' +
+            '<div class="ov-progress-wrap">' +
+              '<div class="ov-progress-bar"><div class="ov-progress-fill ' + fillCls + '" style="width:' + pct + '%;"></div></div>' +
+              '<span class="ov-progress-pct">' + pct + '%</span>' +
+            '</div>' +
+          '</td>' +
+          '<td data-label="Alertas"><div class="req-meta-row">' + alerts.join('') + '</div></td>' +
+          '<td class="td-actions"><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            '<button type="button" class="btn btn-primary btn-sm btn-view-student-req" data-id="' + escapeHtml(s.user_id) + '">👁️ Ver detalle</button>' +
+            (waUrl ? '<a href="' + escapeHtml(waUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm" title="Enviar recordatorio por WhatsApp">💬 WA</a>' : '') +
+          '</div></td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  function openStudentReqDetailModal(studentUid) {
+    const overview = Array.isArray(adminData.overview) ? adminData.overview : [];
+    const student = overview.find((u) => u.user_id === studentUid);
+    if (!student) return showToast('Estudiante no encontrado.');
+    activeDetailStudentId = studentUid;
+
+    const reqs = Array.isArray(currentRequirements) ? currentRequirements : [];
+    const stMap = (student.requisitosEstado && typeof student.requisitosEstado === 'object')
+      ? student.requisitosEstado
+      : {};
+    const today = getTodayYmdLocal();
+
+    document.getElementById('detailReqStudentName').textContent = student.nombre || student.user_id;
+    document.getElementById('detailReqStudentMeta').textContent =
+      '@' + student.user_id + ' · ' + Number(student.requisitosCumplidos || 0) + ' / ' + reqs.length + ' cumplidos (' + Number(student.requisitosPct || 0) + '%)';
+
+    const waBtn = document.getElementById('btnDetailReqWa');
+    const waUrl = buildStudentReqReminderWaUrl(student);
+    if (waBtn) {
+      waBtn.style.display = waUrl ? 'inline-flex' : 'none';
+      waBtn.onclick = () => { if (waUrl) window.open(waUrl, '_blank', 'noopener'); };
+    }
+
+    const container = document.getElementById('detailReqItemsContainer');
+    if (reqs.length === 0) {
+      container.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:18px;">No hay requisitos configurados en esta campaña.</div>';
+    } else {
+      container.innerHTML = reqs.map((req) => {
+        const st = stMap[req.id] || {};
+        const hasPhoto = Boolean(st.foto_url);
+        const done = Boolean(st.cumplido) && (!req.requiere_foto || hasPhoto);
+        const overdue = !done && Boolean(req.fecha_limite) && today > req.fecha_limite;
+        const observed = !done && Boolean(st.observacion_profesor);
+        const statusChip = done
+          ? '<span class="req-chip req-chip-ok">✅ Cumplido' + (st.fecha_cumplimiento ? ' · ' + escapeHtml(st.fecha_cumplimiento) : '') + '</span>'
+          : (observed
+            ? '<span class="req-chip req-chip-warn">↩️ Observado</span>'
+            : (overdue ? '<span class="req-chip req-chip-danger">⏰ Vencido</span>' : '<span class="req-chip req-chip-neutral">⏳ Pendiente</span>'));
+
+        const chips = [statusChip];
+        if (Number(req.monto || 0) > 0) chips.push('<span class="req-chip req-chip-money">💵 ' + escapeHtml(formatCOP(req.monto)) + '</span>');
+        if (req.fecha_limite) chips.push('<span class="req-chip req-chip-date">📅 ' + escapeHtml(req.fecha_limite) + '</span>');
+        if (req.requiere_foto) chips.push('<span class="req-chip req-chip-photo">📷 Foto obligatoria</span>');
+
+        return (
+          '<div class="req-detail-item ' + (done ? 'is-done' : (overdue ? 'is-overdue' : (observed ? 'is-observed' : ''))) + '">' +
+            '<div class="req-detail-main">' +
+              '<div>' +
+                '<strong style="color:var(--uniajc-navy);font-size:0.95rem;">' + escapeHtml(req.nombre) + '</strong>' +
+                (req.descripcion ? '<div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">' + escapeHtml(req.descripcion) + '</div>' : '') +
+              '</div>' +
+              '<div class="req-meta-row" style="margin-top:6px;">' + chips.join('') + '</div>' +
+              (st.nota ? '<div style="font-size:0.82rem;margin-top:6px;color:#334155;">📝 <strong>Nota estudiante:</strong> ' + escapeHtml(st.nota) + '</div>' : '') +
+              (st.observacion_profesor ? '<div class="req-prof-alert" style="margin-top:6px;">⚠️ <strong>Tu observación:</strong> ' + escapeHtml(st.observacion_profesor) + '</div>' : '') +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">' +
+                '<button type="button" class="btn btn-danger btn-sm btn-detail-observe-req" data-student="' + escapeHtml(studentUid) + '" data-req="' + escapeHtml(req.id) + '" data-name="' + escapeHtml(req.nombre) + '">↩️ Observar / Devolver</button>' +
+                (st.observacion_profesor ? '<button type="button" class="btn btn-ghost btn-sm btn-detail-clear-obs" data-student="' + escapeHtml(studentUid) + '" data-req="' + escapeHtml(req.id) + '">Limpiar observación</button>' : '') +
+              '</div>' +
+            '</div>' +
+            (hasPhoto
+              ? '<div class="req-detail-photo">' +
+                  '<img class="req-detail-thumb" data-req-id="' + escapeHtml(req.id) + '" data-zoom-url="' + escapeHtml(st.foto_url) + '" data-zoom-title="' + escapeHtml((student.nombre || studentUid) + ' · ' + req.nombre) + '" alt="Evidencia ' + escapeHtml(req.nombre) + '" />' +
+                  '<small style="color:var(--text-muted);font-size:0.72rem;">Clic para ampliar</small>' +
+                '</div>'
+              : (req.requiere_foto ? '<div class="req-detail-no-photo">Sin foto aún</div>' : '')) +
+          '</div>'
+        );
+      }).join('');
+
+      container.querySelectorAll('.req-detail-thumb').forEach((imgEl) => {
+        applySafeImageSrc(imgEl, imgEl.dataset.zoomUrl || '');
+      });
+    }
+
+    openModal('studentReqDetailModal');
+  }
+
+  function renderStudentRequirements() {
+    const listEl = document.getElementById('studentRequirementsList');
+    if (!listEl) return;
+    const reqs = Array.isArray(currentRequirements) ? currentRequirements : [];
+    const stMap = (adminData.myRequirementsState && typeof adminData.myRequirementsState === 'object')
+      ? adminData.myRequirementsState
+      : {};
+    const today = getTodayYmdLocal();
+
+    let completados = 0;
+    let vencidos = 0;
+    let observados = 0;
+
+    reqs.forEach((req) => {
+      const st = stMap[req.id] || {};
+      const hasPhoto = Boolean(st.foto_url);
+      const done = Boolean(st.cumplido) && (!req.requiere_foto || hasPhoto);
+      if (done) completados++;
+      else {
+        if (req.fecha_limite && today > req.fecha_limite) vencidos++;
+        if (st.observacion_profesor) observados++;
+      }
+    });
+
+    const total = reqs.length;
+    const pct = total > 0 ? Math.round((completados / total) * 1000) / 10 : 0;
+
+    const tabBtn = document.getElementById('tabBtnRequisitos');
+    if (tabBtn && !isProfRole()) {
+      tabBtn.textContent = total > 0 ? ('✅ Mis Requisitos (' + completados + '/' + total + ')') : '✅ Mis Requisitos';
+    }
+
+    const profCard = document.getElementById('studentProfileReqCard');
+    const profCardTxt = document.getElementById('studentProfileReqSummaryText');
+    if (profCard) profCard.style.display = total > 0 ? 'flex' : 'none';
+    if (profCardTxt) {
+      profCardTxt.textContent = total > 0
+        ? ('Llevas ' + completados + ' de ' + total + ' requisitos cumplidos (' + pct + '%).' + (vencidos > 0 ? (' Tienes ' + vencidos + ' vencido(s).') : ''))
+        : 'Tu profesor aún no ha agregado requisitos para esta movilidad.';
+    }
+
+    const counterEl = document.getElementById('studentReqCounter');
+    const fillEl = document.getElementById('studentReqProgressFill');
+    const pctEl = document.getElementById('studentReqProgressPct');
+    const badgesEl = document.getElementById('studentReqSummaryBadges');
+
+    if (counterEl) counterEl.textContent = completados + ' / ' + total + ' cumplidos';
+    if (fillEl) {
+      fillEl.style.width = pct + '%';
+      fillEl.className = 'ov-progress-fill ' + (pct >= 100 ? 'ov-fill-high' : (pct >= 50 ? 'ov-fill-mid' : 'ov-fill-low'));
+    }
+    if (pctEl) pctEl.textContent = pct + '%';
+    if (badgesEl) {
+      const b = [];
+      if (total > 0 && completados >= total) b.push('<span class="req-chip req-chip-ok">🎉 ¡Todos los requisitos al día!</span>');
+      if (total - completados > 0) b.push('<span class="req-chip req-chip-neutral">⏳ ' + (total - completados) + ' pendiente(s)</span>');
+      if (vencidos > 0) b.push('<span class="req-chip req-chip-danger">⏰ ' + vencidos + ' vencido(s)</span>');
+      if (observados > 0) b.push('<span class="req-chip req-chip-warn">↩️ ' + observados + ' por corregir</span>');
+      badgesEl.innerHTML = b.join('');
+    }
+
+    if (total === 0) {
+      listEl.innerHTML = '<div class="card-panel" style="text-align:center;color:var(--text-muted);padding:30px;">📋 Tu profesor aún no ha publicado requisitos para esta movilidad académica.</div>';
+      return;
+    }
+
+    listEl.innerHTML = reqs.map((req, idx) => {
+      const st = stMap[req.id] || {};
+      const hasPhoto = Boolean(st.foto_url);
+      const done = Boolean(st.cumplido) && (!req.requiere_foto || hasPhoto);
+      const overdue = !done && Boolean(req.fecha_limite) && today > req.fecha_limite;
+      const observed = !done && Boolean(st.observacion_profesor);
+      const cls = ['req-student-card'];
+      if (done) cls.push('is-done');
+      else if (observed) cls.push('is-observed');
+      else if (overdue) cls.push('is-overdue');
+
+      const chips = [];
+      if (Number(req.monto || 0) > 0) chips.push('<span class="req-chip req-chip-money">💵 ' + escapeHtml(formatCOP(req.monto)) + ' COP</span>');
+      if (req.fecha_limite) {
+        chips.push('<span class="req-chip ' + (overdue ? 'req-chip-danger' : 'req-chip-date') + '">📅 ' + escapeHtml(formatDaysToDeadline(req.fecha_limite, today)) + '</span>');
+      }
+      if (req.requiere_foto) {
+        chips.push('<span class="req-chip ' + (hasPhoto ? 'req-chip-ok' : 'req-chip-photo') + '">' + (hasPhoto ? '📷 Evidencia cargada' : '📷 Foto obligatoria') + '</span>');
+      }
+      if (done && st.fecha_cumplimiento) {
+        chips.push('<span class="req-chip req-chip-ok">✓ Completado ' + escapeHtml(st.fecha_cumplimiento) + '</span>');
+      }
+
+      const safeId = escapeHtml(req.id);
+      return (
+        '<div class="' + cls.join(' ') + '" data-req-card="' + safeId + '">' +
+          '<div class="req-card-top">' +
+            '<label class="req-check-label">' +
+              '<input type="checkbox" class="req-check-input" data-req-id="' + safeId + '" ' + (done ? 'checked' : '') + ' />' +
+              '<div>' +
+                '<div class="req-card-title">' + (idx + 1) + '. ' + escapeHtml(req.nombre) + '</div>' +
+                (req.descripcion ? '<div class="req-card-desc">' + escapeHtml(req.descripcion) + '</div>' : '') +
+              '</div>' +
+            '</label>' +
+          '</div>' +
+          (chips.length > 0 ? '<div class="req-meta-row">' + chips.join('') + '</div>' : '') +
+          (observed ? '<div class="req-prof-alert">⚠️ <strong>Observación del profesor:</strong> ' + escapeHtml(st.observacion_profesor) + '</div>' : '') +
+          '<div class="req-photo-box" data-photo-box="' + safeId + '">' +
+            (hasPhoto
+              ? '<img class="req-photo-thumb" data-zoom-url="' + escapeHtml(st.foto_url) + '" data-zoom-title="' + escapeHtml(req.nombre) + '" alt="Evidencia ' + escapeHtml(req.nombre) + '" />'
+              : '<div class="req-photo-empty">' + (req.requiere_foto ? '📷 Adjunta una foto para poder completar este requisito.' : '📷 Puedes adjuntar una foto opcional como respaldo.') + '</div>') +
+            '<div class="req-photo-actions">' +
+              '<input type="file" accept="image/*" capture="environment" class="req-hidden-file req-camera-input" data-req-id="' + safeId + '" style="display:none;" />' +
+              '<input type="file" accept="image/jpeg,image/png,image/webp,image/*" class="req-hidden-file req-gallery-input" data-req-id="' + safeId + '" style="display:none;" />' +
+              '<button type="button" class="btn btn-gold btn-sm btn-req-camera" data-req-id="' + safeId + '">📷 Tomar foto</button>' +
+              '<button type="button" class="btn btn-ghost btn-sm btn-req-gallery" data-req-id="' + safeId + '">🖼️ Subir foto</button>' +
+              (hasPhoto ? '<button type="button" class="btn btn-danger btn-sm btn-req-del-photo" data-req-id="' + safeId + '">🗑️ Quitar foto</button>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="req-note-row">' +
+            '<input type="text" class="form-control req-note-input" data-req-id="' + safeId + '" maxlength="300" placeholder="Nota opcional (ej. fecha de pago, comprobante #...)" value="' + escapeHtml(st.nota || '') + '" />' +
+            '<button type="button" class="btn btn-ghost btn-sm btn-req-save-note" data-req-id="' + safeId + '">💾 Guardar nota</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    listEl.querySelectorAll('.req-photo-thumb').forEach((imgEl) => {
+      applySafeImageSrc(imgEl, imgEl.dataset.zoomUrl || '');
+    });
+  }
+
   function initEvents() {
     // Login
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
@@ -1919,6 +2395,340 @@
       const el = document.getElementById(id);
       if (el) el.addEventListener(id === 'ovSearch' ? 'input' : 'change', renderMasterOverview);
     });
+
+    const ovBody = document.getElementById('masterOverviewBody');
+    if (ovBody) {
+      ovBody.addEventListener('click', (e) => {
+        const reqBtn = e.target.closest('.btn-ov-req-detail');
+        if (reqBtn) {
+          openStudentReqDetailModal(reqBtn.dataset.id);
+        }
+      });
+    }
+
+    // Acceso rápido desde Mi Perfil y Pagos -> Mis Requisitos
+    const btnGoToReqs = document.getElementById('btnGoToMyRequirements');
+    if (btnGoToReqs) {
+      btnGoToReqs.addEventListener('click', () => {
+        switchTab('tabRequisitos');
+      });
+    }
+
+    // ---- Eventos Requisitos de Movilidad (Profesor) ----
+    const btnCancelReqEdit = document.getElementById('btnCancelRequirementEdit');
+    if (btnCancelReqEdit) btnCancelReqEdit.addEventListener('click', resetRequirementForm);
+
+    const reqForm = document.getElementById('requirementForm');
+    if (reqForm) {
+      reqForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const nombre = document.getElementById('reqNombre').value.trim();
+        if (!nombre) return showToast('Ingresa el nombre del requisito.');
+        const editId = document.getElementById('reqEditId').value.trim();
+        const rawMonto = Number(document.getElementById('reqMonto').value || 0);
+        const newItem = {
+          id: editId || ('req-' + Date.now().toString(36)),
+          nombre,
+          descripcion: document.getElementById('reqDescripcion').value.trim(),
+          fecha_limite: document.getElementById('reqFechaLimite').value.trim(),
+          monto: (!isNaN(rawMonto) && rawMonto > 0) ? Math.round(rawMonto) : 0,
+          requiere_foto: Boolean(document.getElementById('reqRequiereFoto').checked)
+        };
+        const nextList = currentRequirements.slice();
+        const idx = editId ? nextList.findIndex((r) => r.id === editId) : -1;
+        if (idx >= 0) nextList[idx] = newItem;
+        else nextList.push(newItem);
+
+        const btn = document.getElementById('btnSaveRequirement');
+        btn.disabled = true;
+        btn.textContent = 'Guardando...';
+        try {
+          await persistCampaignRequirements(nextList, editId ? 'Requisito actualizado.' : 'Requisito agregado al formulario.');
+          resetRequirementForm();
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          btn.disabled = false;
+          if (!document.getElementById('reqEditId').value) btn.textContent = '➕ Agregar requisito';
+        }
+      });
+    }
+
+    async function appendPresetRequirements(presetKey, label) {
+      const preset = REQ_PRESETS[presetKey] || [];
+      if (preset.length === 0) return;
+      const existingNames = new Set(currentRequirements.map((r) => String(r.nombre || '').trim().toLowerCase()));
+      const toAdd = preset
+        .filter((p) => !existingNames.has(p.nombre.toLowerCase()))
+        .map((p, idx) => Object.assign({}, p, { id: 'req-' + presetKey + '-' + Date.now().toString(36) + idx }));
+      if (toAdd.length === 0) {
+        return showToast('Los requisitos de ejemplo de ' + label + ' ya están cargados.');
+      }
+      if (!confirm('¿Agregar ' + toAdd.length + ' requisito(s) de la plantilla "' + label + '" a tu formulario actual? (Puedes editarlos o borrarlos después).')) return;
+      try {
+        await persistCampaignRequirements(currentRequirements.concat(toAdd), 'Se agregaron ' + toAdd.length + ' requisito(s) de "' + label + '".');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    const btnPresetPanama = document.getElementById('btnPresetPanama');
+    if (btnPresetPanama) btnPresetPanama.addEventListener('click', () => appendPresetRequirements('panama', 'Panamá'));
+    const btnPresetCosta = document.getElementById('btnPresetCosta');
+    if (btnPresetCosta) btnPresetCosta.addEventListener('click', () => appendPresetRequirements('costa', 'Costa / Visita Industrial'));
+
+    const profReqBody = document.getElementById('profRequirementsListBody');
+    if (profReqBody) {
+      profReqBody.addEventListener('click', async (e) => {
+        const upBtn = e.target.closest('.btn-req-up');
+        if (upBtn) {
+          const i = Number(upBtn.dataset.idx);
+          if (i <= 0 || i >= currentRequirements.length) return;
+          const next = currentRequirements.slice();
+          const tmp = next[i - 1];
+          next[i - 1] = next[i];
+          next[i] = tmp;
+          try { await persistCampaignRequirements(next, 'Orden actualizado.'); } catch (err) { showToast(err.message); }
+          return;
+        }
+        const downBtn = e.target.closest('.btn-req-down');
+        if (downBtn) {
+          const i = Number(downBtn.dataset.idx);
+          if (i < 0 || i >= currentRequirements.length - 1) return;
+          const next = currentRequirements.slice();
+          const tmp = next[i + 1];
+          next[i + 1] = next[i];
+          next[i] = tmp;
+          try { await persistCampaignRequirements(next, 'Orden actualizado.'); } catch (err) { showToast(err.message); }
+          return;
+        }
+        const editBtn = e.target.closest('.btn-req-edit');
+        if (editBtn) {
+          const req = currentRequirements.find((r) => r.id === editBtn.dataset.id);
+          if (!req) return;
+          document.getElementById('reqEditId').value = req.id;
+          document.getElementById('reqNombre').value = req.nombre || '';
+          document.getElementById('reqFechaLimite').value = req.fecha_limite || '';
+          document.getElementById('reqMonto').value = Number(req.monto || 0) > 0 ? req.monto : '';
+          document.getElementById('reqDescripcion').value = req.descripcion || '';
+          document.getElementById('reqRequiereFoto').checked = Boolean(req.requiere_foto);
+          document.getElementById('reqFormTitle').textContent = '✏️ Editando requisito: ' + req.nombre;
+          document.getElementById('btnSaveRequirement').textContent = '💾 Actualizar requisito';
+          document.getElementById('btnCancelRequirementEdit').style.display = 'inline-flex';
+          document.getElementById('reqNombre').focus();
+          return;
+        }
+        const delBtn = e.target.closest('.btn-req-del');
+        if (delBtn) {
+          const req = currentRequirements.find((r) => r.id === delBtn.dataset.id);
+          if (!req) return;
+          if (!confirm('¿Eliminar el requisito "' + req.nombre + '" del formulario?')) return;
+          const next = currentRequirements.filter((r) => r.id !== req.id);
+          try { await persistCampaignRequirements(next, 'Requisito eliminado.'); } catch (err) { showToast(err.message); }
+        }
+      });
+    }
+
+    ['reqStudentFilter', 'reqStudentSearch'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener(id === 'reqStudentSearch' ? 'input' : 'change', renderProfReqTracking);
+    });
+
+    const profReqTrackBody = document.getElementById('profReqTrackingBody');
+    if (profReqTrackBody) {
+      profReqTrackBody.addEventListener('click', (e) => {
+        const viewBtn = e.target.closest('.btn-view-student-req');
+        if (viewBtn) openStudentReqDetailModal(viewBtn.dataset.id);
+      });
+    }
+
+    const detailReqContainer = document.getElementById('detailReqItemsContainer');
+    if (detailReqContainer) {
+      detailReqContainer.addEventListener('click', async (e) => {
+        const img = e.target.closest('.req-detail-thumb');
+        if (img && img.dataset.zoomUrl) {
+          openPhotoZoomModal(img.dataset.zoomUrl, img.dataset.zoomTitle || 'Evidencia');
+          return;
+        }
+        const obsBtn = e.target.closest('.btn-detail-observe-req');
+        if (obsBtn) {
+          const reason = prompt('Escribe una breve observación para el estudiante sobre "' + (obsBtn.dataset.name || 'este requisito') + '":', 'Foto borrosa o documento incompleto, por favor vuelve a subirlo.');
+          if (reason === null) return;
+          obsBtn.disabled = true;
+          try {
+            const res = await window.PanamaAPI.reviewStudentRequirement(adminAuth, {
+              student_user_id: obsBtn.dataset.student,
+              req_id: obsBtn.dataset.req,
+              accion: 'observar',
+              observacion: reason.trim()
+            });
+            if (!res.ok) throw new Error(res.error || 'No se pudo observar el requisito.');
+            showToast(res.message || 'Observación enviada.');
+            await refreshAdmin();
+          } catch (err) {
+            showToast(err.message);
+          } finally {
+            obsBtn.disabled = false;
+          }
+          return;
+        }
+        const clrBtn = e.target.closest('.btn-detail-clear-obs');
+        if (clrBtn) {
+          clrBtn.disabled = true;
+          try {
+            const res = await window.PanamaAPI.reviewStudentRequirement(adminAuth, {
+              student_user_id: clrBtn.dataset.student,
+              req_id: clrBtn.dataset.req,
+              accion: 'limpiar'
+            });
+            if (!res.ok) throw new Error(res.error || 'Error limpiando observación.');
+            showToast(res.message || 'Observación eliminada.');
+            await refreshAdmin();
+          } catch (err) {
+            showToast(err.message);
+          } finally {
+            clrBtn.disabled = false;
+          }
+        }
+      });
+    }
+
+    // ---- Eventos Requisitos de Movilidad (Estudiante) ----
+    const studentReqList = document.getElementById('studentRequirementsList');
+    if (studentReqList) {
+      studentReqList.addEventListener('change', async (e) => {
+        const chk = e.target.closest('.req-check-input');
+        if (chk) {
+          const reqId = chk.dataset.reqId;
+          const req = currentRequirements.find((r) => r.id === reqId);
+          if (!req) return;
+          const st = (adminData.myRequirementsState && adminData.myRequirementsState[reqId]) || {};
+          if (chk.checked && req.requiere_foto && !st.foto_url) {
+            chk.checked = false;
+            showToast('Primero adjunta una foto de evidencia para marcar "' + req.nombre + '" como cumplido.');
+            const card = studentReqList.querySelector('[data-req-card="' + reqId + '"]');
+            if (card) {
+              const pBox = card.querySelector('.req-photo-box');
+              if (pBox) {
+                pBox.classList.remove('is-needs-photo');
+                void pBox.offsetWidth;
+                pBox.classList.add('is-needs-photo');
+              }
+            }
+            return;
+          }
+          chk.disabled = true;
+          try {
+            const res = await window.PanamaAPI.saveStudentRequirement(adminAuth, {
+              req_id: reqId,
+              cumplido: chk.checked
+            });
+            if (!res.ok) throw new Error(res.error || 'No se pudo actualizar.');
+            adminData.myRequirementsState = res.myRequirementsState || adminData.myRequirementsState;
+            renderStudentRequirements();
+            showToast(res.message || 'Actualizado.');
+          } catch (err) {
+            chk.checked = !chk.checked;
+            showToast(err.message);
+          } finally {
+            chk.disabled = false;
+          }
+          return;
+        }
+
+        const fileInp = e.target.closest('.req-camera-input, .req-gallery-input');
+        if (fileInp && fileInp.files && fileInp.files[0]) {
+          const reqId = fileInp.dataset.reqId;
+          const file = fileInp.files[0];
+          const card = studentReqList.querySelector('[data-req-card="' + reqId + '"]');
+          const camBtn = card && card.querySelector('.btn-req-camera');
+          const galBtn = card && card.querySelector('.btn-req-gallery');
+          if (camBtn) camBtn.disabled = true;
+          if (galBtn) { galBtn.disabled = true; galBtn.textContent = 'Subiendo...'; }
+          try {
+            const base64Data = await compressPhotoForGallery(file);
+            const res = await window.PanamaAPI.uploadRequirementPhoto(adminAuth, {
+              req_id: reqId,
+              base64Data,
+              mimeType: 'image/jpeg',
+              fileName: 'req-' + reqId + '-' + Date.now() + '.jpg',
+              autoCheck: true
+            });
+            if (!res.ok) throw new Error(res.error || 'Error subiendo la foto.');
+            adminData.myRequirementsState = res.myRequirementsState || adminData.myRequirementsState;
+            renderStudentRequirements();
+            showToast('📷 Evidencia subida y requisito marcado como cumplido.');
+          } catch (err) {
+            showToast(err.message);
+          } finally {
+            fileInp.value = '';
+            if (camBtn) camBtn.disabled = false;
+            if (galBtn) { galBtn.disabled = false; galBtn.textContent = '🖼️ Subir foto'; }
+          }
+        }
+      });
+
+      studentReqList.addEventListener('click', async (e) => {
+        const img = e.target.closest('.req-photo-thumb');
+        if (img && img.dataset.zoomUrl) {
+          openPhotoZoomModal(img.dataset.zoomUrl, img.dataset.zoomTitle || 'Evidencia');
+          return;
+        }
+        const camBtn = e.target.closest('.btn-req-camera');
+        if (camBtn) {
+          const inp = studentReqList.querySelector('.req-camera-input[data-req-id="' + camBtn.dataset.reqId + '"]');
+          if (inp) inp.click();
+          return;
+        }
+        const galBtn = e.target.closest('.btn-req-gallery');
+        if (galBtn) {
+          const inp = studentReqList.querySelector('.req-gallery-input[data-req-id="' + galBtn.dataset.reqId + '"]');
+          if (inp) inp.click();
+          return;
+        }
+        const delPhotoBtn = e.target.closest('.btn-req-del-photo');
+        if (delPhotoBtn) {
+          const reqId = delPhotoBtn.dataset.reqId;
+          const req = currentRequirements.find((r) => r.id === reqId);
+          if (!confirm('¿Quitar la foto de evidencia de este requisito?' + (req && req.requiere_foto ? ' El requisito volverá a quedar pendiente.' : ''))) return;
+          delPhotoBtn.disabled = true;
+          try {
+            const payload = { req_id: reqId, foto_url: '' };
+            if (req && req.requiere_foto) payload.cumplido = false;
+            const res = await window.PanamaAPI.saveStudentRequirement(adminAuth, payload);
+            if (!res.ok) throw new Error(res.error || 'No se pudo quitar la foto.');
+            adminData.myRequirementsState = res.myRequirementsState || adminData.myRequirementsState;
+            renderStudentRequirements();
+            showToast('Foto retirada.');
+          } catch (err) {
+            showToast(err.message);
+          } finally {
+            delPhotoBtn.disabled = false;
+          }
+          return;
+        }
+        const noteBtn = e.target.closest('.btn-req-save-note');
+        if (noteBtn) {
+          const reqId = noteBtn.dataset.reqId;
+          const inp = studentReqList.querySelector('.req-note-input[data-req-id="' + reqId + '"]');
+          if (!inp) return;
+          noteBtn.disabled = true;
+          try {
+            const res = await window.PanamaAPI.saveStudentRequirement(adminAuth, {
+              req_id: reqId,
+              nota: inp.value.trim()
+            });
+            if (!res.ok) throw new Error(res.error || 'No se pudo guardar la nota.');
+            adminData.myRequirementsState = res.myRequirementsState || adminData.myRequirementsState;
+            showToast('Nota guardada.');
+          } catch (err) {
+            showToast(err.message);
+          } finally {
+            noteBtn.disabled = false;
+          }
+        }
+      });
+    }
 
     const btnCreateReport = document.getElementById('btnCreateCampaignReport');
     if (btnCreateReport) {
@@ -4153,4 +4963,5 @@
     }
   });
 })();
+
 </script>
