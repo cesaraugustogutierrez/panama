@@ -78,21 +78,31 @@
     return { fecha, hora };
   }
 
-  function buildShareTicketsWhatsAppMessage(availableCount, now, shareUrl) {
+  function buildShareTicketsWhatsAppMessage(counts, now, shareUrl) {
     const { fecha, hora } = formatShareDateTime(now);
     const precioText = formatCOP(state.config.precio_boleta || 0);
+    const ctaLines = counts.disponibles > 0
+      ? [
+          'Elige tu número disponible (*en gris*):',
+          '💬 *Escríbeme por WhatsApp* para apartarlo, o',
+          '👉 Ingresa aquí y *elige el tuyo directamente*:',
+          shareUrl,
+          '',
+          '¡No te quedes sin el tuyo! ✨'
+        ]
+      : [
+          '🎉 *¡Todas las boletas ya fueron tomadas!*',
+          '👉 Consulta el tablero actualizado aquí:',
+          shareUrl
+        ];
     return [
-      '🎟️ *¡Hola!* Te comparto la lista de *números disponibles* 🍀',
+      '🎟️ *¡Hola!* Te comparto el tablero actualizado de *boletas* 🍀',
       '',
       '📅 Actualizado hoy *' + fecha + '* a las *' + hora + '*',
-      '🎫 Quedan *' + availableCount + ' boletas disponibles* (valor: *' + precioText + '*)',
+      '⚪ *Disponibles:* ' + counts.disponibles + '  |  🟡 *Reservadas:* ' + counts.reservadas + '  |  🟢 *Vendidas:* ' + counts.vendidas,
+      '💰 Valor de cada boleta: *' + precioText + '*',
       '',
-      'Elige tu número de la suerte:',
-      '💬 *Escríbeme por WhatsApp* para apartarlo, o',
-      '👉 Ingresa aquí y *elige el tuyo directamente*:',
-      shareUrl,
-      '',
-      '¡No te quedes sin el tuyo! ✨'
+      ...ctaLines
     ].join('\n');
   }
 
@@ -138,17 +148,17 @@
     return lines;
   }
 
-  function renderAvailableTicketsCanvas(availableTickets, now, shareUrl) {
+  function renderTicketsBoardCanvas(allTickets, counts, now, shareUrl) {
     const c = state.config || {};
     const { fecha, hora } = formatShareDateTime(now);
     const width = 1080;
     const padX = 44;
     const innerW = width - padX * 2;
-    const count = availableTickets.length;
+    const count = allTickets.length;
 
     let maxOps = 1;
     for (let i = 0; i < count; i++) {
-      const t = availableTickets[i];
+      const t = allTickets[i];
       if (t.numero3 && String(t.numero3).trim()) { maxOps = 3; break; }
       if (t.numero2 && String(t.numero2).trim()) { maxOps = Math.max(maxOps, 2); }
     }
@@ -170,11 +180,12 @@
     const rows = Math.ceil(count / cols);
 
     const headerH = 220;
+    const legendH = 58;
     const gridPadTop = 28;
     const gridPadBottom = 28;
     const gridH = gridPadTop + rows * cellH + Math.max(0, rows - 1) * gap + gridPadBottom;
     const footerH = 98;
-    const height = headerH + gridH + footerH;
+    const height = headerH + legendH + gridH + footerH;
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -200,7 +211,7 @@
 
     // Badge dorado
     ctx.font = '800 20px ' + fontStack;
-    const badgeText = 'BOLETAS DISPONIBLES';
+    const badgeText = 'TABLERO DE BOLETAS';
     const badgeW = ctx.measureText(badgeText).width + 38;
     drawRoundedRect(ctx, padX, 26, badgeW, 38, 19);
     ctx.fillStyle = '#F5B800';
@@ -242,16 +253,16 @@
       ctx.fillText(orgLines[0], padX, 130);
     }
 
-    // Fila de métricas: valor y disponibles
+    // Fila de métricas: valor y total de boletas
     const precioLabel = 'Valor: ' + formatCOP(c.precio_boleta || 0);
-    const countLabel = count + (count === 1 ? ' disponible' : ' disponibles');
+    const totalLabel = counts.total + (counts.total === 1 ? ' boleta' : ' boletas');
     const opsLabel = maxOps > 1 ? (maxOps + ' oportunidades por boleta') : '1 número por boleta';
 
     ctx.font = '700 21px ' + fontStack;
     const metaY = 166;
     const pills = [
       { text: '💰 ' + precioLabel, bg: '#16A34A', fg: '#FFFFFF' },
-      { text: '🎟️ ' + countLabel, bg: '#FFFFFF', fg: '#07225A' },
+      { text: '🎟️ ' + totalLabel, bg: '#FFFFFF', fg: '#07225A' },
       { text: '🍀 ' + opsLabel, bg: 'rgba(255,255,255,0.16)', fg: '#FFFFFF' }
     ];
     let px = padX;
@@ -268,13 +279,85 @@
       px += pw + 12;
     }
 
-    // Cuadrícula de boletas disponibles
+    // Barra de leyenda del semáforo con contadores
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, headerH, width, legendH);
+    ctx.fillStyle = '#E2E8F0';
+    ctx.fillRect(0, headerH + legendH - 2, width, 2);
+
+    const legendItems = [
+      { fill: '#E2E8F0', stroke: '#94A3B8', text: 'Disponible (' + counts.disponibles + ')' },
+      { fill: '#FEF08A', stroke: '#EAB308', text: 'Reservada (' + counts.reservadas + ')' },
+      { fill: '#BBF7D0', stroke: '#16A34A', text: 'Vendida (' + counts.vendidas + ')' }
+    ];
+    ctx.font = '700 21px ' + fontStack;
+    const swatchSize = 20;
+    const swatchGap = 10;
+    const itemGap = 44;
+    let totalLegendW = 0;
+    const itemWidths = legendItems.map((it) => {
+      const w = swatchSize + swatchGap + ctx.measureText(it.text).width;
+      totalLegendW += w;
+      return w;
+    });
+    totalLegendW += itemGap * (legendItems.length - 1);
+
+    let lx = Math.floor((width - totalLegendW) / 2);
+    const ly = headerH + Math.floor((legendH - 2) / 2);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < legendItems.length; i++) {
+      const it = legendItems[i];
+      drawRoundedRect(ctx, lx, ly - swatchSize / 2, swatchSize, swatchSize, 5);
+      ctx.fillStyle = it.fill;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = it.stroke;
+      ctx.stroke();
+      ctx.fillStyle = '#1E293B';
+      ctx.fillText(it.text, lx + swatchSize + swatchGap, ly + 1);
+      lx += itemWidths[i] + itemGap;
+    }
+
+    const cardThemes = {
+      disponible: {
+        bg: '#F1F5F9',
+        border: '#94A3B8',
+        topBar: '#64748B',
+        numColor: '#0F172A',
+        divider: '#CBD5E1',
+        label: 'DISPONIBLE',
+        labelColor: '#475569'
+      },
+      reservada: {
+        bg: '#FEF08A',
+        border: '#EAB308',
+        topBar: '#CA8A04',
+        numColor: '#713F12',
+        divider: '#EAB308',
+        label: 'RESERVADA',
+        labelColor: '#854D0E'
+      },
+      vendida: {
+        bg: '#BBF7D0',
+        border: '#16A34A',
+        topBar: '#15803D',
+        numColor: '#14532D',
+        divider: '#4ADE80',
+        label: 'VENDIDA',
+        labelColor: '#15803D'
+      }
+    };
+
+    // Cuadrícula de todas las boletas con su estado
     const totalGridW = cols * cellW + (cols - 1) * gap;
     const startX = Math.floor((width - totalGridW) / 2);
-    const startY = headerH + gridPadTop;
+    const startY = headerH + legendH + gridPadTop;
 
     for (let i = 0; i < count; i++) {
-      const t = availableTickets[i];
+      const t = allTickets[i];
+      const est = (t.estado === 'vendida' || t.estado === 'reservada') ? t.estado : 'disponible';
+      const theme = cardThemes[est];
       const col = i % cols;
       const row = Math.floor(i / cols);
       const x = startX + col * (cellW + gap);
@@ -282,17 +365,17 @@
 
       // Tarjeta
       drawRoundedRect(ctx, x, y, cellW, cellH, 14);
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = theme.bg;
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = '#CBD5E1';
+      ctx.strokeStyle = theme.border;
       ctx.stroke();
 
-      // Barra superior verde
+      // Barra superior según estado
       ctx.save();
       drawRoundedRect(ctx, x, y, cellW, cellH, 14);
       ctx.clip();
-      ctx.fillStyle = '#16A34A';
+      ctx.fillStyle = theme.topBar;
       ctx.fillRect(x, y, cellW, 6);
       ctx.restore();
 
@@ -307,7 +390,7 @@
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#0F172A';
+      ctx.fillStyle = theme.numColor;
       const fontSize = maxOps === 3 ? (cols >= 6 ? 21 : 24) : (maxOps === 2 ? 25 : (cols >= 8 ? 22 : 27));
       ctx.font = '800 ' + fontSize + 'px ' + fontStack;
 
@@ -316,7 +399,7 @@
         ctx.fillText(nums[j], x + cellW / 2, ny);
         if (j < nums.length - 1) {
           ctx.beginPath();
-          ctx.strokeStyle = '#E2E8F0';
+          ctx.strokeStyle = theme.divider;
           ctx.lineWidth = 1.2;
           const divY = contentTop + (j + 1) * lineStep;
           ctx.moveTo(x + 22, divY);
@@ -325,10 +408,10 @@
         }
       }
 
-      // Etiqueta inferior verde
+      // Etiqueta inferior según estado
       ctx.font = '700 12px ' + fontStack;
-      ctx.fillStyle = '#15803D';
-      ctx.fillText('DISPONIBLE', x + cellW / 2, y + cellH - 12);
+      ctx.fillStyle = theme.labelColor;
+      ctx.fillText(theme.label, x + cellW / 2, y + cellH - 12);
     }
 
     // Pie de imagen
@@ -355,7 +438,7 @@
   function downloadCanvasBlob(blob, now) {
     const pad = (n) => String(n).padStart(2, '0');
     const stamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes());
-    const filename = 'boletas-disponibles-' + stamp + '.png';
+    const filename = 'tablero-boletas-' + stamp + '.png';
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -367,10 +450,18 @@
   }
 
   async function handleShareTicketsWhatsApp(btn) {
-    const available = (state.tickets || []).filter((t) => (t.estado || 'disponible') === 'disponible');
-    if (available.length === 0) {
-      showToast('No hay boletas disponibles para compartir en este momento.');
+    const allTickets = Array.isArray(state.tickets) ? state.tickets : [];
+    if (allTickets.length === 0) {
+      showToast('No hay boletas cargadas para compartir en este momento.');
       return;
+    }
+
+    const counts = { total: allTickets.length, disponibles: 0, reservadas: 0, vendidas: 0 };
+    for (let i = 0; i < allTickets.length; i++) {
+      const est = allTickets[i].estado || 'disponible';
+      if (est === 'vendida') counts.vendidas++;
+      else if (est === 'reservada') counts.reservadas++;
+      else counts.disponibles++;
     }
 
     const originalText = btn ? btn.textContent : '';
@@ -382,8 +473,8 @@
     try {
       const now = new Date();
       const shareUrl = getCurrentPublicShareUrl();
-      const msg = buildShareTicketsWhatsAppMessage(available.length, now, shareUrl);
-      const canvas = renderAvailableTicketsCanvas(available, now, shareUrl);
+      const msg = buildShareTicketsWhatsAppMessage(counts, now, shareUrl);
+      const canvas = renderTicketsBoardCanvas(allTickets, counts, now, shareUrl);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('No se pudo generar la imagen de boletas.');
 
@@ -391,7 +482,7 @@
         (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
       if (isMobile && typeof File !== 'undefined' && navigator.share && navigator.canShare) {
-        const file = new File([blob], 'boletas-disponibles.png', { type: 'image/png' });
+        const file = new File([blob], 'tablero-boletas.png', { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
           try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -401,7 +492,7 @@
           try {
             await navigator.share({
               files: [file],
-              title: 'Boletas disponibles',
+              title: 'Tablero de boletas',
               text: msg
             });
             showToast('✅ Lista compartida. (Si WhatsApp no pegó el texto, ya está copiado para pegarlo)', 6500);
