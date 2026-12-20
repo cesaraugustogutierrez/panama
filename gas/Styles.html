@@ -525,6 +525,36 @@ section.section-alt {
   width: 150px;
 }
 
+.btn-share-wa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #16A34A, #15803D);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(22, 163, 74, 0.25);
+  transition: transform 0.14s ease, filter 0.14s ease, opacity 0.14s ease;
+  white-space: nowrap;
+}
+.btn-share-wa:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.btn-share-wa:active:not(:disabled) {
+  transform: translateY(0);
+}
+.btn-share-wa:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .ticket-price-banner {
   display: flex;
   flex-wrap: wrap;
@@ -1722,6 +1752,12 @@ footer {
     font-size: 0.82rem;
     min-height: 40px;
     white-space: nowrap;
+  }
+  .ticket-filters .btn-share-wa {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 44px;
+    font-size: 0.9rem;
   }
   .ticket-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));

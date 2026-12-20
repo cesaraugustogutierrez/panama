@@ -38,17 +38,123 @@
   let aiScanAborted = false;
   let refreshAiResultsHook = null;
 
+  const SESSION_IDLE_LIMIT_MS = 15 * 60 * 1000; // 15 minutos
+  const SESSION_IDLE_WARN_MS = 14 * 60 * 1000;  // aviso al minuto 14
+  const SESSION_ACTIVITY_KEY = 'panama_admin_last_activity';
+  let sessionIdleInterval = null;
+  let sessionIdleListenersAttached = false;
+  let sessionIdleWarningShown = false;
+  let lastActivityWriteMs = 0;
+
+  function getLastSessionActivity() {
+    return Number(sessionStorage.getItem(SESSION_ACTIVITY_KEY) || 0);
+  }
+
+  function isSessionIdleExpired() {
+    const last = getLastSessionActivity();
+    return last > 0 && (Date.now() - last >= SESSION_IDLE_LIMIT_MS);
+  }
+
+  function touchSessionActivity(force) {
+    if (!adminAuth.pin) return;
+    const now = Date.now();
+    if (!force && (now - lastActivityWriteMs < 3000)) return;
+    sessionStorage.setItem(SESSION_ACTIVITY_KEY, String(now));
+    lastActivityWriteMs = now;
+    sessionIdleWarningShown = false;
+  }
+
+  function stopSessionIdleMonitor() {
+    if (sessionIdleInterval) {
+      clearInterval(sessionIdleInterval);
+      sessionIdleInterval = null;
+    }
+    sessionIdleWarningShown = false;
+  }
+
+  function forceIdleLogout() {
+    stopSessionIdleMonitor();
+    clearAdminSession();
+    hasSetInitialTab = false;
+    document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+    const adminAppEl = document.getElementById('adminApp');
+    if (adminAppEl) adminAppEl.style.display = 'none';
+    const loginScreenEl = document.getElementById('loginScreen');
+    if (loginScreenEl) loginScreenEl.style.display = 'flex';
+    const pinInputEl = document.getElementById('pinInput');
+    if (pinInputEl) pinInputEl.value = '';
+    const errEl = document.getElementById('loginError');
+    if (errEl) {
+      errEl.textContent = '⏱️ Tu sesión se cerró automáticamente por seguridad tras 15 minutos de inactividad. Vuelve a iniciar sesión.';
+      errEl.style.display = 'block';
+    }
+  }
+
+  function checkSessionIdle() {
+    if (!adminAuth.pin) return;
+    const last = getLastSessionActivity();
+    if (!last) {
+      touchSessionActivity(true);
+      return;
+    }
+    const elapsed = Date.now() - last;
+    if (elapsed >= SESSION_IDLE_LIMIT_MS) {
+      forceIdleLogout();
+      return;
+    }
+    if (elapsed >= SESSION_IDLE_WARN_MS && !sessionIdleWarningShown) {
+      sessionIdleWarningShown = true;
+      showToast('⚠️ Tu sesión se cerrará en 1 minuto por inactividad.');
+    }
+  }
+
+  function onUserActivity() {
+    if (!adminAuth.pin) return;
+    if (isSessionIdleExpired()) {
+      forceIdleLogout();
+      return;
+    }
+    touchSessionActivity(false);
+  }
+
+  function onVisibilityOrFocus() {
+    if (document.visibilityState === 'visible') {
+      checkSessionIdle();
+    }
+  }
+
+  function startSessionIdleMonitor() {
+    touchSessionActivity(true);
+    if (!sessionIdleListenersAttached) {
+      ['pointerdown', 'mousedown', 'keydown', 'touchstart', 'scroll', 'mousemove'].forEach((evt) => {
+        window.addEventListener(evt, onUserActivity, { passive: true });
+      });
+      document.addEventListener('visibilitychange', onVisibilityOrFocus);
+      window.addEventListener('focus', onVisibilityOrFocus);
+      sessionIdleListenersAttached = true;
+    }
+    if (sessionIdleInterval) clearInterval(sessionIdleInterval);
+    sessionIdleInterval = setInterval(checkSessionIdle, 15000);
+  }
+
   function saveAdminSession(user, pin) {
     adminAuth = { user: String(user || 'admin').trim().toLowerCase(), pin: String(pin || '') };
     sessionStorage.setItem('panama_admin_user', adminAuth.user);
     sessionStorage.setItem('panama_admin_pin', adminAuth.pin);
+    const now = Date.now();
+    sessionStorage.setItem(SESSION_ACTIVITY_KEY, String(now));
+    lastActivityWriteMs = now;
+    sessionIdleWarningShown = false;
   }
 
   function clearAdminSession() {
+    stopSessionIdleMonitor();
     adminAuth = { user: '', pin: '' };
     currentUser = null;
     sessionStorage.removeItem('panama_admin_user');
     sessionStorage.removeItem('panama_admin_pin');
+    sessionStorage.removeItem(SESSION_ACTIVITY_KEY);
+    lastActivityWriteMs = 0;
   }
 
   function isMasterRole() {
@@ -1531,6 +1637,7 @@
   async function enterPanel() {
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('adminApp').style.display = 'block';
+    startSessionIdleMonitor();
     await refreshAdmin();
   }
 
@@ -4953,6 +5060,15 @@
   document.addEventListener('DOMContentLoaded', async () => {
     initEvents();
     if (adminAuth.pin) {
+      if (isSessionIdleExpired()) {
+        clearAdminSession();
+        const errEl = document.getElementById('loginError');
+        if (errEl) {
+          errEl.textContent = '⏱️ Tu sesión anterior se cerró automáticamente por seguridad tras 15 minutos de inactividad. Inicia sesión nuevamente.';
+          errEl.style.display = 'block';
+        }
+        return;
+      }
       const check = await window.PanamaAPI.adminLogin(adminAuth.user || 'admin', adminAuth.pin);
       if (check.ok) {
         if (check.user) applyRoleUI(check.user);

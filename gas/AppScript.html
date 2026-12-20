@@ -43,12 +43,417 @@
     return '$' + Number(val || 0).toLocaleString('es-CO') + ' COP';
   }
 
-  function showToast(msg) {
+  function showToast(msg, durationMs) {
     const el = document.getElementById('toast');
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.remove('show'), 3200);
+    el._t = setTimeout(() => el.classList.remove('show'), durationMs || 3200);
+  }
+
+  function getCurrentPublicShareUrl() {
+    const base = (window.PANAMA_CONFIG && window.PANAMA_CONFIG.PUBLIC_SITE_URL)
+      ? String(window.PANAMA_CONFIG.PUBLIC_SITE_URL).replace(/\/+$/, '')
+      : '';
+    if (base) {
+      if (campaignId && !tenantId && !(state.config && state.config.tenant_id)) {
+        return base + '/?camp=' + encodeURIComponent(campaignId);
+      }
+      return base + '/?u=' + encodeURIComponent(activeSellerUid());
+    }
+    return window.location.href.split('#')[0];
+  }
+
+  function formatShareDateTime(date) {
+    const d = date instanceof Date ? date : new Date();
+    const fecha = d.toLocaleDateString('es-CO', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+    const hora = d.toLocaleTimeString('es-CO', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    });
+    return { fecha, hora };
+  }
+
+  function buildShareTicketsWhatsAppMessage(availableCount, now, shareUrl) {
+    const { fecha, hora } = formatShareDateTime(now);
+    const precioText = formatCOP(state.config.precio_boleta || 0);
+    return [
+      '🎟️ *¡Hola!* Te comparto la lista de *números disponibles* 🍀',
+      '',
+      '📅 Actualizado hoy *' + fecha + '* a las *' + hora + '*',
+      '🎫 Quedan *' + availableCount + ' boletas disponibles* (valor: *' + precioText + '*)',
+      '',
+      'Elige tu número de la suerte:',
+      '💬 *Escríbeme por WhatsApp* para apartarlo, o',
+      '👉 Ingresa aquí y *elige el tuyo directamente*:',
+      shareUrl,
+      '',
+      '¡No te quedes sin el tuyo! ✨'
+    ].join('\n');
+  }
+
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+
+  function wrapCanvasText(ctx, text, maxWidth, maxLines) {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return [''];
+    const lines = [];
+    let current = words[0];
+    for (let i = 1; i < words.length; i++) {
+      const candidate = current + ' ' + words[i];
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        lines.push(current);
+        current = words[i];
+        if (maxLines && lines.length >= maxLines - 1) {
+          const rest = words.slice(i).join(' ');
+          let last = rest;
+          while (last.length > 3 && ctx.measureText(last + '…').width > maxWidth) {
+            last = last.slice(0, -1);
+          }
+          lines.push(last === rest ? last : last.trim() + '…');
+          return lines;
+        }
+      }
+    }
+    lines.push(current);
+    return lines;
+  }
+
+  function renderAvailableTicketsCanvas(availableTickets, now, shareUrl) {
+    const c = state.config || {};
+    const { fecha, hora } = formatShareDateTime(now);
+    const width = 1080;
+    const padX = 44;
+    const innerW = width - padX * 2;
+    const count = availableTickets.length;
+
+    let maxOps = 1;
+    for (let i = 0; i < count; i++) {
+      const t = availableTickets[i];
+      if (t.numero3 && String(t.numero3).trim()) { maxOps = 3; break; }
+      if (t.numero2 && String(t.numero2).trim()) { maxOps = Math.max(maxOps, 2); }
+    }
+
+    let cols;
+    if (count <= 12) {
+      cols = Math.min(4, Math.max(2, count));
+    } else if (maxOps >= 3) {
+      cols = count > 60 ? 6 : 5;
+    } else if (maxOps === 2) {
+      cols = count > 60 ? 6 : 5;
+    } else {
+      cols = count > 60 ? 8 : 6;
+    }
+
+    const gap = 14;
+    const cellW = Math.floor((innerW - gap * (cols - 1)) / cols);
+    const cellH = maxOps === 3 ? 124 : (maxOps === 2 ? 98 : 78);
+    const rows = Math.ceil(count / cols);
+
+    const headerH = 220;
+    const gridPadTop = 28;
+    const gridPadBottom = 28;
+    const gridH = gridPadTop + rows * cellH + Math.max(0, rows - 1) * gap + gridPadBottom;
+    const footerH = 98;
+    const height = headerH + gridH + footerH;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    const fontStack = '"Segoe UI", "Inter", system-ui, -apple-system, Arial, sans-serif';
+
+    // Fondo general
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(0, 0, width, height);
+
+    // Encabezado con degradado institucional
+    const headerGrad = ctx.createLinearGradient(0, 0, width, headerH);
+    headerGrad.addColorStop(0, '#07225A');
+    headerGrad.addColorStop(1, '#0D3D99');
+    ctx.fillStyle = headerGrad;
+    ctx.fillRect(0, 0, width, headerH);
+
+    // Acento dorado inferior en encabezado
+    ctx.fillStyle = '#F5B800';
+    ctx.fillRect(0, headerH - 5, width, 5);
+
+    // Badge dorado
+    ctx.font = '800 20px ' + fontStack;
+    const badgeText = 'BOLETAS DISPONIBLES';
+    const badgeW = ctx.measureText(badgeText).width + 38;
+    drawRoundedRect(ctx, padX, 26, badgeW, 38, 19);
+    ctx.fillStyle = '#F5B800';
+    ctx.fill();
+    ctx.fillStyle = '#07225A';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(badgeText, padX + 19, 46);
+
+    // Pastilla de fecha y hora arriba a la derecha
+    const datePillText = '📅 ' + fecha + ' · ⏰ ' + hora;
+    ctx.font = '700 20px ' + fontStack;
+    const datePillW = ctx.measureText(datePillText).width + 32;
+    drawRoundedRect(ctx, width - padX - datePillW, 26, datePillW, 38, 19);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.fillText(datePillText, width - padX - datePillW / 2, 46);
+
+    // Título principal
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 38px ' + fontStack;
+    const titleRaw = (c.titulo_hero && c.titulo_hero.trim()) ? c.titulo_hero.trim() : 'Elige tu boleta de la suerte';
+    const titleLines = wrapCanvasText(ctx, titleRaw, innerW, 1);
+    ctx.fillText(titleLines[0], padX, 82);
+
+    // Subtítulo con organizador
+    const organizer = (c.nombres_pareja && c.nombres_pareja.trim()) ? c.nombres_pareja.trim() : '';
+    ctx.font = '500 22px ' + fontStack;
+    ctx.fillStyle = '#DBEAFE';
+    if (organizer) {
+      const orgLines = wrapCanvasText(ctx, organizer, innerW, 1);
+      ctx.fillText(orgLines[0], padX, 130);
+    }
+
+    // Fila de métricas: valor y disponibles
+    const precioLabel = 'Valor: ' + formatCOP(c.precio_boleta || 0);
+    const countLabel = count + (count === 1 ? ' disponible' : ' disponibles');
+    const opsLabel = maxOps > 1 ? (maxOps + ' oportunidades por boleta') : '1 número por boleta';
+
+    ctx.font = '700 21px ' + fontStack;
+    const metaY = 166;
+    const pills = [
+      { text: '💰 ' + precioLabel, bg: '#16A34A', fg: '#FFFFFF' },
+      { text: '🎟️ ' + countLabel, bg: '#FFFFFF', fg: '#07225A' },
+      { text: '🍀 ' + opsLabel, bg: 'rgba(255,255,255,0.16)', fg: '#FFFFFF' }
+    ];
+    let px = padX;
+    for (let i = 0; i < pills.length; i++) {
+      const p = pills[i];
+      const pw = ctx.measureText(p.text).width + 28;
+      if (px + pw > width - padX) break;
+      drawRoundedRect(ctx, px, metaY, pw, 36, 10);
+      ctx.fillStyle = p.bg;
+      ctx.fill();
+      ctx.fillStyle = p.fg;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.text, px + 14, metaY + 19);
+      px += pw + 12;
+    }
+
+    // Cuadrícula de boletas disponibles
+    const totalGridW = cols * cellW + (cols - 1) * gap;
+    const startX = Math.floor((width - totalGridW) / 2);
+    const startY = headerH + gridPadTop;
+
+    for (let i = 0; i < count; i++) {
+      const t = availableTickets[i];
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = startX + col * (cellW + gap);
+      const y = startY + row * (cellH + gap);
+
+      // Tarjeta
+      drawRoundedRect(ctx, x, y, cellW, cellH, 14);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.stroke();
+
+      // Barra superior verde
+      ctx.save();
+      drawRoundedRect(ctx, x, y, cellW, cellH, 14);
+      ctx.clip();
+      ctx.fillStyle = '#16A34A';
+      ctx.fillRect(x, y, cellW, 6);
+      ctx.restore();
+
+      const nums = [t.numero, t.numero2, t.numero3]
+        .map((n) => String(n || '').trim())
+        .filter(Boolean);
+
+      const contentTop = y + 10;
+      const labelH = 22;
+      const numsAreaH = cellH - 12 - labelH;
+      const lineStep = numsAreaH / Math.max(1, nums.length);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#0F172A';
+      const fontSize = maxOps === 3 ? (cols >= 6 ? 21 : 24) : (maxOps === 2 ? 25 : (cols >= 8 ? 22 : 27));
+      ctx.font = '800 ' + fontSize + 'px ' + fontStack;
+
+      for (let j = 0; j < nums.length; j++) {
+        const ny = contentTop + j * lineStep + lineStep / 2;
+        ctx.fillText(nums[j], x + cellW / 2, ny);
+        if (j < nums.length - 1) {
+          ctx.beginPath();
+          ctx.strokeStyle = '#E2E8F0';
+          ctx.lineWidth = 1.2;
+          const divY = contentTop + (j + 1) * lineStep;
+          ctx.moveTo(x + 22, divY);
+          ctx.lineTo(x + cellW - 22, divY);
+          ctx.stroke();
+        }
+      }
+
+      // Etiqueta inferior verde
+      ctx.font = '700 12px ' + fontStack;
+      ctx.fillStyle = '#15803D';
+      ctx.fillText('DISPONIBLE', x + cellW / 2, y + cellH - 12);
+    }
+
+    // Pie de imagen
+    const footerY = height - footerH;
+    ctx.fillStyle = '#EFF6FF';
+    ctx.fillRect(0, footerY, width, footerH);
+    ctx.fillStyle = '#BFDBFE';
+    ctx.fillRect(0, footerY, width, 2);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#1E3A8A';
+    ctx.font = '700 22px ' + fontStack;
+    ctx.fillText('👉 Escríbeme por WhatsApp o elige tu número directamente en:', width / 2, footerY + 32);
+
+    ctx.fillStyle = '#0D3D99';
+    ctx.font = '800 24px ' + fontStack;
+    const urlLines = wrapCanvasText(ctx, shareUrl, innerW, 1);
+    ctx.fillText(urlLines[0], width / 2, footerY + 66);
+
+    return canvas;
+  }
+
+  function downloadCanvasBlob(blob, now) {
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes());
+    const filename = 'boletas-disponibles-' + stamp + '.png';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  async function handleShareTicketsWhatsApp(btn) {
+    const available = (state.tickets || []).filter((t) => (t.estado || 'disponible') === 'disponible');
+    if (available.length === 0) {
+      showToast('No hay boletas disponibles para compartir en este momento.');
+      return;
+    }
+
+    const originalText = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Generando imagen...';
+    }
+
+    try {
+      const now = new Date();
+      const shareUrl = getCurrentPublicShareUrl();
+      const msg = buildShareTicketsWhatsAppMessage(available.length, now, shareUrl);
+      const canvas = renderAvailableTicketsCanvas(available, now, shareUrl);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('No se pudo generar la imagen de boletas.');
+
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+        (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
+      if (isMobile && typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+        const file = new File([blob], 'boletas-disponibles.png', { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(msg);
+            }
+          } catch (e) {}
+          try {
+            await navigator.share({
+              files: [file],
+              title: 'Boletas disponibles',
+              text: msg
+            });
+            showToast('✅ Lista compartida. (Si WhatsApp no pegó el texto, ya está copiado para pegarlo)', 6500);
+            return;
+          } catch (shareErr) {
+            if (shareErr && shareErr.name === 'AbortError') return;
+          }
+        }
+      }
+
+      // En PC (y respaldo si no aplica share nativo): copiar primero la imagen al portapapeles
+      let imageCopied = false;
+      if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem !== 'undefined') {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          imageCopied = true;
+        } catch (clipErr) {
+          imageCopied = false;
+        }
+      }
+
+      if (!imageCopied) {
+        downloadCanvasBlob(blob, now);
+      }
+
+      const waUrl = 'https://wa.me/?text=' + encodeURIComponent(msg);
+      const waWin = window.open(waUrl, '_blank', 'noopener,noreferrer');
+      if (!waWin) {
+        showToast(
+          imageCopied
+            ? '✅ Imagen copiada. Permite ventanas emergentes o abre WhatsApp y pega con Ctrl + V.'
+            : '📥 Imagen descargada. Permite ventanas emergentes para abrir WhatsApp con el mensaje.',
+          6500
+        );
+        return;
+      }
+
+      showToast(
+        imageCopied
+          ? '✅ ¡Imagen copiada al portapapeles! En el chat de WhatsApp presiona Ctrl + V para pegar la imagen junto al mensaje.'
+          : '📥 Imagen descargada y WhatsApp abierto con el mensaje. Adjunta la imagen descargada en el chat.',
+        6500
+      );
+    } catch (err) {
+      showToast((err && err.message) ? err.message : 'No se pudo compartir la lista de boletas.');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = originalText || '📲 Compartir por WhatsApp';
+      }
+    }
   }
 
   function openModal(id) {
@@ -849,6 +1254,11 @@
       state.search = e.target.value;
       renderTickets();
     });
+
+    const btnShareWa = document.getElementById('btnShareTicketsWa');
+    if (btnShareWa) {
+      btnShareWa.addEventListener('click', () => handleShareTicketsWhatsApp(btnShareWa));
+    }
 
     // Clic en cualquier boleta de la cuadrícula
     document.getElementById('ticketGrid').addEventListener('click', (e) => {
