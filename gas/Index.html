@@ -25,8 +25,8 @@
         <a href="#boletas" id="navBoletasLink">Boletas</a>
         <a href="#ganadores" id="navGanadoresLink" style="display:none;">🏆 Ganadores</a>
         <a href="#terminos" id="navTerminosLink">Términos</a>
-        <a href="#aportes" id="navAportesLink">Aportes</a>
         <a href="#nosotros" id="navNosotrosLink">¿Quién soy?</a>
+        <a href="#aportes" id="navAportesLink">Aportes</a>
         <a href="#universidad" id="navUniversidadLink">UNIAJC</a>
       </nav>
       <div class="nav-right">
@@ -141,6 +141,9 @@
           <button class="filter-pill" data-filter="reservada">Reservadas</button>
           <button class="filter-pill" data-filter="vendida">Vendidas</button>
           <input id="ticketSearch" class="search-input" type="text" placeholder="Buscar número..." />
+          <button id="btnRandomTicket" type="button" class="btn-random-ticket" title="Elegir una boleta disponible al azar">
+            🎲 Elegir boleta al azar
+          </button>
           <button id="btnShareTicketsWa" type="button" class="btn-share-wa" title="Copiar imagen del tablero de boletas y abrir WhatsApp">
             📲 Compartir por WhatsApp
           </button>
@@ -167,61 +170,8 @@
     </div>
   </section>
 
-  <!-- Aportes Voluntarios Nequi y Bre-B -->
-  <section id="aportes" class="section section-alt">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-tag">Aportes Voluntarios</span>
-        <h2 id="aportesTitle">¿Quieres apoyarnos sin comprar boleta?</h2>
-        <p id="aportesSubtitle">Puedes realizar un aporte voluntario a nuestro <strong>Nequi</strong> o por <strong>llave Bre-B</strong> y recibir recompensas especiales de nuestro viaje a Panamá.</p>
-      </div>
-
-      <div class="nequi-box">
-        <div class="nequi-box-header">
-          <div class="nequi-box-heading">
-            <span class="nequi-box-kicker">💳 Medios oficiales para tu aporte</span>
-            <div id="nequiHolderDisplay" class="nequi-holder">Titular: —</div>
-          </div>
-          <div class="nequi-primary-actions">
-            <button id="btnCustomDonation" type="button" class="btn btn-gold">✨ Registrar aporte libre</button>
-          </div>
-        </div>
-
-        <div id="paymentMethodsRow" class="payment-methods-row">
-          <div id="nequiMethodCard" class="payment-method-item">
-            <div class="payment-method-info">
-              <span class="payment-method-label">💜 Transferencia oficial por Nequi</span>
-              <div id="nequiNumberDisplay" class="nequi-number">xxx xxx xxxx</div>
-            </div>
-            <button id="btnCopyNequi" type="button" class="btn btn-copy-method">📋 Copiar Nequi</button>
-          </div>
-
-          <div id="brebMethodCard" class="payment-method-item">
-            <div class="payment-method-info">
-              <span class="payment-method-label">⚡ Transferencia por Llave Bre-B</span>
-              <div id="brebKeyDisplay" class="nequi-number">xxxxxxxxxx</div>
-            </div>
-            <button id="btnCopyBreb" type="button" class="btn btn-copy-method">⚡ Copiar Bre-B</button>
-          </div>
-        </div>
-
-        <div class="nequi-trust-bar">
-          <div class="nequi-trust-text">
-            <span class="nequi-trust-icon">📹</span>
-            <div>
-              <strong>¿Tienes dudas al consignar?</strong> ¡Siempre es bueno hacer una videollamada! 😊 Escríbenos por WhatsApp antes de transferir para confirmar con total tranquilidad.
-            </div>
-          </div>
-          <a id="btnVideoCallWa" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline-white nequi-wa-btn" style="display:none;">📹 Videollamada / WhatsApp</a>
-        </div>
-      </div>
-
-      <div id="tiersGrid" class="tiers-grid"></div>
-    </div>
-  </section>
-
   <!-- Quiénes Somos + Galería Costa Caribe 2.0 -->
-  <section id="nosotros" class="section">
+  <section id="nosotros" class="section section-alt">
     <div class="container">
       <div class="section-head">
         <span id="historiaTag" class="section-tag">¿Quién soy?</span>
@@ -278,6 +228,59 @@
 
         <div id="galleryDots" class="gallery-dots"></div>
       </div>
+    </div>
+  </section>
+
+  <!-- Aportes Voluntarios Nequi y Bre-B -->
+  <section id="aportes" class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Aportes Voluntarios</span>
+        <h2 id="aportesTitle">¿Quieres apoyarnos sin comprar boleta?</h2>
+        <p id="aportesSubtitle">Puedes realizar un aporte voluntario a nuestro <strong>Nequi</strong> o por <strong>llave Bre-B</strong> y recibir recompensas especiales de nuestro viaje a Panamá.</p>
+      </div>
+
+      <div class="nequi-box">
+        <div class="nequi-box-header">
+          <div class="nequi-box-heading">
+            <span class="nequi-box-kicker">💳 Medios oficiales para tu aporte</span>
+            <div id="nequiHolderDisplay" class="nequi-holder">Titular: —</div>
+          </div>
+          <div class="nequi-primary-actions">
+            <button id="btnCustomDonation" type="button" class="btn btn-gold">✨ Registrar aporte libre</button>
+          </div>
+        </div>
+
+        <div id="paymentMethodsRow" class="payment-methods-row">
+          <div id="nequiMethodCard" class="payment-method-item">
+            <div class="payment-method-info">
+              <span class="payment-method-label">💜 Transferencia oficial por Nequi</span>
+              <div id="nequiNumberDisplay" class="nequi-number">xxx xxx xxxx</div>
+            </div>
+            <button id="btnCopyNequi" type="button" class="btn btn-copy-method">📋 Copiar Nequi</button>
+          </div>
+
+          <div id="brebMethodCard" class="payment-method-item">
+            <div class="payment-method-info">
+              <span class="payment-method-label">⚡ Transferencia por Llave Bre-B</span>
+              <div id="brebKeyDisplay" class="nequi-number">xxxxxxxxxx</div>
+            </div>
+            <button id="btnCopyBreb" type="button" class="btn btn-copy-method">⚡ Copiar Bre-B</button>
+          </div>
+        </div>
+
+        <div class="nequi-trust-bar">
+          <div class="nequi-trust-text">
+            <span class="nequi-trust-icon">📹</span>
+            <div>
+              <strong>¿Tienes dudas al consignar?</strong> ¡Siempre es bueno hacer una videollamada! 😊 Escríbenos por WhatsApp antes de transferir para confirmar con total tranquilidad.
+            </div>
+          </div>
+          <a id="btnVideoCallWa" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline-white nequi-wa-btn" style="display:none;">📹 Videollamada / WhatsApp</a>
+        </div>
+      </div>
+
+      <div id="tiersGrid" class="tiers-grid"></div>
     </div>
   </section>
 

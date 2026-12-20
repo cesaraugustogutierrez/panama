@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=20261219d" />
   <style>
     .demo-top-ribbon {
       background: linear-gradient(90deg, #F59E0B, #FBBF24);
@@ -81,8 +81,8 @@
         <a href="#boletas">Boletas</a>
         <a href="#ganadores">🏆 Ganadores</a>
         <a href="#terminos">Términos</a>
-        <a href="#aportes">Aportes</a>
         <a href="#nosotros">Nuestra Historia</a>
+        <a href="#aportes">Aportes</a>
         <a href="#universidad">UNIAJC</a>
       </nav>
       <div class="nav-right">
@@ -180,6 +180,9 @@
           <button class="filter-pill" data-filter="reservada">Reservadas</button>
           <button class="filter-pill" data-filter="vendida">Vendidas</button>
           <input id="ticketSearch" class="search-input" type="text" placeholder="Buscar número..." />
+          <button id="btnRandomTicket" type="button" class="btn-random-ticket" title="Elegir una boleta disponible al azar">
+            🎲 Elegir boleta al azar
+          </button>
         </div>
       </div>
 
@@ -203,51 +206,8 @@
     </div>
   </section>
 
-  <!-- Aportes Voluntarios Nequi y Bre-B (Datos ficticios de muestra) -->
-  <section id="aportes" class="section section-alt">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-tag">Aportes Voluntarios (Demo)</span>
-        <h2>¿Quieres apoyarnos sin comprar boleta?</h2>
-        <p>Puedes mostrar tu <strong>Nequi</strong>, <strong>llave Bre-B</strong> y planes de recompensas personalizados.</p>
-      </div>
-
-      <div class="nequi-box">
-        <div class="nequi-box-header">
-          <div class="nequi-box-heading">
-            <span class="nequi-box-kicker">💳 Medios oficiales para tu aporte</span>
-            <div class="nequi-holder">Titular: Ejemplo Demostración Rifity (los datos reales van en cada cuenta)</div>
-          </div>
-          <div class="nequi-primary-actions">
-            <button id="btnCustomDonation" type="button" class="btn btn-gold">✨ Probar aporte libre</button>
-          </div>
-        </div>
-
-        <div class="payment-methods-row">
-          <div class="payment-method-item">
-            <div class="payment-method-info">
-              <span class="payment-method-label">💜 Nequi de Demostración</span>
-              <div class="nequi-number">300 000 0000</div>
-            </div>
-            <button id="btnDemoCopyNequi" type="button" class="btn btn-copy-method">📋 Copiar Nequi</button>
-          </div>
-
-          <div class="payment-method-item">
-            <div class="payment-method-info">
-              <span class="payment-method-label">⚡ Llave Bre-B de Demostración</span>
-              <div class="nequi-number">0000000000</div>
-            </div>
-            <button id="btnDemoCopyBreb" type="button" class="btn btn-copy-method">⚡ Copiar Bre-B</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="tiersGrid" class="tiers-grid"></div>
-    </div>
-  </section>
-
   <!-- Nuestra Historia + Carrusel Costa Caribe 2.0 -->
-  <section id="nosotros" class="section">
+  <section id="nosotros" class="section section-alt">
     <div class="container">
       <div class="section-head">
         <span class="section-tag">Nuestra Historia (Ejemplo)</span>
@@ -299,6 +259,49 @@
 
         <div id="galleryDots" class="gallery-dots"></div>
       </div>
+    </div>
+  </section>
+
+  <!-- Aportes Voluntarios Nequi y Bre-B (Datos ficticios de muestra) -->
+  <section id="aportes" class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Aportes Voluntarios (Demo)</span>
+        <h2>¿Quieres apoyarnos sin comprar boleta?</h2>
+        <p>Puedes mostrar tu <strong>Nequi</strong>, <strong>llave Bre-B</strong> y planes de recompensas personalizados.</p>
+      </div>
+
+      <div class="nequi-box">
+        <div class="nequi-box-header">
+          <div class="nequi-box-heading">
+            <span class="nequi-box-kicker">💳 Medios oficiales para tu aporte</span>
+            <div class="nequi-holder">Titular: Ejemplo Demostración Rifity (los datos reales van en cada cuenta)</div>
+          </div>
+          <div class="nequi-primary-actions">
+            <button id="btnCustomDonation" type="button" class="btn btn-gold">✨ Probar aporte libre</button>
+          </div>
+        </div>
+
+        <div class="payment-methods-row">
+          <div class="payment-method-item">
+            <div class="payment-method-info">
+              <span class="payment-method-label">💜 Nequi de Demostración</span>
+              <div class="nequi-number">300 000 0000</div>
+            </div>
+            <button id="btnDemoCopyNequi" type="button" class="btn btn-copy-method">📋 Copiar Nequi</button>
+          </div>
+
+          <div class="payment-method-item">
+            <div class="payment-method-info">
+              <span class="payment-method-label">⚡ Llave Bre-B de Demostración</span>
+              <div class="nequi-number">0000000000</div>
+            </div>
+            <button id="btnDemoCopyBreb" type="button" class="btn btn-copy-method">⚡ Copiar Bre-B</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="tiersGrid" class="tiers-grid"></div>
     </div>
   </section>
 
@@ -554,6 +557,6 @@
 
   <script src="js/config.js"></script>
   <script src="js/map.js"></script>
-  <script src="js/demo.js"></script>
+  <script src="js/demo.js?v=20261219d"></script>
 </body>
 </html>

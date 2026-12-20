@@ -554,6 +554,40 @@ section.section-alt {
   cursor: wait;
 }
 
+.btn-random-ticket {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #F5B800, #F59E0B);
+  color: var(--uniajc-navy);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(245, 184, 0, 0.35);
+  transition: transform 0.14s ease, filter 0.14s ease, opacity 0.14s ease;
+  white-space: nowrap;
+}
+.btn-random-ticket:hover:not(:disabled) {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+.btn-random-ticket:active:not(:disabled) {
+  transform: translateY(0);
+}
+.btn-random-ticket:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.btn-random-ticket.is-running,
+.btn-random-ticket.is-running:disabled {
+  cursor: wait;
+}
+
 .share-modal-box {
   width: min(620px, 100%);
   max-height: 90vh;
@@ -757,6 +791,46 @@ section.section-alt {
   border-color: var(--ticket-sold-border);
   color: var(--ticket-sold-text);
   cursor: pointer;
+}
+
+.ticket-grid.is-roulette-running .ticket-btn:not(.roulette-active):not(.roulette-winner) {
+  opacity: 0.72;
+}
+
+.ticket-btn.roulette-active {
+  background: linear-gradient(135deg, #22C55E 0%, #16A34A 100%);
+  border-color: #15803D;
+  color: #FFFFFF;
+  transform: scale(1.07);
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.45), 0 8px 20px rgba(22, 163, 74, 0.45);
+  z-index: 3;
+  transition: transform 0.06s ease, box-shadow 0.06s ease;
+}
+
+.ticket-btn.roulette-active .ticket-num-divider,
+.ticket-btn.roulette-active .ticket-sub,
+.ticket-btn.roulette-winner .ticket-num-divider,
+.ticket-btn.roulette-winner .ticket-sub {
+  color: #FFFFFF;
+  opacity: 0.95;
+}
+
+.ticket-btn.roulette-winner {
+  background: linear-gradient(135deg, #16A34A 0%, #15803D 100%);
+  border-color: var(--uniajc-gold);
+  color: #FFFFFF;
+  transform: scale(1.09);
+  z-index: 4;
+  animation: rouletteWinnerPulse 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes rouletteWinnerPulse {
+  from {
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.55), 0 0 18px rgba(34, 197, 94, 0.65);
+  }
+  to {
+    box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.75), 0 0 28px rgba(245, 184, 0, 0.75);
+  }
 }
 
 .transparency-box {
@@ -1857,6 +1931,12 @@ footer {
     font-size: 0.82rem;
     min-height: 40px;
     white-space: nowrap;
+  }
+  .ticket-filters .btn-random-ticket {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 44px;
+    font-size: 0.92rem;
   }
   .ticket-filters .btn-share-wa {
     grid-column: 1 / -1;

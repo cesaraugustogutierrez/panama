@@ -38,6 +38,209 @@
   };
 
   let flightMap = null;
+  let isRouletteRunning = false;
+  let rouletteRafId = null;
+  let rouletteFinishTimer = null;
+
+  function getSecureRandomInt(max) {
+    if (max <= 1) return 0;
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+      const arr = new Uint32Array(1);
+      window.crypto.getRandomValues(arr);
+      return arr[0] % max;
+    }
+    return Math.floor(Math.random() * max);
+  }
+
+  function clearRouletteHighlightClasses() {
+    const grid = document.getElementById('ticketGrid');
+    if (!grid) return;
+    grid.classList.remove('is-roulette-running');
+    grid.querySelectorAll('.roulette-active, .roulette-winner').forEach((el) => {
+      el.classList.remove('roulette-active', 'roulette-winner');
+    });
+  }
+
+  function resetRouletteButtonState() {
+    const btnRandom = document.getElementById('btnRandomTicket');
+    if (!btnRandom) return;
+    btnRandom.classList.remove('is-running');
+    btnRandom.disabled = isCampaignReadOnly();
+    btnRandom.textContent = '🎲 Elegir boleta al azar';
+  }
+
+  function openReserveModalForTicket(num, num2, num3) {
+    const displayLabel = formatTicketLabel(num, num2, num3);
+    document.getElementById('modalTicketNum').textContent = displayLabel;
+    const inputEl = document.getElementById('reserveTicketInput');
+    inputEl.value = num;
+    inputEl.dataset.num2 = num2 || '';
+    inputEl.dataset.num3 = num3 || '';
+    document.getElementById('reserveForm').reset();
+    document.getElementById('reserveFormView').style.display = 'block';
+    document.getElementById('reserveSuccessView').style.display = 'none';
+    openModal('reserveModal');
+    setTimeout(() => {
+      const nameInput = document.getElementById('reserveName');
+      if (nameInput) nameInput.focus();
+    }, 80);
+  }
+
+  function runRandomTicketRoulette() {
+    if (isRouletteRunning) return;
+    if (isCampaignReadOnly()) {
+      showToast('Esta campaña ha finalizado y ya no acepta reservas nuevas.');
+      return;
+    }
+
+    const availableTickets = state.tickets.filter((t) => (t.estado || 'disponible') === 'disponible');
+    if (availableTickets.length === 0) {
+      showToast('No hay boletas disponibles en este momento.');
+      return;
+    }
+
+    // Restablecer filtro/búsqueda si ocultan boletas disponibles
+    if (state.filter === 'reservada' || state.filter === 'vendida' || state.search.trim() !== '') {
+      state.filter = 'all';
+      state.search = '';
+      const searchEl = document.getElementById('ticketSearch');
+      if (searchEl) searchEl.value = '';
+      document.querySelectorAll('.filter-pill').forEach((b) => {
+        b.classList.toggle('active', b.dataset.filter === 'all');
+      });
+      renderTickets();
+    }
+
+    const grid = document.getElementById('ticketGrid');
+    const availBtns = grid ? Array.from(grid.querySelectorAll('.ticket-btn.disponible')) : [];
+    if (availBtns.length === 0) {
+      showToast('No hay boletas disponibles en este momento.');
+      return;
+    }
+
+    if (rouletteRafId) {
+      cancelAnimationFrame(rouletteRafId);
+      rouletteRafId = null;
+    }
+    if (rouletteFinishTimer) {
+      clearTimeout(rouletteFinishTimer);
+      rouletteFinishTimer = null;
+    }
+    clearRouletteHighlightClasses();
+
+    isRouletteRunning = true;
+    grid.classList.add('is-roulette-running');
+    const btnRandom = document.getElementById('btnRandomTicket');
+    if (btnRandom) {
+      btnRandom.disabled = true;
+      btnRandom.classList.add('is-running');
+      btnRandom.textContent = '🎰 Eligiendo boleta...';
+    }
+
+    const finishWithWinner = (winnerBtn, customToast) => {
+      availBtns.forEach((b) => b.classList.remove('roulette-active'));
+      grid.classList.remove('is-roulette-running');
+      winnerBtn.classList.add('roulette-winner');
+      winnerBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const label = formatTicketLabel(winnerBtn.dataset.num, winnerBtn.dataset.num2, winnerBtn.dataset.num3);
+      showToast(customToast || ('🎉 ¡La suerte eligió la boleta ' + label + '!'), 3500);
+      rouletteFinishTimer = setTimeout(() => {
+        rouletteFinishTimer = null;
+        isRouletteRunning = false;
+        resetRouletteButtonState();
+        openReserveModalForTicket(winnerBtn.dataset.num, winnerBtn.dataset.num2, winnerBtn.dataset.num3);
+      }, 550);
+    };
+
+    const N = availBtns.length;
+    if (N === 1) {
+      const onlyBtn = availBtns[0];
+      grid.classList.remove('is-roulette-running');
+      onlyBtn.classList.add('roulette-winner');
+      onlyBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast('🎉 ¡Esta es la última boleta disponible!', 3000);
+      rouletteFinishTimer = setTimeout(() => {
+        rouletteFinishTimer = null;
+        isRouletteRunning = false;
+        resetRouletteButtonState();
+        openReserveModalForTicket(onlyBtn.dataset.num, onlyBtn.dataset.num2, onlyBtn.dataset.num3);
+      }, 900);
+      return;
+    }
+
+    const winnerIdx = getSecureRandomInt(N);
+    const P1_END = 1500;
+    const P2_END = 2450;
+    const P3_END = 3050;
+    const MOTION_MS = 4500;
+    const laps3 = N <= 10 ? 2 : 1;
+
+    // Intervalos crecientes que suman exactamente 1450 ms (3050 -> 4500)
+    const stepDurations = [55, 58, 62, 68, 75, 84, 95, 108, 123, 140, 160, 185, 237];
+    const randomSteps = [];
+    let tCursor = P3_END;
+    let prevIdx = N - 1;
+    for (let s = 0; s < stepDurations.length; s++) {
+      let pick;
+      const isPenultimate = s === stepDurations.length - 1;
+      let attempts = 0;
+      do {
+        pick = getSecureRandomInt(N);
+        attempts++;
+      } while (
+        attempts < 25 &&
+        (pick === prevIdx || (isPenultimate && N >= 3 && pick === winnerIdx))
+      );
+      if (pick === prevIdx) pick = (prevIdx + 1) % N;
+      randomSteps.push({ end: tCursor + stepDurations[s], idx: pick });
+      tCursor += stepDurations[s];
+      prevIdx = pick;
+    }
+
+    let currentActiveIdx = -1;
+    const setActive = (idx) => {
+      if (idx === currentActiveIdx) return;
+      if (currentActiveIdx >= 0 && availBtns[currentActiveIdx]) {
+        availBtns[currentActiveIdx].classList.remove('roulette-active');
+      }
+      currentActiveIdx = idx;
+      if (currentActiveIdx >= 0 && availBtns[currentActiveIdx]) {
+        availBtns[currentActiveIdx].classList.add('roulette-active');
+      }
+    };
+
+    const startTime = performance.now();
+    const tick = (now) => {
+      const elapsed = now - startTime;
+      if (elapsed >= MOTION_MS) {
+        rouletteRafId = null;
+        finishWithWinner(availBtns[winnerIdx]);
+        return;
+      }
+
+      let targetIdx = 0;
+      if (elapsed < P1_END) {
+        targetIdx = Math.min(N - 1, Math.floor((elapsed / P1_END) * N));
+      } else if (elapsed < P2_END) {
+        targetIdx = Math.min(N - 1, Math.floor(((elapsed - P1_END) / (P2_END - P1_END)) * N));
+      } else if (elapsed < P3_END) {
+        targetIdx = Math.floor(((elapsed - P2_END) / (P3_END - P2_END)) * N * laps3) % N;
+      } else {
+        targetIdx = randomSteps[randomSteps.length - 1].idx;
+        for (let i = 0; i < randomSteps.length; i++) {
+          if (elapsed < randomSteps[i].end) {
+            targetIdx = randomSteps[i].idx;
+            break;
+          }
+        }
+      }
+
+      setActive(targetIdx);
+      rouletteRafId = requestAnimationFrame(tick);
+    };
+
+    rouletteRafId = requestAnimationFrame(tick);
+  }
 
   function formatCOP(val) {
     return '$' + Number(val || 0).toLocaleString('es-CO') + ' COP';
@@ -636,6 +839,12 @@
 
   function closeModal(id) {
     document.getElementById(id).classList.remove('open');
+    if (id === 'reserveModal' && !isRouletteRunning) {
+      const grid = document.getElementById('ticketGrid');
+      if (grid) {
+        grid.querySelectorAll('.roulette-winner').forEach((el) => el.classList.remove('roulette-winner'));
+      }
+    }
   }
 
   function extractDriveFileId(url) {
@@ -976,6 +1185,8 @@
     }
     const btnCustomDon = document.getElementById('btnCustomDonation');
     if (btnCustomDon) btnCustomDon.disabled = closed;
+    const btnRandomTicket = document.getElementById('btnRandomTicket');
+    if (btnRandomTicket && !isRouletteRunning) btnRandomTicket.disabled = closed;
 
     document.getElementById('aportesTitle').textContent = c.aportes_titulo || d.aportes_titulo;
     document.getElementById('aportesSubtitle').textContent = c.aportes_subtitulo || d.aportes_subtitulo;
@@ -1417,6 +1628,7 @@
     // Filtros y búsqueda de boletas
     document.querySelectorAll('.filter-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (isRouletteRunning) return;
         document.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         state.filter = btn.dataset.filter;
@@ -1425,9 +1637,15 @@
     });
 
     document.getElementById('ticketSearch').addEventListener('input', (e) => {
+      if (isRouletteRunning) return;
       state.search = e.target.value;
       renderTickets();
     });
+
+    const btnRandomTicket = document.getElementById('btnRandomTicket');
+    if (btnRandomTicket) {
+      btnRandomTicket.addEventListener('click', runRandomTicketRoulette);
+    }
 
     const btnShareWa = document.getElementById('btnShareTicketsWa');
     if (btnShareWa) {
@@ -1452,6 +1670,7 @@
 
     // Clic en cualquier boleta de la cuadrícula
     document.getElementById('ticketGrid').addEventListener('click', (e) => {
+      if (isRouletteRunning) return;
       const btn = e.target.closest('.ticket-btn');
       if (!btn) return;
       const num = btn.dataset.num;
@@ -1465,14 +1684,7 @@
           showToast('Esta campaña ha finalizado y ya no acepta reservas nuevas.');
           return;
         }
-        document.getElementById('modalTicketNum').textContent = displayLabel;
-        document.getElementById('reserveTicketInput').value = num;
-        document.getElementById('reserveTicketInput').dataset.num2 = num2 || '';
-        document.getElementById('reserveTicketInput').dataset.num3 = num3 || '';
-        document.getElementById('reserveForm').reset();
-        document.getElementById('reserveFormView').style.display = 'block';
-        document.getElementById('reserveSuccessView').style.display = 'none';
-        openModal('reserveModal');
+        openReserveModalForTicket(num, num2, num3);
       } else {
         const ticket = state.tickets.find((t) => t.numero === num) || {};
         const statusText = est === 'vendida' ? '🟢 Vendida (Pagada)' : '🟡 Reservada';

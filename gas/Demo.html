@@ -81,8 +81,8 @@
         <a href="#boletas">Boletas</a>
         <a href="#ganadores">🏆 Ganadores</a>
         <a href="#terminos">Términos</a>
-        <a href="#aportes">Aportes</a>
         <a href="#nosotros">Nuestra Historia</a>
+        <a href="#aportes">Aportes</a>
         <a href="#universidad">UNIAJC</a>
       </nav>
       <div class="nav-right">
@@ -180,6 +180,9 @@
           <button class="filter-pill" data-filter="reservada">Reservadas</button>
           <button class="filter-pill" data-filter="vendida">Vendidas</button>
           <input id="ticketSearch" class="search-input" type="text" placeholder="Buscar número..." />
+          <button id="btnRandomTicket" type="button" class="btn-random-ticket" title="Elegir una boleta disponible al azar">
+            🎲 Elegir boleta al azar
+          </button>
         </div>
       </div>
 
@@ -203,51 +206,8 @@
     </div>
   </section>
 
-  <!-- Aportes Voluntarios Nequi y Bre-B (Datos ficticios de muestra) -->
-  <section id="aportes" class="section section-alt">
-    <div class="container">
-      <div class="section-head">
-        <span class="section-tag">Aportes Voluntarios (Demo)</span>
-        <h2>¿Quieres apoyarnos sin comprar boleta?</h2>
-        <p>Puedes mostrar tu <strong>Nequi</strong>, <strong>llave Bre-B</strong> y planes de recompensas personalizados.</p>
-      </div>
-
-      <div class="nequi-box">
-        <div class="nequi-box-header">
-          <div class="nequi-box-heading">
-            <span class="nequi-box-kicker">💳 Medios oficiales para tu aporte</span>
-            <div class="nequi-holder">Titular: Ejemplo Demostración Rifity (los datos reales van en cada cuenta)</div>
-          </div>
-          <div class="nequi-primary-actions">
-            <button id="btnCustomDonation" type="button" class="btn btn-gold">✨ Probar aporte libre</button>
-          </div>
-        </div>
-
-        <div class="payment-methods-row">
-          <div class="payment-method-item">
-            <div class="payment-method-info">
-              <span class="payment-method-label">💜 Nequi de Demostración</span>
-              <div class="nequi-number">300 000 0000</div>
-            </div>
-            <button id="btnDemoCopyNequi" type="button" class="btn btn-copy-method">📋 Copiar Nequi</button>
-          </div>
-
-          <div class="payment-method-item">
-            <div class="payment-method-info">
-              <span class="payment-method-label">⚡ Llave Bre-B de Demostración</span>
-              <div class="nequi-number">0000000000</div>
-            </div>
-            <button id="btnDemoCopyBreb" type="button" class="btn btn-copy-method">⚡ Copiar Bre-B</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="tiersGrid" class="tiers-grid"></div>
-    </div>
-  </section>
-
   <!-- Nuestra Historia + Carrusel Costa Caribe 2.0 -->
-  <section id="nosotros" class="section">
+  <section id="nosotros" class="section section-alt">
     <div class="container">
       <div class="section-head">
         <span class="section-tag">Nuestra Historia (Ejemplo)</span>
@@ -299,6 +259,49 @@
 
         <div id="galleryDots" class="gallery-dots"></div>
       </div>
+    </div>
+  </section>
+
+  <!-- Aportes Voluntarios Nequi y Bre-B (Datos ficticios de muestra) -->
+  <section id="aportes" class="section">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Aportes Voluntarios (Demo)</span>
+        <h2>¿Quieres apoyarnos sin comprar boleta?</h2>
+        <p>Puedes mostrar tu <strong>Nequi</strong>, <strong>llave Bre-B</strong> y planes de recompensas personalizados.</p>
+      </div>
+
+      <div class="nequi-box">
+        <div class="nequi-box-header">
+          <div class="nequi-box-heading">
+            <span class="nequi-box-kicker">💳 Medios oficiales para tu aporte</span>
+            <div class="nequi-holder">Titular: Ejemplo Demostración Rifity (los datos reales van en cada cuenta)</div>
+          </div>
+          <div class="nequi-primary-actions">
+            <button id="btnCustomDonation" type="button" class="btn btn-gold">✨ Probar aporte libre</button>
+          </div>
+        </div>
+
+        <div class="payment-methods-row">
+          <div class="payment-method-item">
+            <div class="payment-method-info">
+              <span class="payment-method-label">💜 Nequi de Demostración</span>
+              <div class="nequi-number">300 000 0000</div>
+            </div>
+            <button id="btnDemoCopyNequi" type="button" class="btn btn-copy-method">📋 Copiar Nequi</button>
+          </div>
+
+          <div class="payment-method-item">
+            <div class="payment-method-info">
+              <span class="payment-method-label">⚡ Llave Bre-B de Demostración</span>
+              <div class="nequi-number">0000000000</div>
+            </div>
+            <button id="btnDemoCopyBreb" type="button" class="btn btn-copy-method">⚡ Copiar Bre-B</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="tiersGrid" class="tiers-grid"></div>
     </div>
   </section>
 
@@ -667,18 +670,220 @@
   };
 
   let flightMap = null;
+  let isRouletteRunning = false;
+  let rouletteRafId = null;
+  let rouletteFinishTimer = null;
 
-  function showToast(msg) {
+  function showToast(msg, durationMs) {
     const el = document.getElementById('toast');
     if (!el) return;
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.remove('show'), 3200);
+    el._t = setTimeout(() => el.classList.remove('show'), durationMs || 3200);
   }
 
   function openModal(id) { document.getElementById(id).classList.add('open'); }
-  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+    if (id === 'reserveModal' && !isRouletteRunning) {
+      const grid = document.getElementById('ticketGrid');
+      if (grid) {
+        grid.querySelectorAll('.roulette-winner').forEach((el) => el.classList.remove('roulette-winner'));
+      }
+    }
+  }
+
+  function getSecureRandomInt(max) {
+    if (max <= 1) return 0;
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+      const arr = new Uint32Array(1);
+      window.crypto.getRandomValues(arr);
+      return arr[0] % max;
+    }
+    return Math.floor(Math.random() * max);
+  }
+
+  function clearRouletteHighlightClasses() {
+    const grid = document.getElementById('ticketGrid');
+    if (!grid) return;
+    grid.classList.remove('is-roulette-running');
+    grid.querySelectorAll('.roulette-active, .roulette-winner').forEach((el) => {
+      el.classList.remove('roulette-active', 'roulette-winner');
+    });
+  }
+
+  function resetRouletteButtonState() {
+    const btnRandom = document.getElementById('btnRandomTicket');
+    if (!btnRandom) return;
+    btnRandom.classList.remove('is-running');
+    btnRandom.disabled = false;
+    btnRandom.textContent = '🎲 Elegir boleta al azar';
+  }
+
+  function openReserveModalForTicket(num, num2, num3) {
+    const labelPair = [num, num2, num3].filter(Boolean).join(' / ');
+    document.getElementById('modalTicketNum').textContent = labelPair;
+    document.getElementById('reserveTicketInput').value = num;
+    document.getElementById('reserveForm').reset();
+    document.getElementById('reserveFormView').style.display = 'block';
+    document.getElementById('reserveSuccessView').style.display = 'none';
+    openModal('reserveModal');
+    setTimeout(() => {
+      const nameInput = document.getElementById('reserveName');
+      if (nameInput) nameInput.focus();
+    }, 80);
+  }
+
+  function runRandomTicketRoulette() {
+    if (isRouletteRunning) return;
+
+    const availableTickets = state.tickets.filter((t) => (t.estado || 'disponible') === 'disponible');
+    if (availableTickets.length === 0) {
+      showToast('No hay boletas disponibles en este momento.');
+      return;
+    }
+
+    if (state.filter === 'reservada' || state.filter === 'vendida' || state.search.trim() !== '') {
+      state.filter = 'all';
+      state.search = '';
+      const searchEl = document.getElementById('ticketSearch');
+      if (searchEl) searchEl.value = '';
+      document.querySelectorAll('.filter-pill').forEach((b) => {
+        b.classList.toggle('active', b.dataset.filter === 'all');
+      });
+      renderTickets();
+    }
+
+    const grid = document.getElementById('ticketGrid');
+    const availBtns = grid ? Array.from(grid.querySelectorAll('.ticket-btn.disponible')) : [];
+    if (availBtns.length === 0) {
+      showToast('No hay boletas disponibles en este momento.');
+      return;
+    }
+
+    if (rouletteRafId) {
+      cancelAnimationFrame(rouletteRafId);
+      rouletteRafId = null;
+    }
+    if (rouletteFinishTimer) {
+      clearTimeout(rouletteFinishTimer);
+      rouletteFinishTimer = null;
+    }
+    clearRouletteHighlightClasses();
+
+    isRouletteRunning = true;
+    grid.classList.add('is-roulette-running');
+    const btnRandom = document.getElementById('btnRandomTicket');
+    if (btnRandom) {
+      btnRandom.disabled = true;
+      btnRandom.classList.add('is-running');
+      btnRandom.textContent = '🎰 Eligiendo boleta...';
+    }
+
+    const finishWithWinner = (winnerBtn, customToast) => {
+      availBtns.forEach((b) => b.classList.remove('roulette-active'));
+      grid.classList.remove('is-roulette-running');
+      winnerBtn.classList.add('roulette-winner');
+      winnerBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const label = [winnerBtn.dataset.num, winnerBtn.dataset.num2, winnerBtn.dataset.num3].filter(Boolean).join(' / ');
+      showToast(customToast || ('🎉 ¡La suerte eligió la boleta ' + label + '!'), 3500);
+      rouletteFinishTimer = setTimeout(() => {
+        rouletteFinishTimer = null;
+        isRouletteRunning = false;
+        resetRouletteButtonState();
+        openReserveModalForTicket(winnerBtn.dataset.num, winnerBtn.dataset.num2, winnerBtn.dataset.num3);
+      }, 550);
+    };
+
+    const N = availBtns.length;
+    if (N === 1) {
+      const onlyBtn = availBtns[0];
+      grid.classList.remove('is-roulette-running');
+      onlyBtn.classList.add('roulette-winner');
+      onlyBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast('🎉 ¡Esta es la última boleta disponible!', 3000);
+      rouletteFinishTimer = setTimeout(() => {
+        rouletteFinishTimer = null;
+        isRouletteRunning = false;
+        resetRouletteButtonState();
+        openReserveModalForTicket(onlyBtn.dataset.num, onlyBtn.dataset.num2, onlyBtn.dataset.num3);
+      }, 900);
+      return;
+    }
+
+    const winnerIdx = getSecureRandomInt(N);
+    const P1_END = 1500;
+    const P2_END = 2450;
+    const P3_END = 3050;
+    const MOTION_MS = 4500;
+    const laps3 = N <= 10 ? 2 : 1;
+
+    const stepDurations = [55, 58, 62, 68, 75, 84, 95, 108, 123, 140, 160, 185, 237];
+    const randomSteps = [];
+    let tCursor = P3_END;
+    let prevIdx = N - 1;
+    for (let s = 0; s < stepDurations.length; s++) {
+      let pick;
+      const isPenultimate = s === stepDurations.length - 1;
+      let attempts = 0;
+      do {
+        pick = getSecureRandomInt(N);
+        attempts++;
+      } while (
+        attempts < 25 &&
+        (pick === prevIdx || (isPenultimate && N >= 3 && pick === winnerIdx))
+      );
+      if (pick === prevIdx) pick = (prevIdx + 1) % N;
+      randomSteps.push({ end: tCursor + stepDurations[s], idx: pick });
+      tCursor += stepDurations[s];
+      prevIdx = pick;
+    }
+
+    let currentActiveIdx = -1;
+    const setActive = (idx) => {
+      if (idx === currentActiveIdx) return;
+      if (currentActiveIdx >= 0 && availBtns[currentActiveIdx]) {
+        availBtns[currentActiveIdx].classList.remove('roulette-active');
+      }
+      currentActiveIdx = idx;
+      if (currentActiveIdx >= 0 && availBtns[currentActiveIdx]) {
+        availBtns[currentActiveIdx].classList.add('roulette-active');
+      }
+    };
+
+    const startTime = performance.now();
+    const tick = (now) => {
+      const elapsed = now - startTime;
+      if (elapsed >= MOTION_MS) {
+        rouletteRafId = null;
+        finishWithWinner(availBtns[winnerIdx]);
+        return;
+      }
+
+      let targetIdx = 0;
+      if (elapsed < P1_END) {
+        targetIdx = Math.min(N - 1, Math.floor((elapsed / P1_END) * N));
+      } else if (elapsed < P2_END) {
+        targetIdx = Math.min(N - 1, Math.floor(((elapsed - P1_END) / (P2_END - P1_END)) * N));
+      } else if (elapsed < P3_END) {
+        targetIdx = Math.floor(((elapsed - P2_END) / (P3_END - P2_END)) * N * laps3) % N;
+      } else {
+        targetIdx = randomSteps[randomSteps.length - 1].idx;
+        for (let i = 0; i < randomSteps.length; i++) {
+          if (elapsed < randomSteps[i].end) {
+            targetIdx = randomSteps[i].idx;
+            break;
+          }
+        }
+      }
+
+      setActive(targetIdx);
+      rouletteRafId = requestAnimationFrame(tick);
+    };
+
+    rouletteRafId = requestAnimationFrame(tick);
+  }
 
   function escapeHtml(str) {
     return String(str || '')
@@ -834,6 +1039,7 @@
 
     document.querySelectorAll('.filter-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (isRouletteRunning) return;
         document.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         state.filter = btn.dataset.filter;
@@ -842,11 +1048,18 @@
     });
 
     document.getElementById('ticketSearch').addEventListener('input', (e) => {
+      if (isRouletteRunning) return;
       state.search = e.target.value;
       renderTickets();
     });
 
+    const btnRandomTicket = document.getElementById('btnRandomTicket');
+    if (btnRandomTicket) {
+      btnRandomTicket.addEventListener('click', runRandomTicketRoulette);
+    }
+
     document.getElementById('ticketGrid').addEventListener('click', (e) => {
+      if (isRouletteRunning) return;
       const btn = e.target.closest('.ticket-btn');
       if (!btn) return;
       const num = btn.dataset.num;
@@ -856,12 +1069,7 @@
       const labelPair = [num, num2, num3].filter(Boolean).join(' / ');
 
       if (est === 'disponible') {
-        document.getElementById('modalTicketNum').textContent = labelPair;
-        document.getElementById('reserveTicketInput').value = num;
-        document.getElementById('reserveForm').reset();
-        document.getElementById('reserveFormView').style.display = 'block';
-        document.getElementById('reserveSuccessView').style.display = 'none';
-        openModal('reserveModal');
+        openReserveModalForTicket(num, num2, num3);
       } else {
         const t = state.tickets.find((x) => x.numero === num) || {};
         document.getElementById('infoTicketBadge').textContent = est === 'vendida' ? 'Boleta Vendida' : 'Boleta Reservada';
