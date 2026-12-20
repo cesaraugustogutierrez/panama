@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261219e" />
+  <link rel="stylesheet" href="css/styles.css?v=20261220a" />
   <style>
     .demo-top-ribbon {
       background: linear-gradient(90deg, #F59E0B, #FBBF24);
@@ -347,23 +347,26 @@
                 <span>Innovación global, logística internacional, Canal de Panamá y visitas empresariales</span>
               </div>
             </div>
-            <div id="misionDestinosItem" class="fact-item">
-              <div class="fact-icon">📍</div>
-              <div>
-                <strong>Destinos a visitar</strong>
-                <div id="misionDestinos" class="destinos-chips">
-                  <span class="destino-chip">Ciudad de Panamá</span>
-                  <span class="destino-chip">Canal de Panamá</span>
-                  <span class="destino-chip">Esclusas de Miraflores</span>
-                  <span class="destino-chip">Universidad Tecnológica de Panamá</span>
-                  <span class="destino-chip">Empresas de producción</span>
-                  <span class="destino-chip">Complejos logísticos y portuarios</span>
-                  <span class="destino-chip">Playa Blanca</span>
-                </div>
-              </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="misionDestinosShowcase" class="destinos-showcase" style="display:none;">
+        <div class="destinos-showcase-head">
+          <div>
+            <span class="section-tag" style="margin-bottom:6px;">🗺️ Itinerario de la Misión</span>
+            <h3 class="destinos-showcase-title">Destinos a visitar</h3>
+            <p class="destinos-showcase-sub">Toca cualquier parada para ver su descripción y foto en detalle.</p>
+          </div>
+          <div class="destinos-showcase-controls">
+            <span id="misionDestinosCount" class="destinos-count-pill">0 paradas</span>
+            <div class="destinos-scroll-btns">
+              <button id="btnDestinosPrev" type="button" class="destinos-nav-btn" aria-label="Destinos anteriores">&#8249;</button>
+              <button id="btnDestinosNext" type="button" class="destinos-nav-btn" aria-label="Siguientes destinos">&#8250;</button>
             </div>
           </div>
         </div>
+        <div id="misionDestinosGrid" class="destinos-cards-grid"></div>
       </div>
     </div>
   </section>
@@ -565,6 +568,25 @@
     </div>
   </div>
 
+  <!-- Modal Detalle de Destino a Visitar -->
+  <div id="destinoDetailModal" class="modal-backdrop">
+    <div class="modal-box destino-modal-box">
+      <button class="modal-close" data-close="destinoDetailModal" type="button" aria-label="Cerrar">&times;</button>
+      <div id="destinoModalMedia" class="destino-modal-media">
+        <img id="destinoModalImg" src="" alt="" referrerpolicy="no-referrer" style="display:none;" />
+        <div id="destinoModalFallback" class="destino-card-placeholder" style="display:none;">
+          <span id="destinoModalEmoji" class="destino-placeholder-emoji">📍</span>
+        </div>
+        <span id="destinoModalStopBadge" class="destino-stop-badge">Parada 01</span>
+      </div>
+      <div class="destino-modal-body">
+        <h3 id="destinoModalTitle"></h3>
+        <p id="destinoModalDesc"></p>
+        <button type="button" class="btn btn-primary" style="width:100%;" data-close="destinoDetailModal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Sorteo en Vivo (Elegir Boleta al Azar) -->
   <div id="rouletteModal" class="modal-backdrop">
     <div class="modal-box roulette-modal-box">
@@ -585,8 +607,8 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="js/config.js?v=20261219e"></script>
+  <script src="js/config.js?v=20261220a"></script>
   <script src="js/map.js"></script>
-  <script src="js/demo.js?v=20261219e"></script>
+  <script src="js/demo.js?v=20261220a"></script>
 </body>
 </html>

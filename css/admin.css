@@ -1760,3 +1760,176 @@ input[type="file"].form-control {
     width: 100%;
   }
 }
+
+/* ---- Gestor de Destinos y Textareas de Plantilla ---- */
+#tplAportesSubtitulo,
+#tplBoletasSubtitulo,
+#tplInfoSorteo {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+#tplAportesSubtitulo {
+  min-height: 104px;
+}
+
+#tplBoletasSubtitulo,
+#tplInfoSorteo {
+  min-height: 82px;
+}
+
+.badge-libre {
+  background: #EFF6FF;
+  color: var(--uniajc-blue);
+  border: 1px solid #BFDBFE;
+}
+
+.destinos-admin-box {
+  margin-top: 16px;
+}
+
+.destinos-admin-hint {
+  margin: -4px 0 14px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.destino-editor-box {
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.destino-preview-box {
+  width: 220px;
+  height: 138px;
+  padding: 0;
+}
+
+.destino-preview-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.destinos-admin-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.destinos-admin-empty {
+  padding: 18px;
+  text-align: center;
+  border-radius: 12px;
+  border: 1.5px dashed #CBD5E1;
+  background: #FFFFFF;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+.destino-admin-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 10px 12px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.destino-admin-row:hover {
+  border-color: #93C5FD;
+  box-shadow: 0 4px 12px rgba(7, 34, 90, 0.06);
+}
+
+.destino-admin-thumb {
+  position: relative;
+  width: 96px;
+  height: 62px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--uniajc-navy);
+  border: 1px solid var(--border);
+}
+
+.destino-admin-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.destino-admin-thumb-ph {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  background: linear-gradient(135deg, #07225A, #0D4BB3);
+}
+
+.destino-admin-num {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(7, 20, 48, 0.78);
+  color: #FFFFFF;
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+
+.destino-admin-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.destino-admin-info strong {
+  display: block;
+  color: var(--uniajc-navy);
+  font-size: 0.94rem;
+  margin-bottom: 2px;
+}
+
+.destino-admin-info p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.destino-admin-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.destino-admin-actions .btn[disabled] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .destino-admin-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .destino-admin-actions {
+    width: 100%;
+    justify-content: flex-end;
+    padding-top: 6px;
+    border-top: 1px dashed var(--border);
+  }
+}

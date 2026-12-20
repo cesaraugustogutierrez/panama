@@ -109,9 +109,9 @@
   <section id="boletas" class="section">
     <div class="container">
       <div class="section-head">
-        <span class="section-tag">Apóyanos con tu boleta</span>
-        <h2>Elige tu boleta de la suerte</h2>
-        <p>Cada boleta cuenta con <strong>3 oportunidades de números de 4 cifras</strong>. Haz clic en una boleta <strong>gris (disponible)</strong> para reservarla, o en una <strong>amarilla/verde</strong> para verificar el titular protegido.</p>
+        <span id="boletasTag" class="section-tag">Apóyanos con tu boleta</span>
+        <h2 id="boletasTitle">Elige tu boleta de la suerte</h2>
+        <p id="boletasSubtitle">Cada boleta cuenta con 3 oportunidades de números de 4 cifras. Haz clic en una boleta gris (disponible) para reservarla, o en una amarilla/verde para verificar el titular protegido.</p>
       </div>
 
       <div id="sponsorBanner" class="sponsor-banner" style="display:none;">
@@ -121,7 +121,7 @@
 
       <div class="ticket-price-banner">
         <div>
-          <span>Valor de cada boleta: </span>
+          <span id="ticketPriceLabel">Valor de cada boleta: </span>
           <span id="ticketPriceDisplay" class="ticket-price-value">$40.000 COP</span>
         </div>
         <div id="ticketBonusNote" style="color:#334155;">
@@ -326,23 +326,26 @@
                 <span id="misionEnfoque">Innovación global, logística internacional, Canal de Panamá y visitas empresariales</span>
               </div>
             </div>
-            <div id="misionDestinosItem" class="fact-item">
-              <div class="fact-icon">📍</div>
-              <div>
-                <strong>Destinos a visitar</strong>
-                <div id="misionDestinos" class="destinos-chips">
-                  <span class="destino-chip">Ciudad de Panamá</span>
-                  <span class="destino-chip">Canal de Panamá</span>
-                  <span class="destino-chip">Esclusas de Miraflores</span>
-                  <span class="destino-chip">Universidad Tecnológica de Panamá</span>
-                  <span class="destino-chip">Empresas de producción</span>
-                  <span class="destino-chip">Complejos logísticos y portuarios</span>
-                  <span class="destino-chip">Playa Blanca</span>
-                </div>
-              </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="misionDestinosShowcase" class="destinos-showcase" style="display:none;">
+        <div class="destinos-showcase-head">
+          <div>
+            <span class="section-tag" style="margin-bottom:6px;">🗺️ Itinerario de la Misión</span>
+            <h3 class="destinos-showcase-title">Destinos a visitar</h3>
+            <p class="destinos-showcase-sub">Toca cualquier parada para ver su descripción y foto en detalle.</p>
+          </div>
+          <div class="destinos-showcase-controls">
+            <span id="misionDestinosCount" class="destinos-count-pill">0 paradas</span>
+            <div class="destinos-scroll-btns">
+              <button id="btnDestinosPrev" type="button" class="destinos-nav-btn" aria-label="Destinos anteriores">&#8249;</button>
+              <button id="btnDestinosNext" type="button" class="destinos-nav-btn" aria-label="Siguientes destinos">&#8250;</button>
             </div>
           </div>
         </div>
+        <div id="misionDestinosGrid" class="destinos-cards-grid"></div>
       </div>
     </div>
   </section>
@@ -588,6 +591,25 @@
         </summary>
         <pre id="shareMessagePreview" class="share-msg-pre"></pre>
       </details>
+    </div>
+  </div>
+
+  <!-- Modal Detalle de Destino a Visitar -->
+  <div id="destinoDetailModal" class="modal-backdrop">
+    <div class="modal-box destino-modal-box">
+      <button class="modal-close" data-close="destinoDetailModal" type="button" aria-label="Cerrar">&times;</button>
+      <div id="destinoModalMedia" class="destino-modal-media">
+        <img id="destinoModalImg" src="" alt="" referrerpolicy="no-referrer" style="display:none;" />
+        <div id="destinoModalFallback" class="destino-card-placeholder" style="display:none;">
+          <span id="destinoModalEmoji" class="destino-placeholder-emoji">📍</span>
+        </div>
+        <span id="destinoModalStopBadge" class="destino-stop-badge">Parada 01</span>
+      </div>
+      <div class="destino-modal-body">
+        <h3 id="destinoModalTitle"></h3>
+        <p id="destinoModalDesc"></p>
+        <button type="button" class="btn btn-primary" style="width:100%;" data-close="destinoDetailModal">Cerrar</button>
+      </div>
     </div>
   </div>
 

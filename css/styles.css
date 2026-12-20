@@ -1533,6 +1533,361 @@ section.section-alt {
   line-height: 1.25;
 }
 
+#boletasSubtitle,
+#ticketBonusNote {
+  white-space: pre-line;
+}
+
+/* ---- Showcase Visual de Destinos a Visitar ---- */
+.destinos-showcase {
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid var(--border);
+}
+
+.destinos-showcase-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.destinos-showcase-title {
+  margin: 0 0 4px;
+  color: var(--uniajc-navy);
+  font-size: clamp(1.35rem, 2.4vw, 1.8rem);
+}
+
+.destinos-showcase-sub {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.destinos-showcase-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.destinos-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: var(--uniajc-navy);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.destinos-scroll-btns {
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.destinos-nav-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: #FFFFFF;
+  color: var(--uniajc-navy);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.destinos-nav-btn:hover {
+  background: var(--uniajc-navy);
+  color: #FFFFFF;
+  border-color: var(--uniajc-navy);
+}
+
+.destinos-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 20px;
+}
+
+.destino-card {
+  appearance: none;
+  -webkit-appearance: none;
+  text-align: left;
+  font-family: inherit;
+  padding: 0;
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 24px rgba(7, 34, 90, 0.07);
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.destino-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--uniajc-navy), var(--uniajc-gold));
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.destino-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 18px 36px rgba(7, 34, 90, 0.14);
+  border-color: rgba(245, 184, 0, 0.75);
+}
+
+.destino-card:hover::after {
+  opacity: 1;
+}
+
+.destino-card-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--uniajc-navy);
+}
+
+.destino-card-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(7, 20, 48, 0.28) 0%, rgba(7, 20, 48, 0) 45%, rgba(7, 20, 48, 0.42) 100%);
+  pointer-events: none;
+}
+
+.destino-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.destino-card:hover .destino-card-img {
+  transform: scale(1.06);
+}
+
+.destino-card-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.destino-card-placeholder::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.18) 1.5px, transparent 1.5px);
+  background-size: 20px 20px;
+  opacity: 0.55;
+}
+
+.destino-tone-0 {
+  background: linear-gradient(135deg, #07225A 0%, #0D4BB3 60%, #1D70D8 100%);
+}
+
+.destino-tone-1 {
+  background: linear-gradient(135deg, #082F49 0%, #0369A1 55%, #0EA5E9 100%);
+}
+
+.destino-tone-2 {
+  background: linear-gradient(135deg, #0A2540 0%, #1E3A8A 60%, #B45309 125%);
+}
+
+.destino-tone-3 {
+  background: linear-gradient(135deg, #0F3B5E 0%, #0E7490 58%, #0284C7 100%);
+}
+
+.destino-placeholder-emoji {
+  position: relative;
+  z-index: 1;
+  font-size: 3rem;
+  line-height: 1;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.32));
+  transition: transform 0.25s ease;
+}
+
+.destino-card:hover .destino-placeholder-emoji {
+  transform: scale(1.12) rotate(-3deg);
+}
+
+.destino-stop-badge {
+  position: absolute;
+  top: 11px;
+  left: 11px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(7, 20, 48, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #FFFFFF;
+  font-size: 0.71rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.destino-zoom-badge {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--uniajc-navy);
+  font-size: 0.7rem;
+  font-weight: 800;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.destino-card:hover .destino-zoom-badge {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.destino-card-body {
+  padding: 16px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.destino-card-body h4 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--uniajc-navy);
+  line-height: 1.3;
+}
+
+.destino-card-body p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  line-height: 1.48;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Modal detalle destino */
+.destino-modal-box {
+  width: min(560px, 100%);
+  padding: 0;
+  overflow: hidden;
+}
+
+.destino-modal-box .modal-close {
+  z-index: 5;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(7, 20, 48, 0.72);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.destino-modal-box .modal-close:hover {
+  background: rgba(7, 20, 48, 0.92);
+}
+
+.destino-modal-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: #0B162C;
+  overflow: hidden;
+}
+
+.destino-modal-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.destino-modal-media .destino-placeholder-emoji {
+  font-size: 4rem;
+}
+
+.destino-modal-body {
+  padding: 20px 24px 24px;
+}
+
+.destino-modal-body h3 {
+  margin: 0 0 8px;
+  color: var(--uniajc-navy);
+  font-size: 1.3rem;
+}
+
+.destino-modal-body p {
+  margin: 0 0 18px;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+@media (max-width: 640px) {
+  .destinos-scroll-btns {
+    display: inline-flex;
+  }
+  .destinos-cards-grid {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 14px;
+    padding: 4px 2px 14px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .destino-card {
+    flex: 0 0 84%;
+    max-width: 310px;
+    scroll-snap-align: start;
+  }
+  .destino-zoom-badge {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* ---- Modal Sorteo en Vivo (Ruleta Compacta) ---- */
 #rouletteModal.modal-backdrop {
   padding: 14px;

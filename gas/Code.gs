@@ -63,6 +63,7 @@ const STUDENT_ALLOWED_CONFIG_KEYS = [
 
 const CAMPAIGN_TEMPLATE_KEYS = [
   'tipo_campana', 'cantidad_boletas', 'precio_boleta', 'meta_dinero', 'info_sorteo',
+  'boletas_tag', 'boletas_titulo', 'boletas_subtitulo', 'boletas_precio_label',
   'titulo_hero', 'subtitulo_hero', 'universidad_logo_url',
   'ciudad_origen', 'origen_lat', 'origen_lng',
   'ciudad_destino', 'destino_lat', 'destino_lng',
@@ -71,7 +72,7 @@ const CAMPAIGN_TEMPLATE_KEYS = [
   'aportes_titulo', 'aportes_subtitulo', 'planes_aportes_json',
   'sponsor_nombre', 'sponsor_logo_url', 'sponsor_web_url',
   'mision_imagen_url', 'mision_tag', 'mision_titulo', 'mision_descripcion',
-  'mision_fecha', 'mision_dirigido', 'mision_duracion', 'mision_enfoque', 'mision_destinos',
+  'mision_fecha', 'mision_dirigido', 'mision_duracion', 'mision_enfoque', 'mision_destinos', 'mision_destinos_json',
   'terminos_titulo', 'terminos_subtitulo', 'terminos_premios',
   'terminos_sorteos', 'terminos_reclamo', 'terminos_generales',
   'ia_boletas_prompt', 'requisitos_json'
@@ -418,6 +419,8 @@ const DEFAULT_PLANS_JSON = JSON.stringify([
     icono: '📲',
     titulo: 'Grupo Día a Día',
     monto: 50000,
+    es_libre: false,
+    monto_texto: '',
     descripcion: 'Te agregamos al grupo exclusivo donde compartiremos fotos, videos y el día a día de toda nuestra experiencia académica en Panamá. (También aplica para quienes compren boleta).',
     destacado: false,
     badge: ''
@@ -427,6 +430,8 @@ const DEFAULT_PLANS_JSON = JSON.stringify([
     icono: '🎁',
     titulo: 'Recuerdo de Panamá',
     monto: 100000,
+    es_libre: false,
+    monto_texto: '',
     descripcion: 'Te traemos un souvenir / recuerdo auténtico de Panamá de nuestro viaje, además de tu acceso al grupo exclusivo Día a Día.',
     destacado: false,
     badge: ''
@@ -436,9 +441,67 @@ const DEFAULT_PLANS_JSON = JSON.stringify([
     icono: '☕',
     titulo: 'Café Geisha de Panamá',
     monto: 300000,
+    es_libre: false,
+    monto_texto: '',
     descripcion: 'Te traemos el exclusivo café Geisha de Panamá, reconocido mundialmente como uno de los mejores cafés de especialidad, más acceso al grupo Día a Día.',
     destacado: true,
     badge: '⭐ Edición Especial'
+  },
+  {
+    id: 'plan-libre',
+    icono: '✨',
+    titulo: 'Aporte Libre',
+    monto: 0,
+    es_libre: true,
+    monto_texto: 'Tú eliges',
+    descripcion: 'Apóyanos con el valor que nazca de tu corazón. Cada aporte, sin importar el monto, nos acerca un paso más a nuestra meta.',
+    destacado: false,
+    badge: ''
+  }
+]);
+
+const DEFAULT_DESTINOS_JSON = JSON.stringify([
+  {
+    id: 'dest-1',
+    titulo: 'Ciudad de Panamá',
+    descripcion: 'Recorrido por la capital panameña, su moderno centro financiero, el Casco Antiguo y su papel como hub de negocios de América Latina.',
+    foto_url: ''
+  },
+  {
+    id: 'dest-2',
+    titulo: 'Canal de Panamá',
+    descripcion: 'Una de las obras de ingeniería más importantes del mundo, pieza clave del comercio marítimo internacional y la logística global.',
+    foto_url: ''
+  },
+  {
+    id: 'dest-3',
+    titulo: 'Esclusas de Miraflores',
+    descripcion: 'Observación directa de la operación de las esclusas y el tránsito de buques interoceánicos, junto con su centro de visitantes.',
+    foto_url: ''
+  },
+  {
+    id: 'dest-4',
+    titulo: 'Universidad Tecnológica de Panamá',
+    descripcion: 'Intercambio académico con docentes, estudiantes y laboratorios de ingeniería en la institución tecnológica líder del país.',
+    foto_url: ''
+  },
+  {
+    id: 'dest-5',
+    titulo: 'Empresas de producción',
+    descripcion: 'Visitas técnicas guiadas para conocer procesos productivos, automatización industrial y estándares internacionales de calidad.',
+    foto_url: ''
+  },
+  {
+    id: 'dest-6',
+    titulo: 'Complejos logísticos y portuarios',
+    descripcion: 'Inmersión en operaciones portuarias, zonas francas y cadenas de suministro que conectan el Pacífico con el Atlántico.',
+    foto_url: ''
+  },
+  {
+    id: 'dest-7',
+    titulo: 'Playa Blanca',
+    descripcion: 'Espacio de integración grupal y descanso frente al Pacífico panameño para cerrar con broche de oro la misión académica.',
+    foto_url: ''
   }
 ]);
 
@@ -470,6 +533,10 @@ const DEFAULT_CONFIG = {
   historia_pareja: 'Somos una pareja apasionada por la ingeniería, el aprendizaje continuo y los sueños en equipo. Esta movilidad académica a Ciudad de Panamá representa el cierre con broche de oro de nuestra formación profesional en la Institución Universitaria Antonio José Camacho.',
   significado_viaje: 'Participar en la Misión Académica y Empresarial Internacional nos permitirá conocer de cerca el ecosistema logístico, tecnológico y empresarial del Canal de Panamá, fortalecer nuestra visión global y traer nuevos conocimientos para aplicar en nuestra región.',
   info_sorteo: 'Gran Rifa: Tiquetes a San Andrés (temporada baja) · 3 oportunidades de ganar · Martes 16 de marzo de 2027 (Premio Mayor Lotería de Cruz Roja).',
+  boletas_tag: 'Apóyanos con tu boleta',
+  boletas_titulo: 'Elige tu boleta de la suerte',
+  boletas_subtitulo: 'Cada boleta cuenta con 3 oportunidades de números de 4 cifras. Haz clic en una boleta gris (disponible) para reservarla, o en una amarilla/verde para verificar el titular protegido.',
+  boletas_precio_label: 'Valor de cada boleta:',
   colombia_imagen_url: '',
   avion_imagen_url: '',
   panama_imagen_url: '',
@@ -507,6 +574,7 @@ const DEFAULT_CONFIG = {
   mision_duracion: '6 días — 5 noches en Ciudad de Panamá',
   mision_enfoque: 'Innovación global, logística internacional, Canal de Panamá y visitas empresariales',
   mision_destinos: 'Ciudad de Panamá, Canal de Panamá, Esclusas de Miraflores, Universidad Tecnológica de Panamá, Empresas de producción, Complejos logísticos y portuarios, Playa Blanca',
+  mision_destinos_json: DEFAULT_DESTINOS_JSON,
   terminos_titulo: 'Términos y Condiciones — Gran Rifa: Tiquetes a San Andrés',
   terminos_subtitulo: 'Tiquetes a San Andrés (Para escoger en temporada baja) · Valor del bono: $40.000 COP · 3 oportunidades de ganar.',
   terminos_premios: 'Gran Rifa: Tiquetes a San Andrés (Para escoger en temporada baja).\n\n¿Qué incluye el premio?\n• Dos tiquetes aéreos Cali–San Andrés–Cali (ida y regreso para dos personas).\n• Traslados Hotel–Aeropuerto–Hotel en San Andrés.\n• 4 días y 3 noches de alojamiento.\n• Desayuno y cena diaria.\n• Recorrido a la isla y vuelta en pontón.\n\nNo incluye: Costo de impuesto de ingreso a la isla ni el costo en el muelle.',
@@ -1591,6 +1659,7 @@ function buildConfigForUser(sheets, masterCfg, userRecord, campaign, preloadedOv
     campCfg.mision_duracion = targetCamp.fecha_fin ? ('Hasta ' + targetCamp.fecha_fin) : '';
     campCfg.mision_enfoque = instLabel || campLabel;
     campCfg.mision_destinos = '';
+    campCfg.mision_destinos_json = '';
     campCfg.significado_viaje = '';
     campCfg.titulo_hero = '¡Apóyanos en ' + campLabel + '!';
     campCfg.subtitulo_hero = campLabel + (instLabel ? ' · ' + instLabel : '');
@@ -3425,7 +3494,8 @@ function handleUploadCampaignAsset(sheets, body, activeUser) {
     'universidad_logo_url',
     'colombia_imagen_url',
     'avion_imagen_url',
-    'panama_imagen_url'
+    'panama_imagen_url',
+    'destino_imagen_url'
   ];
   const assetKey = String(body.assetKey || '').trim();
   if (allowedKeys.indexOf(assetKey) === -1) {
@@ -3440,6 +3510,10 @@ function handleUploadCampaignAsset(sheets, body, activeUser) {
     String(body.mimeType || 'image/jpeg'),
     String(body.fileName || ('camp-' + assetKey + '-' + new Date().getTime() + '.jpg'))
   );
+
+  if (assetKey === 'destino_imagen_url') {
+    return jsonResponse({ ok: true, url: url, assetKey: assetKey, message: 'Foto del destino subida.' });
+  }
 
   const cid = isMaster
     ? normalizeUserId(body.campaign_id)

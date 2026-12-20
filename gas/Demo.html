@@ -347,23 +347,26 @@
                 <span>Innovación global, logística internacional, Canal de Panamá y visitas empresariales</span>
               </div>
             </div>
-            <div id="misionDestinosItem" class="fact-item">
-              <div class="fact-icon">📍</div>
-              <div>
-                <strong>Destinos a visitar</strong>
-                <div id="misionDestinos" class="destinos-chips">
-                  <span class="destino-chip">Ciudad de Panamá</span>
-                  <span class="destino-chip">Canal de Panamá</span>
-                  <span class="destino-chip">Esclusas de Miraflores</span>
-                  <span class="destino-chip">Universidad Tecnológica de Panamá</span>
-                  <span class="destino-chip">Empresas de producción</span>
-                  <span class="destino-chip">Complejos logísticos y portuarios</span>
-                  <span class="destino-chip">Playa Blanca</span>
-                </div>
-              </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="misionDestinosShowcase" class="destinos-showcase" style="display:none;">
+        <div class="destinos-showcase-head">
+          <div>
+            <span class="section-tag" style="margin-bottom:6px;">🗺️ Itinerario de la Misión</span>
+            <h3 class="destinos-showcase-title">Destinos a visitar</h3>
+            <p class="destinos-showcase-sub">Toca cualquier parada para ver su descripción y foto en detalle.</p>
+          </div>
+          <div class="destinos-showcase-controls">
+            <span id="misionDestinosCount" class="destinos-count-pill">0 paradas</span>
+            <div class="destinos-scroll-btns">
+              <button id="btnDestinosPrev" type="button" class="destinos-nav-btn" aria-label="Destinos anteriores">&#8249;</button>
+              <button id="btnDestinosNext" type="button" class="destinos-nav-btn" aria-label="Siguientes destinos">&#8250;</button>
             </div>
           </div>
         </div>
+        <div id="misionDestinosGrid" class="destinos-cards-grid"></div>
       </div>
     </div>
   </section>
@@ -565,6 +568,25 @@
     </div>
   </div>
 
+  <!-- Modal Detalle de Destino a Visitar -->
+  <div id="destinoDetailModal" class="modal-backdrop">
+    <div class="modal-box destino-modal-box">
+      <button class="modal-close" data-close="destinoDetailModal" type="button" aria-label="Cerrar">&times;</button>
+      <div id="destinoModalMedia" class="destino-modal-media">
+        <img id="destinoModalImg" src="" alt="" referrerpolicy="no-referrer" style="display:none;" />
+        <div id="destinoModalFallback" class="destino-card-placeholder" style="display:none;">
+          <span id="destinoModalEmoji" class="destino-placeholder-emoji">📍</span>
+        </div>
+        <span id="destinoModalStopBadge" class="destino-stop-badge">Parada 01</span>
+      </div>
+      <div class="destino-modal-body">
+        <h3 id="destinoModalTitle"></h3>
+        <p id="destinoModalDesc"></p>
+        <button type="button" class="btn btn-primary" style="width:100%;" data-close="destinoDetailModal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Sorteo en Vivo (Elegir Boleta al Azar) -->
   <div id="rouletteModal" class="modal-backdrop">
     <div class="modal-box roulette-modal-box">
@@ -610,6 +632,8 @@
       icono: '📲',
       titulo: 'Grupo Día a Día',
       monto: 50000,
+      es_libre: false,
+      monto_texto: '',
       descripcion: 'Acceso al grupo exclusivo donde compartimos fotos, videos y avances diarios del viaje o campaña.',
       destacado: false,
       badge: ''
@@ -619,6 +643,8 @@
       icono: '🎁',
       titulo: 'Recuerdo de Panamá',
       monto: 100000,
+      es_libre: false,
+      monto_texto: '',
       descripcion: 'Un souvenir auténtico del viaje + acceso completo al grupo exclusivo Día a Día.',
       destacado: false,
       badge: ''
@@ -628,11 +654,41 @@
       icono: '☕',
       titulo: 'Café Geisha de Panamá',
       monto: 300000,
+      es_libre: false,
+      monto_texto: '',
       descripcion: 'Exclusivo café de especialidad Geisha de Panamá + acceso al grupo Día a Día.',
       destacado: true,
       badge: '⭐ Edición Especial'
+    },
+    {
+      id: 'demo-plan-libre',
+      icono: '✨',
+      titulo: 'Aporte Libre',
+      monto: 0,
+      es_libre: true,
+      monto_texto: 'Tú eliges',
+      descripcion: 'Apóyanos con el valor que nazca de tu corazón. Cada aporte, sin importar el monto, nos acerca un paso más a nuestra meta.',
+      destacado: false,
+      badge: ''
     }
   ];
+
+  const demoDestinations = (() => {
+    try {
+      const raw = (window.PANAMA_CONFIG && window.PANAMA_CONFIG.DEFAULTS && window.PANAMA_CONFIG.DEFAULTS.mision_destinos_json) || '[]';
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    } catch (e) {}
+    return [
+      { id: 'dest-1', titulo: 'Ciudad de Panamá', descripcion: 'Recorrido por la capital panameña, su moderno centro financiero, el Casco Antiguo y su papel como hub de negocios de América Latina.', foto_url: '' },
+      { id: 'dest-2', titulo: 'Canal de Panamá', descripcion: 'Una de las obras de ingeniería más importantes del mundo, pieza clave del comercio marítimo internacional y la logística global.', foto_url: '' },
+      { id: 'dest-3', titulo: 'Esclusas de Miraflores', descripcion: 'Observación directa de la operación de las esclusas y el tránsito de buques interoceánicos, junto con su centro de visitantes.', foto_url: '' },
+      { id: 'dest-4', titulo: 'Universidad Tecnológica de Panamá', descripcion: 'Intercambio académico con docentes, estudiantes y laboratorios de ingeniería en la institución tecnológica líder del país.', foto_url: '' },
+      { id: 'dest-5', titulo: 'Empresas de producción', descripcion: 'Visitas técnicas guiadas para conocer procesos productivos, automatización industrial y estándares internacionales de calidad.', foto_url: '' },
+      { id: 'dest-6', titulo: 'Complejos logísticos y portuarios', descripcion: 'Inmersión en operaciones portuarias, zonas francas y cadenas de suministro que conectan el Pacífico con el Atlántico.', foto_url: '' },
+      { id: 'dest-7', titulo: 'Playa Blanca', descripcion: 'Espacio de integración grupal y descanso frente al Pacífico panameño para cerrar con broche de oro la misión académica.', foto_url: '' }
+    ];
+  })();
 
   const demoConfig = window.PANAMA_CONFIG || {};
   const demoCouplePhoto = demoConfig.DEFAULT_COUPLE_PHOTO || 'img/cesar-nathaly-caribe.jpg';
@@ -1079,11 +1135,98 @@
     ).join('');
   }
 
+  function pickDemoDestinationEmoji(titulo) {
+    const t = String(titulo || '').toLowerCase();
+    if (/playa|mar|isla|bah[ií]a|costa/.test(t)) return '🏖️';
+    if (/canal|esclusa|miraflores|barco|b[uo]que/.test(t)) return '🚢';
+    if (/universidad|campus|utp|facultad|acad[eé]mic/.test(t)) return '🎓';
+    if (/puerto|portuari|log[ií]stic|zona franca|contene/.test(t)) return '⚓';
+    if (/empresa|producci|f[aá]brica|industri|planta/.test(t)) return '🏭';
+    if (/ciudad|capital|casco|centro|panam/.test(t)) return '🌆';
+    return '📍';
+  }
+
+  function renderDemoDestinations() {
+    const showcase = document.getElementById('misionDestinosShowcase');
+    const grid = document.getElementById('misionDestinosGrid');
+    const countEl = document.getElementById('misionDestinosCount');
+    if (!showcase || !grid) return;
+    if (!demoDestinations.length) {
+      showcase.style.display = 'none';
+      return;
+    }
+    if (countEl) countEl.textContent = demoDestinations.length + (demoDestinations.length === 1 ? ' parada' : ' paradas');
+    grid.innerHTML = demoDestinations.map((d, idx) => {
+      const stopNum = String(idx + 1).padStart(2, '0');
+      const tone = idx % 4;
+      const hasPhoto = Boolean(d.foto_url && d.foto_url.trim());
+      const mediaInner = hasPhoto
+        ? '<img class="destino-card-img" src="' + escapeHtml(d.foto_url) + '" alt="' + escapeHtml(d.titulo) + '" referrerpolicy="no-referrer" />' +
+          '<span class="destino-zoom-badge" aria-hidden="true">🔍 Ver</span>'
+        : '<div class="destino-card-placeholder destino-tone-' + tone + '">' +
+            '<span class="destino-placeholder-emoji" aria-hidden="true">' + pickDemoDestinationEmoji(d.titulo) + '</span>' +
+          '</div>';
+      return (
+        '<button type="button" class="destino-card" data-didx="' + idx + '" aria-label="Ver detalles de ' + escapeHtml(d.titulo) + '">' +
+          '<div class="destino-card-media">' +
+            mediaInner +
+            '<span class="destino-stop-badge">Parada ' + stopNum + '</span>' +
+          '</div>' +
+          '<div class="destino-card-body">' +
+            '<h4>' + escapeHtml(d.titulo) + '</h4>' +
+            '<p>' + escapeHtml(d.descripcion || 'Parada incluida en nuestro itinerario oficial.') + '</p>' +
+          '</div>' +
+        '</button>'
+      );
+    }).join('');
+    showcase.style.display = 'block';
+  }
+
+  function openDemoDestinoModal(idx) {
+    const d = demoDestinations[idx];
+    if (!d) return;
+    const stopNum = String(idx + 1).padStart(2, '0');
+    const imgEl = document.getElementById('destinoModalImg');
+    const fallbackEl = document.getElementById('destinoModalFallback');
+    const emojiEl = document.getElementById('destinoModalEmoji');
+    const badgeEl = document.getElementById('destinoModalStopBadge');
+    const titleEl = document.getElementById('destinoModalTitle');
+    const descEl = document.getElementById('destinoModalDesc');
+    if (badgeEl) badgeEl.textContent = 'Parada ' + stopNum;
+    if (titleEl) titleEl.textContent = d.titulo || '';
+    if (descEl) descEl.textContent = d.descripcion || 'Parada incluida en el itinerario oficial de la misión.';
+    if (d.foto_url && d.foto_url.trim()) {
+      if (imgEl) { imgEl.src = d.foto_url; imgEl.alt = d.titulo || ''; imgEl.style.display = 'block'; }
+      if (fallbackEl) fallbackEl.style.display = 'none';
+    } else {
+      if (imgEl) { imgEl.src = ''; imgEl.style.display = 'none'; }
+      if (fallbackEl) {
+        fallbackEl.className = 'destino-card-placeholder destino-tone-' + (idx % 4);
+        fallbackEl.style.display = 'flex';
+      }
+      if (emojiEl) emojiEl.textContent = pickDemoDestinationEmoji(d.titulo);
+    }
+    openModal('destinoDetailModal');
+  }
+
   function renderTiers() {
     const grid = document.getElementById('tiersGrid');
     const sel = document.getElementById('donCategory');
     if (grid) {
       grid.innerHTML = demoPlans.map((p) => {
+        const isFree = Boolean(p.es_libre || Number(p.monto || 0) <= 0);
+        if (isFree) {
+          return (
+            '<div class="tier-card tier-free' + (p.destacado ? ' featured' : '') + '">' +
+              (p.badge ? '<span class="tier-badge">' + escapeHtml(p.badge) + '</span>' : '') +
+              '<div class="tier-icon">' + escapeHtml(p.icono || '✨') + '</div>' +
+              '<h3>' + escapeHtml(p.titulo || 'Aporte Libre') + '</h3>' +
+              '<div class="tier-amount">' + escapeHtml(p.monto_texto || 'Tú eliges') + '</div>' +
+              '<p>' + escapeHtml(p.descripcion || '') + '</p>' +
+              '<button type="button" class="btn ' + (p.destacado ? 'btn-gold' : 'btn-primary') + ' btn-tier" data-amount="" data-cat="' + escapeHtml(p.titulo || 'Aporte Libre') + '">✨ Probar aporte libre</button>' +
+            '</div>'
+          );
+        }
         const amt = '$' + Number(p.monto).toLocaleString('es-CO');
         const cat = p.titulo + ' (' + amt + ')';
         return (
@@ -1096,20 +1239,17 @@
             '<button type="button" class="btn ' + (p.destacado ? 'btn-gold' : 'btn-primary') + ' btn-tier" data-amount="' + p.monto + '" data-cat="' + escapeHtml(cat) + '">Probar aporte ' + amt + '</button>' +
           '</div>'
         );
-      }).join('') +
-      '<div class="tier-card tier-free">' +
-        '<div class="tier-icon">✨</div>' +
-        '<h3>Aporte Libre</h3>' +
-        '<div class="tier-amount">Tú eliges</div>' +
-        '<p>Apóyanos con el valor que nazca de tu corazón. Cada aporte, sin importar el monto, nos acerca un paso más a nuestra meta.</p>' +
-        '<button id="btnCustomDonation" type="button" class="btn btn-primary btn-tier" data-amount="" data-cat="Aporte Libre">✨ Probar aporte libre</button>' +
-      '</div>';
+      }).join('');
     }
     if (sel) {
       sel.innerHTML = demoPlans.map((p) => {
+        if (p.es_libre || Number(p.monto || 0) <= 0) {
+          const lbl = p.titulo || 'Aporte Libre';
+          return '<option value="' + escapeHtml(lbl) + '">' + escapeHtml(lbl) + '</option>';
+        }
         const label = p.titulo + ' ($' + Number(p.monto).toLocaleString('es-CO') + ')';
         return '<option value="' + escapeHtml(label) + '">' + escapeHtml(label) + '</option>';
-      }).join('') + '<option value="Aporte Libre">Aporte Libre</option>';
+      }).join('');
     }
   }
 
@@ -1163,6 +1303,23 @@
       state.galleryIndex = Number(dot.dataset.gidx || 0);
       renderGallery();
     });
+
+    const destGrid = document.getElementById('misionDestinosGrid');
+    if (destGrid) {
+      destGrid.addEventListener('click', (e) => {
+        const card = e.target.closest('.destino-card');
+        if (!card) return;
+        openDemoDestinoModal(Number(card.dataset.didx || 0));
+      });
+    }
+    const btnDestPrev = document.getElementById('btnDestinosPrev');
+    const btnDestNext = document.getElementById('btnDestinosNext');
+    if (btnDestPrev && destGrid) {
+      btnDestPrev.addEventListener('click', () => destGrid.scrollBy({ left: -Math.max(260, destGrid.clientWidth * 0.8), behavior: 'smooth' }));
+    }
+    if (btnDestNext && destGrid) {
+      btnDestNext.addEventListener('click', () => destGrid.scrollBy({ left: Math.max(260, destGrid.clientWidth * 0.8), behavior: 'smooth' }));
+    }
 
     document.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));
@@ -1313,33 +1470,32 @@
     renderStats();
     renderTickets();
     renderTiers();
+    renderDemoDestinations();
     renderWinners();
     renderGallery();
     initEvents();
 
-    var navToggle = document.getElementById('navToggle');
-    var navMenu = document.getElementById('mobileNavMenu');
+    const navToggle = document.getElementById('navToggle');
+    const navMenu = document.getElementById('mobileNavMenu');
     if (navToggle && navMenu) {
       function closeMobileNav() {
         navMenu.classList.remove('is-open');
         navToggle.setAttribute('aria-expanded', 'false');
         navToggle.textContent = '☰';
       }
-      navToggle.addEventListener('click', function (e) {
+      navToggle.addEventListener('click', (e) => {
         e.stopPropagation();
-        var open = navMenu.classList.toggle('is-open');
+        const open = navMenu.classList.toggle('is-open');
         navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         navToggle.textContent = open ? '✕' : '☰';
       });
-      navMenu.querySelectorAll('a').forEach(function (a) {
-        a.addEventListener('click', closeMobileNav);
-      });
-      document.addEventListener('click', function (e) {
+      navMenu.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeMobileNav));
+      document.addEventListener('click', (e) => {
         if (navMenu.classList.contains('is-open') && !e.target.closest('.navbar')) {
           closeMobileNav();
         }
       });
-      document.addEventListener('keydown', function (e) {
+      document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') closeMobileNav();
       });
     }

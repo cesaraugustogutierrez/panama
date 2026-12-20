@@ -29,6 +29,7 @@
     tickets: [],
     gallery: [],
     winners: [],
+    destinos: [],
     galleryIndex: 0,
     winnerSlideIndex: {},
     stats: { totalBoletas: 0, disponibles: 0, reservadas: 0, vendidas: 0, porcentajeAvance: 0 },
@@ -999,16 +1000,201 @@
     el.style.display = visible ? (displayVal || '') : 'none';
   }
 
+  function getDefaultFreePlan() {
+    return {
+      id: 'plan-libre',
+      icono: '✨',
+      titulo: 'Aporte Libre',
+      monto: 0,
+      es_libre: true,
+      monto_texto: 'Tú eliges',
+      descripcion: 'Apóyanos con el valor que nazca de tu corazón. Cada aporte, sin importar el monto, nos acerca un paso más a nuestra meta.',
+      destacado: false,
+      badge: ''
+    };
+  }
+
+  function normalizeRewardPlan(p, idx) {
+    const montoNum = Number((p && p.monto) || 0);
+    const esLibre = Boolean((p && p.es_libre === true) || String((p && p.es_libre) || '').toLowerCase() === 'true' || montoNum <= 0);
+    return {
+      id: String((p && p.id) || ('plan-' + (idx + 1))).trim(),
+      icono: String((p && p.icono) || '✨').trim() || '✨',
+      titulo: String((p && p.titulo) || '').trim(),
+      monto: esLibre ? 0 : Math.max(0, Math.round(montoNum)),
+      es_libre: esLibre,
+      monto_texto: String((p && p.monto_texto) || '').trim() || (esLibre ? 'Tú eliges' : ''),
+      descripcion: String((p && p.descripcion) || '').trim(),
+      destacado: Boolean(p && p.destacado),
+      badge: String((p && p.badge) || '').trim()
+    };
+  }
+
   function parseRewardPlans(rawJson) {
     try {
       const parsed = JSON.parse(String(rawJson || '[]'));
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const hasEsLibreKey = parsed.some((p) => p && typeof p === 'object' && Object.prototype.hasOwnProperty.call(p, 'es_libre'));
+        const mapped = parsed.map((p, idx) => normalizeRewardPlan(p, idx));
+        if (!hasEsLibreKey && !mapped.some((p) => p.es_libre)) {
+          mapped.push(getDefaultFreePlan());
+        }
+        return mapped;
+      }
     } catch (e) {}
     try {
-      return JSON.parse(window.PANAMA_CONFIG.DEFAULTS.planes_aportes_json || '[]');
-    } catch (e2) {
-      return [];
+      const defs = JSON.parse(window.PANAMA_CONFIG.DEFAULTS.planes_aportes_json || '[]');
+      if (Array.isArray(defs) && defs.length > 0) {
+        return defs.map((p, idx) => normalizeRewardPlan(p, idx));
+      }
+    } catch (e2) {}
+    return [getDefaultFreePlan()];
+  }
+
+  function parseMissionDestinations(cfg, allowDefaultFallback) {
+    const normalizeList = (arr) => arr
+      .filter((item) => item && typeof item === 'object' && String(item.titulo || '').trim())
+      .map((item, idx) => ({
+        id: String(item.id || ('dest-' + (idx + 1))).trim(),
+        titulo: String(item.titulo || '').trim().slice(0, 120),
+        descripcion: String(item.descripcion || '').trim().slice(0, 500),
+        foto_url: String(item.foto_url || '').trim()
+      }));
+
+    if (cfg && cfg.mision_destinos_json !== undefined && String(cfg.mision_destinos_json).trim() !== '') {
+      try {
+        const parsed = JSON.parse(String(cfg.mision_destinos_json));
+        if (Array.isArray(parsed)) return normalizeList(parsed);
+      } catch (e) {}
     }
+
+    const getDefaultDestinos = () => {
+      try {
+        const parsed = JSON.parse(window.PANAMA_CONFIG.DEFAULTS.mision_destinos_json || '[]');
+        if (Array.isArray(parsed)) return normalizeList(parsed);
+      } catch (e) {}
+      return [];
+    };
+
+    if (cfg && cfg.mision_destinos && String(cfg.mision_destinos).trim()) {
+      const rawNames = String(cfg.mision_destinos).split(',').map((s) => s.trim()).filter(Boolean);
+      const defaults = allowDefaultFallback ? getDefaultDestinos() : [];
+      const defaultMap = {};
+      defaults.forEach((d) => { defaultMap[d.titulo.toLowerCase()] = d; });
+      return rawNames.map((name, idx) => {
+        const hit = defaultMap[name.toLowerCase()];
+        return {
+          id: hit ? hit.id : ('dest-leg-' + (idx + 1)),
+          titulo: name.slice(0, 120),
+          descripcion: hit ? hit.descripcion : '',
+          foto_url: hit ? hit.foto_url : ''
+        };
+      });
+    }
+
+    if (allowDefaultFallback) return getDefaultDestinos();
+    return [];
+  }
+
+  function pickDestinationEmoji(titulo) {
+    const t = String(titulo || '').toLowerCase();
+    if (/playa|mar|isla|bah[ií]a|costa/.test(t)) return '🏖️';
+    if (/canal|esclusa|miraflores|barco|b[uo]que/.test(t)) return '🚢';
+    if (/universidad|campus|utp|facultad|acad[eé]mic/.test(t)) return '🎓';
+    if (/puerto|portuari|log[ií]stic|zona franca|contene/.test(t)) return '⚓';
+    if (/empresa|producci|f[aá]brica|industri|planta/.test(t)) return '🏭';
+    if (/ciudad|capital|casco|centro|panam/.test(t)) return '🌆';
+    return '📍';
+  }
+
+  function renderMissionDestinations(destinos) {
+    const showcase = document.getElementById('misionDestinosShowcase');
+    const grid = document.getElementById('misionDestinosGrid');
+    const countEl = document.getElementById('misionDestinosCount');
+    if (!showcase || !grid) return;
+
+    const list = Array.isArray(destinos) ? destinos : [];
+    state.destinos = list;
+    if (list.length === 0) {
+      grid.innerHTML = '';
+      showcase.style.display = 'none';
+      return;
+    }
+
+    if (countEl) {
+      countEl.textContent = list.length + (list.length === 1 ? ' parada' : ' paradas');
+    }
+
+    grid.innerHTML = list.map((d, idx) => {
+      const stopNum = String(idx + 1).padStart(2, '0');
+      const tone = idx % 4;
+      const hasPhoto = Boolean(d.foto_url && d.foto_url.trim());
+      const mediaInner = hasPhoto
+        ? '<img class="destino-card-img" src="' + escapeHtml(d.foto_url) + '" alt="' + escapeHtml(d.titulo) + '" referrerpolicy="no-referrer" />' +
+          '<span class="destino-zoom-badge" aria-hidden="true">🔍 Ver</span>'
+        : '<div class="destino-card-placeholder destino-tone-' + tone + '">' +
+            '<span class="destino-placeholder-emoji" aria-hidden="true">' + pickDestinationEmoji(d.titulo) + '</span>' +
+          '</div>';
+      const descText = d.descripcion ? escapeHtml(d.descripcion) : 'Parada incluida en nuestro itinerario oficial.';
+      return (
+        '<button type="button" class="destino-card" data-didx="' + idx + '" aria-label="Ver detalles de ' + escapeHtml(d.titulo) + '">' +
+          '<div class="destino-card-media">' +
+            mediaInner +
+            '<span class="destino-stop-badge">Parada ' + stopNum + '</span>' +
+          '</div>' +
+          '<div class="destino-card-body">' +
+            '<h4>' + escapeHtml(d.titulo) + '</h4>' +
+            '<p>' + descText + '</p>' +
+          '</div>' +
+        '</button>'
+      );
+    }).join('');
+
+    let photoCursor = 0;
+    list.forEach((d) => {
+      if (d.foto_url && d.foto_url.trim()) {
+        const imgs = grid.querySelectorAll('.destino-card-img');
+        if (imgs[photoCursor]) applySafeImageSrc(imgs[photoCursor], d.foto_url);
+        photoCursor++;
+      }
+    });
+
+    showcase.style.display = 'block';
+  }
+
+  function openDestinoDetailModal(idx) {
+    const list = Array.isArray(state.destinos) ? state.destinos : [];
+    const d = list[idx];
+    if (!d) return;
+    const stopNum = String(idx + 1).padStart(2, '0');
+    const imgEl = document.getElementById('destinoModalImg');
+    const fallbackEl = document.getElementById('destinoModalFallback');
+    const emojiEl = document.getElementById('destinoModalEmoji');
+    const badgeEl = document.getElementById('destinoModalStopBadge');
+    const titleEl = document.getElementById('destinoModalTitle');
+    const descEl = document.getElementById('destinoModalDesc');
+    if (badgeEl) badgeEl.textContent = 'Parada ' + stopNum;
+    if (titleEl) titleEl.textContent = d.titulo || '';
+    if (descEl) descEl.textContent = d.descripcion || 'Parada incluida en el itinerario oficial de la misión.';
+    if (d.foto_url && d.foto_url.trim()) {
+      if (imgEl) {
+        applySafeImageSrc(imgEl, d.foto_url);
+        imgEl.alt = d.titulo || '';
+        imgEl.style.display = 'block';
+      }
+      if (fallbackEl) fallbackEl.style.display = 'none';
+    } else {
+      if (imgEl) {
+        applySafeImageSrc(imgEl, '');
+        imgEl.style.display = 'none';
+      }
+      if (fallbackEl) {
+        fallbackEl.className = 'destino-card-placeholder destino-tone-' + (idx % 4);
+        fallbackEl.style.display = 'flex';
+      }
+      if (emojiEl) emojiEl.textContent = pickDestinationEmoji(d.titulo);
+    }
+    openModal('destinoDetailModal');
   }
 
   function renderTiers() {
@@ -1017,17 +1203,35 @@
     if (!grid) return;
 
     const plans = parseRewardPlans(c.planes_aportes_json);
-    const isMaster = c.is_master_page !== false && c.is_master_page !== 'false';
     const wa = String(c.whatsapp_numero || '573188741217').replace(/\D/g, '');
     const disabledAttr = isCampaignReadOnly() ? ' disabled' : '';
 
     let html = plans.map(function (p) {
+      const isFree = Boolean(p.es_libre || Number(p.monto || 0) <= 0);
+      const featuredCls = p.destacado ? ' featured' : '';
+      const freeCls = isFree ? ' tier-free' : '';
+      const badgeHtml = p.badge ? '<span class="tier-badge">' + escapeHtml(p.badge) + '</span>' : '';
+      const btnCls = p.destacado ? 'btn-gold' : 'btn-primary';
+      if (isFree) {
+        const freeTitle = p.titulo || 'Aporte Libre';
+        const amtLabel = p.monto_texto || 'Tú eliges';
+        const btnText = freeTitle.toLowerCase() === 'aporte libre'
+          ? '✨ Registrar aporte libre'
+          : ('✨ Registrar ' + freeTitle.toLowerCase());
+        return (
+          '<div class="tier-card' + freeCls + featuredCls + '">' +
+            badgeHtml +
+            '<div class="tier-icon">' + escapeHtml(p.icono || '✨') + '</div>' +
+            '<h3>' + escapeHtml(freeTitle) + '</h3>' +
+            '<div class="tier-amount">' + escapeHtml(amtLabel) + '</div>' +
+            '<p>' + escapeHtml(p.descripcion || '') + '</p>' +
+            '<button type="button" class="btn ' + btnCls + ' btn-tier" data-amount="" data-cat="' + escapeHtml(freeTitle) + '"' + disabledAttr + '>' + escapeHtml(btnText) + '</button>' +
+          '</div>'
+        );
+      }
       const monto = Number(p.monto || 0);
       const montoFmt = '$' + monto.toLocaleString('es-CO');
       const catVal = (p.titulo || 'Plan') + ' (' + montoFmt + ')';
-      const featuredCls = p.destacado ? ' featured' : '';
-      const badgeHtml = p.badge ? '<span class="tier-badge">' + escapeHtml(p.badge) + '</span>' : '';
-      const btnCls = p.destacado ? 'btn-gold' : 'btn-primary';
       return (
         '<div class="tier-card' + featuredCls + '">' +
           badgeHtml +
@@ -1039,15 +1243,6 @@
         '</div>'
       );
     }).join('');
-
-    html +=
-      '<div class="tier-card tier-free">' +
-        '<div class="tier-icon">✨</div>' +
-        '<h3>Aporte Libre</h3>' +
-        '<div class="tier-amount">Tú eliges</div>' +
-        '<p>Apóyanos con el valor que nazca de tu corazón. Cada aporte, sin importar el monto, nos acerca un paso más a nuestra meta.</p>' +
-        '<button id="btnCustomDonation" type="button" class="btn btn-primary btn-tier" data-amount="" data-cat="Aporte Libre"' + disabledAttr + '>✨ Registrar aporte libre</button>' +
-      '</div>';
 
     if (c.sec_patrocinador_plan === 'true' && c.patrocinador_titulo) {
       const spBadge = c.patrocinador_badge || '📱 Patrocinador Oficial';
@@ -1080,12 +1275,19 @@
 
     const sel = document.getElementById('donCategory');
     if (sel) {
+      let hasFreeOpt = false;
       let opts = plans.map(function (p) {
+        const isFree = Boolean(p.es_libre || Number(p.monto || 0) <= 0);
+        if (isFree) {
+          hasFreeOpt = true;
+          const freeLabel = p.titulo || 'Aporte Libre';
+          return '<option value="' + escapeHtml(freeLabel) + '">' + escapeHtml(freeLabel) + '</option>';
+        }
         const montoFmt = '$' + Number(p.monto || 0).toLocaleString('es-CO');
         const label = (p.titulo || 'Plan') + ' (' + montoFmt + ')';
         return '<option value="' + escapeHtml(label) + '">' + escapeHtml(label) + '</option>';
       }).join('');
-      opts += '<option value="Aporte Libre">Aporte Libre</option>';
+      if (!hasFreeOpt) opts += '<option value="Aporte Libre">Aporte Libre</option>';
       sel.innerHTML = opts;
     }
   }
@@ -1123,8 +1325,30 @@
 
     document.getElementById('heroTitle').textContent = c.titulo_hero || d.titulo_hero;
     document.getElementById('heroSubtitle').textContent = c.subtitulo_hero || d.subtitulo_hero;
-    document.getElementById('ticketPriceDisplay').textContent = formatCOP(c.precio_boleta || 50000);
-    document.getElementById('ticketBonusNote').textContent = c.info_sorteo || '';
+    const bTag = document.getElementById('boletasTag');
+    const bTitle = document.getElementById('boletasTitle');
+    const bSub = document.getElementById('boletasSubtitle');
+    const bPriceLbl = document.getElementById('ticketPriceLabel');
+    if (bTag) bTag.textContent = c.boletas_tag || d.boletas_tag || 'Apóyanos con tu boleta';
+    if (bTitle) bTitle.textContent = c.boletas_titulo || d.boletas_titulo || 'Elige tu boleta de la suerte';
+    if (bSub) {
+      const subTxt = c.boletas_subtitulo !== undefined && String(c.boletas_subtitulo).trim() !== ''
+        ? String(c.boletas_subtitulo).trim()
+        : (d.boletas_subtitulo || '');
+      bSub.textContent = subTxt;
+      bSub.style.display = subTxt ? '' : 'none';
+    }
+    if (bPriceLbl) {
+      const lblTxt = String(c.boletas_precio_label || d.boletas_precio_label || 'Valor de cada boleta:').trim();
+      bPriceLbl.textContent = lblTxt + ' ';
+    }
+    document.getElementById('ticketPriceDisplay').textContent = formatCOP(c.precio_boleta || 40000);
+    const bonusEl = document.getElementById('ticketBonusNote');
+    if (bonusEl) {
+      const bonusTxt = c.info_sorteo !== undefined ? String(c.info_sorteo).trim() : (d.info_sorteo || '');
+      bonusEl.textContent = bonusTxt;
+      bonusEl.style.display = bonusTxt ? '' : 'none';
+    }
 
     const rawNequiInput = String(c.nequi_numero != null ? c.nequi_numero : (isMaster ? '3188741217' : '')).trim();
     const rawNequiStr = /^x[\sx]*$/i.test(rawNequiInput) ? '' : rawNequiInput;
@@ -1381,21 +1605,8 @@
     document.getElementById('misionDuracion').textContent = c.mision_duracion || d.mision_duracion;
     document.getElementById('misionEnfoque').textContent = c.mision_enfoque || d.mision_enfoque;
 
-    const destinosItem = document.getElementById('misionDestinosItem');
-    const destinosContainer = document.getElementById('misionDestinos');
-    if (destinosItem && destinosContainer) {
-      const rawDestinos = c.mision_destinos != null ? String(c.mision_destinos) : (d.mision_destinos || '');
-      const destinosList = rawDestinos.split(',').map((s) => s.trim()).filter(Boolean);
-      if (destinosList.length > 0) {
-        destinosContainer.innerHTML = destinosList
-          .map((item) => '<span class="destino-chip">' + escapeHtml(item) + '</span>')
-          .join('');
-        destinosItem.style.display = 'flex';
-      } else {
-        destinosContainer.innerHTML = '';
-        destinosItem.style.display = 'none';
-      }
-    }
+    const isPanamaCamp = !c.campaign_id || c.campaign_id === 'panama-uniajc-2027';
+    renderMissionDestinations(parseMissionDestinations(c, isMaster || isPanamaCamp));
 
     // Términos y Condiciones
     document.getElementById('termsTitle').textContent = c.terminos_titulo || d.terminos_titulo;
@@ -1732,6 +1943,28 @@
           state.winnerSlideIndex[id] = Number(dot.dataset.widx || 0);
           renderWinners();
         }
+      });
+    }
+
+    // Destinos a visitar: tarjetas interactivas y botones de carrusel
+    const destinosGridEl = document.getElementById('misionDestinosGrid');
+    if (destinosGridEl) {
+      destinosGridEl.addEventListener('click', (e) => {
+        const card = e.target.closest('.destino-card');
+        if (!card) return;
+        openDestinoDetailModal(Number(card.dataset.didx || 0));
+      });
+    }
+    const btnDestPrev = document.getElementById('btnDestinosPrev');
+    const btnDestNext = document.getElementById('btnDestinosNext');
+    if (btnDestPrev && destinosGridEl) {
+      btnDestPrev.addEventListener('click', () => {
+        destinosGridEl.scrollBy({ left: -Math.max(260, destinosGridEl.clientWidth * 0.8), behavior: 'smooth' });
+      });
+    }
+    if (btnDestNext && destinosGridEl) {
+      btnDestNext.addEventListener('click', () => {
+        destinosGridEl.scrollBy({ left: Math.max(260, destinosGridEl.clientWidth * 0.8), behavior: 'smooth' });
       });
     }
 

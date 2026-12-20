@@ -583,7 +583,7 @@
           <!-- 1. Boletas y Secciones -->
           <div class="card-panel">
             <h3>🎟️ 1. Boletería Base y Secciones Visibles</h3>
-            <div class="form-grid-3">
+            <div class="form-grid-2">
               <div class="form-group">
                 <label for="tplMetaDinero">Meta total de la movilidad / viaje por persona (COP)</label>
                 <input id="tplMetaDinero" class="form-control" type="number" min="0" step="50000" placeholder="Ej. 4500000" />
@@ -593,11 +593,36 @@
               </div>
               <div class="form-group">
                 <label for="tplPrecioBoleta">Valor oficial por boleta (COP)</label>
-                <input id="tplPrecioBoleta" class="form-control" type="number" min="1000" step="1000" placeholder="Ej. 50000" />
+                <input id="tplPrecioBoleta" class="form-control" type="number" min="1000" step="1000" placeholder="Ej. 40000" />
+                <small style="color:var(--text-muted);font-size:0.78rem;display:block;margin-top:4px;">
+                  Precio que se muestra automáticamente en el tablero público y se bloquea en las cuentas de estudiantes.
+                </small>
+              </div>
+            </div>
+
+            <div class="tpl-section-box" style="margin-bottom:16px;">
+              <h4>🎟️ Textos de la sección "Apóyanos con tu boleta"</h4>
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="tplBoletasTag">Etiqueta superior (ej. Apóyanos con tu boleta)</label>
+                  <input id="tplBoletasTag" class="form-control" type="text" placeholder="Ej. Apóyanos con tu boleta" />
+                </div>
+                <div class="form-group">
+                  <label for="tplBoletasTitulo">Título principal (ej. Elige tu boleta de la suerte)</label>
+                  <input id="tplBoletasTitulo" class="form-control" type="text" placeholder="Ej. Elige tu boleta de la suerte" />
+                </div>
               </div>
               <div class="form-group">
-                <label for="tplInfoSorteo">Nota del sorteo / oportunidades</label>
-                <input id="tplInfoSorteo" class="form-control" type="text" placeholder="Ej. 2 oportunidades de 4 cifras..." />
+                <label for="tplBoletasSubtitulo">Descripción / instrucciones del tablero de boletas</label>
+                <textarea id="tplBoletasSubtitulo" class="form-control" rows="3" placeholder="Ej. Cada boleta cuenta con 3 oportunidades de números de 4 cifras. Haz clic en una boleta gris (disponible) para reservarla..."></textarea>
+              </div>
+              <div class="form-group">
+                <label for="tplBoletasPrecioLabel">Etiqueta junto al valor (ej. Valor de cada boleta:)</label>
+                <input id="tplBoletasPrecioLabel" class="form-control" type="text" placeholder="Ej. Valor de cada boleta:" />
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="tplInfoSorteo">Texto junto al valor de la boleta (premio, oportunidades y fecha del sorteo)</label>
+                <textarea id="tplInfoSorteo" class="form-control" rows="3" placeholder="Ej. Gran Rifa: Tiquetes a San Andrés · 3 oportunidades de ganar · Fecha y lotería..."></textarea>
               </div>
             </div>
 
@@ -793,15 +818,13 @@
           <!-- 4. Textos Crowdfunding (los planes editables van en card separada justo debajo para no anidar forms) -->
           <div class="card-panel">
             <h3>💜 4. Encabezado de Crowdfunding y Aportes Voluntarios</h3>
-            <div class="form-grid-2">
-              <div class="form-group">
-                <label for="tplAportesTitulo">Título de sección Aportes</label>
-                <input id="tplAportesTitulo" class="form-control" type="text" placeholder="Ej. ¿Quieres apoyarnos sin comprar boleta?" />
-              </div>
-              <div class="form-group">
-                <label for="tplAportesSubtitulo">Subtítulo de sección Aportes</label>
-                <input id="tplAportesSubtitulo" class="form-control" type="text" placeholder="Describe cómo apoyarte con aportes..." />
-              </div>
+            <div class="form-group">
+              <label for="tplAportesTitulo">Título de sección Aportes</label>
+              <input id="tplAportesTitulo" class="form-control" type="text" placeholder="Ej. ¿Quieres apoyarnos sin comprar boleta?" />
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="tplAportesSubtitulo">Subtítulo de sección Aportes</label>
+              <textarea id="tplAportesSubtitulo" class="form-control" rows="4" placeholder="Describe cómo apoyarte con aportes voluntarios y qué recompensas recibirán..."></textarea>
             </div>
           </div>
 
@@ -860,9 +883,48 @@
                 <input id="tplMisionEnfoque" class="form-control" type="text" />
               </div>
             </div>
-            <div class="form-group">
-              <label for="tplMisionDestinos">Destinos a visitar (separados por coma)</label>
-              <textarea id="tplMisionDestinos" class="form-control" rows="2" placeholder="Ej. Ciudad de Panamá, Canal de Panamá, Esclusas de Miraflores, Playa Blanca"></textarea>
+            <div class="tpl-section-box destinos-admin-box">
+              <h4>📍 Destinos a visitar (título, descripción y foto)</h4>
+              <p class="destinos-admin-hint">
+                Cada destino se mostrará en la página pública como una tarjeta visual atractiva (con foto si la subes, o portada ilustrada automática si lo dejas sin foto). Puedes agregar, editar, reordenar o eliminar paradas del viaje.
+              </p>
+
+              <div id="destinoEditorBox" class="destino-editor-box">
+                <input type="hidden" id="destEditId" value="" />
+                <div class="plane-upload-grid">
+                  <div class="sponsor-logo-preview-box destino-preview-box">
+                    <img id="destPhotoPreview" src="" alt="Foto destino" referrerpolicy="no-referrer" style="display:none;" />
+                    <span id="destPhotoPlaceholder" style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:10px;">Sin foto (usará tarjeta visual)</span>
+                  </div>
+                  <div>
+                    <div class="form-group">
+                      <label for="destPhotoFile">Foto del destino (JPG / PNG / WebP — opcional)</label>
+                      <input id="destPhotoFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" />
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                      <button id="btnUploadDestPhoto" type="button" class="btn btn-gold btn-sm">⬆️ Subir foto</button>
+                      <button id="btnClearDestPhoto" type="button" class="btn btn-ghost btn-sm">Quitar foto</button>
+                    </div>
+                    <input id="destPhotoUrl" class="form-control" type="url" placeholder="O pega una URL directa de foto (https://...)" />
+                  </div>
+                </div>
+
+                <div class="form-group" style="margin-top:14px;">
+                  <label for="destTitulo">Título del destino / lugar *</label>
+                  <input id="destTitulo" class="form-control" type="text" maxlength="120" placeholder="Ej. Canal de Panamá — Esclusas de Miraflores" />
+                </div>
+                <div class="form-group">
+                  <label for="destDescripcion">Descripción del destino</label>
+                  <textarea id="destDescripcion" class="form-control" rows="3" maxlength="500" placeholder="Describe qué conocerán o vivirán en este destino..."></textarea>
+                </div>
+
+                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                  <button id="btnSaveDestino" type="button" class="btn btn-primary">➕ Agregar destino</button>
+                  <button id="btnCancelDestinoEdit" type="button" class="btn btn-ghost" style="display:none;">Cancelar edición</button>
+                </div>
+              </div>
+
+              <div id="adminDestinosList" class="destinos-admin-list"></div>
             </div>
           </div>
 
@@ -949,11 +1011,15 @@
               </div>
               <div class="form-group">
                 <label for="planTitulo">Título del plan</label>
-                <input id="planTitulo" class="form-control" type="text" required placeholder="Ej. Café Geisha de Panamá" />
+                <input id="planTitulo" class="form-control" type="text" required placeholder="Ej. Café Geisha de Panamá o Aporte Libre" />
               </div>
-              <div class="form-group">
+              <div id="planMontoGroup" class="form-group">
                 <label for="planMonto">Monto (COP)</label>
                 <input id="planMonto" class="form-control" type="number" min="1000" step="1000" required placeholder="Ej. 50000" />
+              </div>
+              <div id="planMontoTextoGroup" class="form-group" style="display:none;">
+                <label for="planMontoTexto">Texto visible en lugar del precio</label>
+                <input id="planMontoTexto" class="form-control" type="text" maxlength="40" placeholder="Ej. Tú eliges" value="Tú eliges" />
               </div>
             </div>
             <div class="form-grid-2">
@@ -961,7 +1027,11 @@
                 <label for="planBadge">Etiqueta superior (opcional)</label>
                 <input id="planBadge" class="form-control" type="text" placeholder="Ej. ⭐ Edición Especial" />
               </div>
-              <div class="form-group" style="display:flex;align-items:center;padding-top:22px;">
+              <div class="form-group" style="display:flex;flex-direction:column;justify-content:center;gap:8px;padding-top:16px;">
+                <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+                  <input id="planEsLibre" type="checkbox" />
+                  <span>✨ Aporte libre / voluntario (el visitante elige el monto)</span>
+                </label>
                 <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
                   <input id="planDestacado" type="checkbox" />
                   <span>Resaltar tarjeta con borde dorado</span>
@@ -970,7 +1040,7 @@
             </div>
             <div class="form-group">
               <label for="planDesc">Descripción / Recompensa</label>
-              <textarea id="planDesc" class="form-control" rows="2" required placeholder="Describe qué incluye este aporte..."></textarea>
+              <textarea id="planDesc" class="form-control" rows="3" required placeholder="Describe qué incluye este aporte..."></textarea>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <button id="btnSavePlan" type="submit" class="btn btn-primary">💾 Guardar plan</button>
