@@ -449,7 +449,41 @@
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
-  async function handleShareTicketsWhatsApp(btn) {
+  let activeShareData = { blob: null, objectUrl: '', msg: '', now: null };
+
+  function isMobileShareDevice() {
+    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  }
+
+  function setShareModalStatus(kind, text) {
+    const el = document.getElementById('shareModalStatus');
+    if (!el) return;
+    if (!text) {
+      el.style.display = 'none';
+      el.className = 'share-modal-status';
+      el.textContent = '';
+      return;
+    }
+    el.className = 'share-modal-status ' + (kind === 'warn' ? 'is-warn' : 'is-ok');
+    el.textContent = text;
+    el.style.display = 'block';
+  }
+
+  async function copyPngBlobToClipboard(blob) {
+    if (!blob) return { ok: false };
+    if (!navigator.clipboard || typeof navigator.clipboard.write !== 'function' || typeof ClipboardItem === 'undefined') {
+      return { ok: false };
+    }
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false };
+    }
+  }
+
+  async function openShareTicketsModal(btn) {
     const allTickets = Array.isArray(state.tickets) ? state.tickets : [];
     if (allTickets.length === 0) {
       showToast('No hay boletas cargadas para compartir en este momento.');
@@ -476,73 +510,122 @@
       const msg = buildShareTicketsWhatsAppMessage(counts, now, shareUrl);
       const canvas = renderTicketsBoardCanvas(allTickets, counts, now, shareUrl);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) throw new Error('No se pudo generar la imagen de boletas.');
+      if (!blob) throw new Error('No se pudo generar la imagen del tablero.');
 
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
-        (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-
-      if (isMobile && typeof File !== 'undefined' && navigator.share && navigator.canShare) {
-        const file = new File([blob], 'tablero-boletas.png', { type: 'image/png' });
-        if (navigator.canShare({ files: [file] })) {
-          try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              await navigator.clipboard.writeText(msg);
-            }
-          } catch (e) {}
-          try {
-            await navigator.share({
-              files: [file],
-              title: 'Tablero de boletas',
-              text: msg
-            });
-            showToast('✅ Lista compartida. (Si WhatsApp no pegó el texto, ya está copiado para pegarlo)', 6500);
-            return;
-          } catch (shareErr) {
-            if (shareErr && shareErr.name === 'AbortError') return;
-          }
-        }
+      if (activeShareData.objectUrl) {
+        try { URL.revokeObjectURL(activeShareData.objectUrl); } catch (e) {}
       }
+      const objectUrl = URL.createObjectURL(blob);
+      activeShareData = { blob, objectUrl, msg, now };
 
-      // En PC (y respaldo si no aplica share nativo): copiar primero la imagen al portapapeles
-      let imageCopied = false;
-      if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem !== 'undefined') {
-        try {
-          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-          imageCopied = true;
-        } catch (clipErr) {
-          imageCopied = false;
-        }
+      const imgEl = document.getElementById('sharePreviewImg');
+      if (imgEl) imgEl.src = objectUrl;
+      const msgEl = document.getElementById('shareMessagePreview');
+      if (msgEl) msgEl.textContent = msg;
+      const hintEl = document.getElementById('shareModalHint');
+      if (hintEl) {
+        hintEl.innerHTML = isMobileShareDevice()
+          ? 'Revisa la imagen del tablero. Al tocar <strong>Compartir en WhatsApp</strong> se abrirá el menú de tu celular con la foto lista para enviar (y el texto se copia de respaldo).'
+          : 'Revisa la imagen del tablero. Al tocar <strong>Compartir en WhatsApp</strong> se copia al portapapeles para pegar con <strong>Ctrl + V</strong>, o puedes descargarla.';
       }
-
-      if (!imageCopied) {
-        downloadCanvasBlob(blob, now);
-      }
-
-      const waUrl = 'https://wa.me/?text=' + encodeURIComponent(msg);
-      const waWin = window.open(waUrl, '_blank', 'noopener,noreferrer');
-      if (!waWin) {
-        showToast(
-          imageCopied
-            ? '✅ Imagen copiada. Permite ventanas emergentes o abre WhatsApp y pega con Ctrl + V.'
-            : '📥 Imagen descargada. Permite ventanas emergentes para abrir WhatsApp con el mensaje.',
-          6500
-        );
-        return;
-      }
-
-      showToast(
-        imageCopied
-          ? '✅ ¡Imagen copiada al portapapeles! En el chat de WhatsApp presiona Ctrl + V para pegar la imagen junto al mensaje.'
-          : '📥 Imagen descargada y WhatsApp abierto con el mensaje. Adjunta la imagen descargada en el chat.',
-        6500
-      );
+      setShareModalStatus('', '');
+      openModal('shareTicketsModal');
     } catch (err) {
-      showToast((err && err.message) ? err.message : 'No se pudo compartir la lista de boletas.');
+      showToast((err && err.message) ? err.message : 'No se pudo generar la vista previa del tablero.');
     } finally {
       if (btn) {
         btn.disabled = false;
         btn.textContent = originalText || '📲 Compartir por WhatsApp';
       }
+    }
+  }
+
+  async function shareModalOpenWhatsApp() {
+    if (!activeShareData.blob) return;
+
+    if (isMobileShareDevice() && typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+      const file = new File([activeShareData.blob], 'tablero-boletas.png', { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(activeShareData.msg).catch(() => {});
+          }
+        } catch (e) {}
+        try {
+          await navigator.share({
+            files: [file],
+            title: 'Tablero de boletas',
+            text: activeShareData.msg
+          });
+          setShareModalStatus('ok', '✅ Tablero compartido. Si WhatsApp no pegó el texto, ya está copiado para pegarlo.');
+          return;
+        } catch (shareErr) {
+          if (shareErr && shareErr.name === 'AbortError') return;
+        }
+      }
+    }
+
+    // Copiar de forma síncrona dentro del gesto del clic (sin await previo)
+    const clipPromise = copyPngBlobToClipboard(activeShareData.blob);
+    const clipRes = await clipPromise;
+    if (!clipRes.ok) {
+      downloadCanvasBlob(activeShareData.blob, activeShareData.now || new Date());
+    }
+
+    const waUrl = 'https://wa.me/?text=' + encodeURIComponent(activeShareData.msg);
+    const waWin = window.open(waUrl, '_blank', 'noopener,noreferrer');
+    if (!waWin) {
+      const msgStatus = clipRes.ok
+        ? '✅ Imagen copiada al portapapeles. Permite ventanas emergentes o abre WhatsApp y pega con Ctrl + V.'
+        : '📥 Imagen descargada (el navegador bloqueó el portapapeles). Permite ventanas emergentes para abrir WhatsApp.';
+      setShareModalStatus(clipRes.ok ? 'ok' : 'warn', msgStatus);
+      showToast(msgStatus, 6500);
+      return;
+    }
+
+    const msgStatus = clipRes.ok
+      ? '✅ ¡Imagen copiada al portapapeles! En el chat de WhatsApp presiona Ctrl + V para pegarla junto al mensaje.'
+      : '📥 Tu navegador bloqueó copiar imágenes, así que descargamos el PNG. Adjúntalo en WhatsApp junto al mensaje.';
+    setShareModalStatus(clipRes.ok ? 'ok' : 'warn', msgStatus);
+    showToast(msgStatus, 6500);
+  }
+
+  async function shareModalCopyImage() {
+    if (!activeShareData.blob) return;
+    const clipRes = await copyPngBlobToClipboard(activeShareData.blob);
+    if (clipRes.ok) {
+      const text = '✅ ¡Imagen copiada al portapapeles! Pégala en WhatsApp con Ctrl + V.';
+      setShareModalStatus('ok', text);
+      showToast(text, 5000);
+    } else {
+      const text = '⚠️ Tu navegador bloqueó copiar imágenes al portapapeles (verifica estar en https://rifity.cesargutierrez.app y no en vista embebida). Usa "Descargar imagen".';
+      setShareModalStatus('warn', text);
+      showToast(text, 6500);
+    }
+  }
+
+  function shareModalDownloadImage() {
+    if (!activeShareData.blob) return;
+    downloadCanvasBlob(activeShareData.blob, activeShareData.now || new Date());
+    const text = '💾 Imagen descargada. Ya puedes adjuntarla en WhatsApp o subirla a tus Estados.';
+    setShareModalStatus('ok', text);
+    showToast(text, 5000);
+  }
+
+  async function shareModalCopyText(e) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (!activeShareData.msg) return;
+    try {
+      await navigator.clipboard.writeText(activeShareData.msg);
+      const text = '✅ Mensaje de WhatsApp copiado al portapapeles.';
+      setShareModalStatus('ok', text);
+      showToast(text, 4000);
+    } catch (err) {
+      const text = '⚠️ No se pudo copiar el texto automáticamente. Ábrelo y selecciónalo manualmente.';
+      setShareModalStatus('warn', text);
     }
   }
 
@@ -1347,7 +1430,23 @@
 
     const btnShareWa = document.getElementById('btnShareTicketsWa');
     if (btnShareWa) {
-      btnShareWa.addEventListener('click', () => handleShareTicketsWhatsApp(btnShareWa));
+      btnShareWa.addEventListener('click', () => openShareTicketsModal(btnShareWa));
+    }
+    const btnShareModalWa = document.getElementById('btnShareModalWhatsApp');
+    if (btnShareModalWa) {
+      btnShareModalWa.addEventListener('click', shareModalOpenWhatsApp);
+    }
+    const btnShareModalCopyImg = document.getElementById('btnShareModalCopyImg');
+    if (btnShareModalCopyImg) {
+      btnShareModalCopyImg.addEventListener('click', shareModalCopyImage);
+    }
+    const btnShareModalDownload = document.getElementById('btnShareModalDownload');
+    if (btnShareModalDownload) {
+      btnShareModalDownload.addEventListener('click', shareModalDownloadImage);
+    }
+    const btnShareModalCopyText = document.getElementById('btnShareModalCopyText');
+    if (btnShareModalCopyText) {
+      btnShareModalCopyText.addEventListener('click', shareModalCopyText);
     }
 
     // Clic en cualquier boleta de la cuadrícula

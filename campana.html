@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=20261219b" />
 </head>
 <body>
 
@@ -539,11 +539,49 @@
     </div>
   </div>
 
+  <!-- Modal Vista Previa Compartir Tablero por WhatsApp -->
+  <div id="shareTicketsModal" class="modal-backdrop">
+    <div class="modal-box share-modal-box">
+      <button class="modal-close" data-close="shareTicketsModal">&times;</button>
+      <span class="section-tag">📲 Compartir Tablero</span>
+      <h3 style="margin:6px 0 4px;color:var(--uniajc-navy);">Vista previa para WhatsApp</h3>
+      <p id="shareModalHint" class="share-modal-hint">
+        Revisa la imagen generada. En PC se copia al portapapeles para pegar con <strong>Ctrl + V</strong> en WhatsApp, o puedes descargarla.
+      </p>
+
+      <div class="share-preview-frame">
+        <img id="sharePreviewImg" alt="Vista previa del tablero de boletas" />
+      </div>
+
+      <div id="shareModalStatus" class="share-modal-status" style="display:none;"></div>
+
+      <div class="share-modal-actions">
+        <button type="button" id="btnShareModalWhatsApp" class="btn-share-wa share-action-primary">
+          📲 Compartir en WhatsApp
+        </button>
+        <button type="button" id="btnShareModalCopyImg" class="btn btn-primary share-action-btn">
+          📋 Copiar imagen
+        </button>
+        <button type="button" id="btnShareModalDownload" class="btn btn-ghost share-action-btn">
+          💾 Descargar imagen
+        </button>
+      </div>
+
+      <details class="share-msg-details">
+        <summary>
+          <span>📝 Ver mensaje de WhatsApp</span>
+          <button type="button" id="btnShareModalCopyText" class="share-copy-text-btn">Copiar texto</button>
+        </summary>
+        <pre id="shareMessagePreview" class="share-msg-pre"></pre>
+      </details>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
   <script src="js/map.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/app.js?v=20261219b"></script>
 </body>
 </html>

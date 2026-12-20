@@ -555,6 +555,112 @@ section.section-alt {
   cursor: wait;
 }
 
+.share-modal-box {
+  width: min(620px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.share-modal-hint {
+  margin: 0 0 12px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.share-preview-frame {
+  background: #F1F5F9;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+.share-preview-frame img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+}
+.share-modal-status {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+  line-height: 1.4;
+}
+.share-modal-status.is-ok {
+  background: #DCFCE7;
+  color: #166534;
+  border: 1px solid #86EFAC;
+}
+.share-modal-status.is-warn {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FCD34D;
+}
+.share-modal-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.share-action-primary {
+  grid-column: 1 / -1;
+  padding: 12px 16px;
+  font-size: 0.95rem;
+}
+.share-action-btn {
+  width: 100%;
+  justify-content: center;
+}
+.share-msg-details {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #F8FAFC;
+  padding: 8px 12px;
+}
+.share-msg-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--uniajc-navy);
+  list-style: none;
+}
+.share-msg-details summary::-webkit-details-marker {
+  display: none;
+}
+.share-copy-text-btn {
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: #FFFFFF;
+  color: var(--uniajc-blue);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.share-copy-text-btn:hover {
+  background: #EFF6FF;
+}
+.share-msg-pre {
+  margin: 10px 0 2px;
+  padding: 10px;
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  color: var(--text-main);
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.45;
+}
+
 .ticket-price-banner {
   display: flex;
   flex-wrap: wrap;
@@ -1758,6 +1864,12 @@ footer {
     width: 100%;
     min-height: 44px;
     font-size: 0.9rem;
+  }
+  .share-modal-actions {
+    grid-template-columns: 1fr;
+  }
+  .share-preview-frame {
+    max-height: 270px;
   }
   .ticket-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
