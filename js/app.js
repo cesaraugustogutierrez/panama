@@ -572,7 +572,7 @@
       downloadCanvasBlob(activeShareData.blob, activeShareData.now || new Date());
     }
 
-    const waUrl = 'https://wa.me/?text=' + encodeURIComponent(activeShareData.msg);
+    const waUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(activeShareData.msg);
     const waWin = window.open(waUrl, '_blank', 'noopener,noreferrer');
     if (!waWin) {
       const msgStatus = clipRes.ok
