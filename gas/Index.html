@@ -246,9 +246,6 @@
             <span class="nequi-box-kicker">💳 Medios oficiales para tu aporte</span>
             <div id="nequiHolderDisplay" class="nequi-holder">Titular: —</div>
           </div>
-          <div class="nequi-primary-actions">
-            <button id="btnCustomDonation" type="button" class="btn btn-gold">✨ Registrar aporte libre</button>
-          </div>
         </div>
 
         <div id="paymentMethodsRow" class="payment-methods-row">
@@ -327,6 +324,21 @@
               <div>
                 <strong>Enfoque académico</strong>
                 <span id="misionEnfoque">Innovación global, logística internacional, Canal de Panamá y visitas empresariales</span>
+              </div>
+            </div>
+            <div id="misionDestinosItem" class="fact-item">
+              <div class="fact-icon">📍</div>
+              <div>
+                <strong>Destinos a visitar</strong>
+                <div id="misionDestinos" class="destinos-chips">
+                  <span class="destino-chip">Ciudad de Panamá</span>
+                  <span class="destino-chip">Canal de Panamá</span>
+                  <span class="destino-chip">Esclusas de Miraflores</span>
+                  <span class="destino-chip">Universidad Tecnológica de Panamá</span>
+                  <span class="destino-chip">Empresas de producción</span>
+                  <span class="destino-chip">Complejos logísticos y portuarios</span>
+                  <span class="destino-chip">Playa Blanca</span>
+                </div>
               </div>
             </div>
           </div>
@@ -576,6 +588,24 @@
         </summary>
         <pre id="shareMessagePreview" class="share-msg-pre"></pre>
       </details>
+    </div>
+  </div>
+
+  <!-- Modal Sorteo en Vivo (Elegir Boleta al Azar) -->
+  <div id="rouletteModal" class="modal-backdrop">
+    <div class="modal-box roulette-modal-box">
+      <button class="modal-close" id="btnCloseRouletteModal" type="button" aria-label="Cerrar">&times;</button>
+      <div class="roulette-header">
+        <span class="roulette-tag">🎰 Sorteo en Vivo</span>
+        <h3 id="rouletteTitle">Buscando tu boleta de la suerte...</h3>
+        <p id="roulettePhaseLabel" class="roulette-phase-label">Vuelta 1 · Recorrido descendente</p>
+      </div>
+      <div id="rouletteDisplay" class="roulette-display">
+        <span id="rouletteDisplayKicker" class="roulette-display-kicker">BOLETA EN TURNO</span>
+        <div id="rouletteDisplayNums" class="roulette-display-nums">----</div>
+      </div>
+      <div id="rouletteMiniGrid" class="roulette-mini-grid" aria-label="Tablero compacto de boletas disponibles"></div>
+      <div id="rouletteFooterNote" class="roulette-footer-note">Solo participan las boletas disponibles en tiempo real</div>
     </div>
   </div>
 

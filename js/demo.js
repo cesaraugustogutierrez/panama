@@ -175,6 +175,64 @@
     }, 80);
   }
 
+  function cancelRouletteModal() {
+    if (rouletteRafId) {
+      cancelAnimationFrame(rouletteRafId);
+      rouletteRafId = null;
+    }
+    if (rouletteFinishTimer) {
+      clearTimeout(rouletteFinishTimer);
+      rouletteFinishTimer = null;
+    }
+    isRouletteRunning = false;
+    resetRouletteButtonState();
+    clearRouletteHighlightClasses();
+    const modal = document.getElementById('rouletteModal');
+    if (modal) modal.classList.remove('open');
+  }
+
+  function renderRouletteDisplayNums(ticket) {
+    const numsEl = document.getElementById('rouletteDisplayNums');
+    if (!numsEl) return;
+    if (!ticket) {
+      numsEl.innerHTML = '<span class="roulette-num-pill">----</span>';
+      return;
+    }
+    const parts = [ticket.numero, ticket.numero2, ticket.numero3]
+      .map((n) => String(n || '').trim())
+      .filter(Boolean);
+    numsEl.innerHTML = parts
+      .map((p) => '<span class="roulette-num-pill">' + escapeHtml(p) + '</span>')
+      .join('');
+  }
+
+  function getRouletteGridLayout(count) {
+    const isMobile = window.innerWidth <= 640;
+    let cols;
+    if (count <= 8) cols = Math.min(4, Math.max(2, count));
+    else if (count <= 16) cols = isMobile ? 4 : 5;
+    else if (count <= 25) cols = isMobile ? 5 : 6;
+    else if (count <= 40) cols = isMobile ? 6 : 8;
+    else if (count <= 64) cols = isMobile ? 7 : 9;
+    else if (count <= 81) cols = isMobile ? 8 : 10;
+    else cols = isMobile ? 9 : 11;
+
+    const denseCls = count > 60 ? 'is-ultra-dense' : (count > 28 ? 'is-dense' : '');
+    const gap = count > 60 ? '3px' : (count > 28 ? '4px' : '5px');
+    return { cols, denseCls, gap };
+  }
+
+  function highlightWinnerInMainBoard(num) {
+    const grid = document.getElementById('ticketGrid');
+    if (!grid) return;
+    grid.querySelectorAll('.roulette-winner').forEach((el) => el.classList.remove('roulette-winner'));
+    const targetBtn = Array.from(grid.querySelectorAll('.ticket-btn')).find((b) => b.dataset.num === String(num || ''));
+    if (targetBtn) {
+      targetBtn.classList.add('roulette-winner');
+      targetBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
   function runRandomTicketRoulette() {
     if (isRouletteRunning) return;
 
@@ -195,12 +253,14 @@
       renderTickets();
     }
 
-    const grid = document.getElementById('ticketGrid');
-    const availBtns = grid ? Array.from(grid.querySelectorAll('.ticket-btn.disponible')) : [];
-    if (availBtns.length === 0) {
-      showToast('No hay boletas disponibles en este momento.');
-      return;
-    }
+    const modalEl = document.getElementById('rouletteModal');
+    const miniGrid = document.getElementById('rouletteMiniGrid');
+    const displayEl = document.getElementById('rouletteDisplay');
+    const kickerEl = document.getElementById('rouletteDisplayKicker');
+    const titleEl = document.getElementById('rouletteTitle');
+    const phaseEl = document.getElementById('roulettePhaseLabel');
+    const footerEl = document.getElementById('rouletteFooterNote');
+    if (!modalEl || !miniGrid) return;
 
     if (rouletteRafId) {
       cancelAnimationFrame(rouletteRafId);
@@ -212,8 +272,24 @@
     }
     clearRouletteHighlightClasses();
 
+    const N = availableTickets.length;
+    const layout = getRouletteGridLayout(N);
+    miniGrid.className = 'roulette-mini-grid' + (layout.denseCls ? (' ' + layout.denseCls) : '');
+    miniGrid.style.setProperty('--roulette-cols', String(layout.cols));
+    miniGrid.style.setProperty('--roulette-gap', layout.gap);
+    miniGrid.innerHTML = availableTickets
+      .map((t, idx) => '<div class="roulette-tile" data-ridx="' + idx + '">' + escapeHtml(t.numero) + '</div>')
+      .join('');
+    const tiles = Array.from(miniGrid.querySelectorAll('.roulette-tile'));
+
+    if (displayEl) displayEl.classList.remove('is-winner');
+    if (kickerEl) kickerEl.textContent = 'BOLETA EN TURNO';
+    if (titleEl) titleEl.textContent = 'Buscando tu boleta de la suerte...';
+    if (phaseEl) phaseEl.textContent = 'Vuelta 1 · Recorrido descendente';
+    if (footerEl) footerEl.textContent = N + (N === 1 ? ' boleta disponible en juego' : ' boletas disponibles en juego');
+    renderRouletteDisplayNums(availableTickets[0]);
+
     isRouletteRunning = true;
-    grid.classList.add('is-roulette-running');
     const btnRandom = document.getElementById('btnRandomTicket');
     if (btnRandom) {
       btnRandom.disabled = true;
@@ -221,45 +297,49 @@
       btnRandom.textContent = '🎰 Eligiendo boleta...';
     }
 
-    const finishWithWinner = (winnerBtn, customToast) => {
-      availBtns.forEach((b) => b.classList.remove('roulette-active'));
-      grid.classList.remove('is-roulette-running');
-      winnerBtn.classList.add('roulette-winner');
-      winnerBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      const label = [winnerBtn.dataset.num, winnerBtn.dataset.num2, winnerBtn.dataset.num3].filter(Boolean).join(' / ');
+    openModal('rouletteModal');
+
+    const finishWithWinner = (winnerIdx, customTitle, customToast) => {
+      tiles.forEach((el) => el.classList.remove('is-active'));
+      const winnerTicket = availableTickets[winnerIdx];
+      const winnerTile = tiles[winnerIdx];
+      if (winnerTile) winnerTile.classList.add('is-winner');
+      if (displayEl) displayEl.classList.add('is-winner');
+      if (kickerEl) kickerEl.textContent = '🎉 ¡BOLETA ELEGIDA!';
+      if (titleEl) titleEl.textContent = customTitle || '🎉 ¡Tu boleta de la suerte!';
+      if (phaseEl) phaseEl.textContent = 'Abriendo formulario de reserva...';
+      renderRouletteDisplayNums(winnerTicket);
+
+      if (navigator.vibrate) {
+        try { navigator.vibrate([30, 40, 60]); } catch (e) {}
+      }
+
+      const label = [winnerTicket.numero, winnerTicket.numero2, winnerTicket.numero3].filter(Boolean).join(' / ');
       showToast(customToast || ('🎉 ¡La suerte eligió la boleta ' + label + '!'), 3500);
+
       rouletteFinishTimer = setTimeout(() => {
         rouletteFinishTimer = null;
         isRouletteRunning = false;
         resetRouletteButtonState();
-        openReserveModalForTicket(winnerBtn.dataset.num, winnerBtn.dataset.num2, winnerBtn.dataset.num3);
-      }, 550);
+        closeModal('rouletteModal');
+        highlightWinnerInMainBoard(winnerTicket.numero);
+        openReserveModalForTicket(winnerTicket.numero, winnerTicket.numero2, winnerTicket.numero3);
+      }, N === 1 ? 900 : 750);
     };
 
-    const N = availBtns.length;
     if (N === 1) {
-      const onlyBtn = availBtns[0];
-      grid.classList.remove('is-roulette-running');
-      onlyBtn.classList.add('roulette-winner');
-      onlyBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      showToast('🎉 ¡Esta es la última boleta disponible!', 3000);
-      rouletteFinishTimer = setTimeout(() => {
-        rouletteFinishTimer = null;
-        isRouletteRunning = false;
-        resetRouletteButtonState();
-        openReserveModalForTicket(onlyBtn.dataset.num, onlyBtn.dataset.num2, onlyBtn.dataset.num3);
-      }, 900);
+      finishWithWinner(0, '¡Última boleta disponible!', '🎉 ¡Esta es la última boleta disponible!');
       return;
     }
 
     const winnerIdx = getSecureRandomInt(N);
-    const P1_END = 1500;
-    const P2_END = 2450;
-    const P3_END = 3050;
-    const MOTION_MS = 4500;
+    const P1_END = 1450;
+    const P2_END = 2350;
+    const P3_END = 2950;
+    const MOTION_MS = 4350;
     const laps3 = N <= 10 ? 2 : 1;
 
-    const stepDurations = [55, 58, 62, 68, 75, 84, 95, 108, 123, 140, 160, 185, 237];
+    const stepDurations = [52, 56, 60, 66, 73, 82, 92, 105, 118, 134, 152, 178, 232];
     const randomSteps = [];
     let tCursor = P3_END;
     let prevIdx = N - 1;
@@ -281,14 +361,16 @@
     }
 
     let currentActiveIdx = -1;
+    let currentPhase = 0;
     const setActive = (idx) => {
       if (idx === currentActiveIdx) return;
-      if (currentActiveIdx >= 0 && availBtns[currentActiveIdx]) {
-        availBtns[currentActiveIdx].classList.remove('roulette-active');
+      if (currentActiveIdx >= 0 && tiles[currentActiveIdx]) {
+        tiles[currentActiveIdx].classList.remove('is-active');
       }
       currentActiveIdx = idx;
-      if (currentActiveIdx >= 0 && availBtns[currentActiveIdx]) {
-        availBtns[currentActiveIdx].classList.add('roulette-active');
+      if (currentActiveIdx >= 0 && tiles[currentActiveIdx]) {
+        tiles[currentActiveIdx].classList.add('is-active');
+        renderRouletteDisplayNums(availableTickets[currentActiveIdx]);
       }
     };
 
@@ -297,24 +379,39 @@
       const elapsed = now - startTime;
       if (elapsed >= MOTION_MS) {
         rouletteRafId = null;
-        finishWithWinner(availBtns[winnerIdx]);
+        finishWithWinner(winnerIdx);
         return;
       }
 
       let targetIdx = 0;
+      let phaseNum = 1;
       if (elapsed < P1_END) {
+        phaseNum = 1;
         targetIdx = Math.min(N - 1, Math.floor((elapsed / P1_END) * N));
       } else if (elapsed < P2_END) {
+        phaseNum = 2;
         targetIdx = Math.min(N - 1, Math.floor(((elapsed - P1_END) / (P2_END - P1_END)) * N));
       } else if (elapsed < P3_END) {
+        phaseNum = 3;
         targetIdx = Math.floor(((elapsed - P2_END) / (P3_END - P2_END)) * N * laps3) % N;
       } else {
+        phaseNum = 4;
         targetIdx = randomSteps[randomSteps.length - 1].idx;
         for (let i = 0; i < randomSteps.length; i++) {
           if (elapsed < randomSteps[i].end) {
             targetIdx = randomSteps[i].idx;
             break;
           }
+        }
+      }
+
+      if (phaseNum !== currentPhase) {
+        currentPhase = phaseNum;
+        if (phaseEl) {
+          if (phaseNum === 1) phaseEl.textContent = 'Vuelta 1 · Recorrido descendente';
+          else if (phaseNum === 2) phaseEl.textContent = 'Vuelta 2 · ¡Más rápido!';
+          else if (phaseNum === 3) phaseEl.textContent = 'Vuelta 3 · ¡Máxima velocidad!';
+          else phaseEl.textContent = '🎲 Selección aleatoria...';
         }
       }
 
@@ -409,7 +506,14 @@
             '<button type="button" class="btn ' + (p.destacado ? 'btn-gold' : 'btn-primary') + ' btn-tier" data-amount="' + p.monto + '" data-cat="' + escapeHtml(cat) + '">Probar aporte ' + amt + '</button>' +
           '</div>'
         );
-      }).join('');
+      }).join('') +
+      '<div class="tier-card tier-free">' +
+        '<div class="tier-icon">✨</div>' +
+        '<h3>Aporte Libre</h3>' +
+        '<div class="tier-amount">Tú eliges</div>' +
+        '<p>Apóyanos con el valor que nazca de tu corazón. Cada aporte, sin importar el monto, nos acerca un paso más a nuestra meta.</p>' +
+        '<button id="btnCustomDonation" type="button" class="btn btn-primary btn-tier" data-amount="" data-cat="Aporte Libre">✨ Probar aporte libre</button>' +
+      '</div>';
     }
     if (sel) {
       sel.innerHTML = demoPlans.map((p) => {
@@ -473,8 +577,19 @@
     document.querySelectorAll('[data-close]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.dataset.close));
     });
+    const btnCloseRoulette = document.getElementById('btnCloseRouletteModal');
+    if (btnCloseRoulette) {
+      btnCloseRoulette.addEventListener('click', cancelRouletteModal);
+    }
     document.querySelectorAll('.modal-backdrop').forEach((bg) => {
-      bg.addEventListener('click', (e) => { if (e.target === bg) bg.classList.remove('open'); });
+      bg.addEventListener('click', (e) => {
+        if (e.target !== bg) return;
+        if (bg.id === 'rouletteModal') {
+          cancelRouletteModal();
+        } else {
+          bg.classList.remove('open');
+        }
+      });
     });
 
     document.querySelectorAll('.filter-pill').forEach((btn) => {
@@ -564,10 +679,6 @@
       const btn = e.target.closest('.btn-tier');
       if (!btn) return;
       openDonationDemo(btn.dataset.amount, btn.dataset.cat);
-    });
-
-    document.getElementById('btnCustomDonation').addEventListener('click', () => {
-      openDonationDemo('', 'Aporte Libre');
     });
 
     const btnOpenPrivacy = document.getElementById('btnOpenPrivacyModal');

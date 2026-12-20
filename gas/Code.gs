@@ -71,7 +71,7 @@ const CAMPAIGN_TEMPLATE_KEYS = [
   'aportes_titulo', 'aportes_subtitulo', 'planes_aportes_json',
   'sponsor_nombre', 'sponsor_logo_url', 'sponsor_web_url',
   'mision_imagen_url', 'mision_tag', 'mision_titulo', 'mision_descripcion',
-  'mision_fecha', 'mision_dirigido', 'mision_duracion', 'mision_enfoque',
+  'mision_fecha', 'mision_dirigido', 'mision_duracion', 'mision_enfoque', 'mision_destinos',
   'terminos_titulo', 'terminos_subtitulo', 'terminos_premios',
   'terminos_sorteos', 'terminos_reclamo', 'terminos_generales',
   'ia_boletas_prompt', 'requisitos_json'
@@ -506,6 +506,7 @@ const DEFAULT_CONFIG = {
   mision_dirigido: 'Estudiantes de 10mo semestre de la Facultad de Ingenierías y Egresados de la UNIAJC',
   mision_duracion: '6 días — 5 noches en Ciudad de Panamá',
   mision_enfoque: 'Innovación global, logística internacional, Canal de Panamá y visitas empresariales',
+  mision_destinos: 'Ciudad de Panamá, Canal de Panamá, Esclusas de Miraflores, Universidad Tecnológica de Panamá, Empresas de producción, Complejos logísticos y portuarios, Playa Blanca',
   terminos_titulo: 'Términos y Condiciones — Gran Rifa: Tiquetes a San Andrés',
   terminos_subtitulo: 'Tiquetes a San Andrés (Para escoger en temporada baja) · Valor del bono: $40.000 COP · 3 oportunidades de ganar.',
   terminos_premios: 'Gran Rifa: Tiquetes a San Andrés (Para escoger en temporada baja).\n\n¿Qué incluye el premio?\n• Dos tiquetes aéreos Cali–San Andrés–Cali (ida y regreso para dos personas).\n• Traslados Hotel–Aeropuerto–Hotel en San Andrés.\n• 4 días y 3 noches de alojamiento.\n• Desayuno y cena diaria.\n• Recorrido a la isla y vuelta en pontón.\n\nNo incluye: Costo de impuesto de ingreso a la isla ni el costo en el muelle.',
@@ -1589,6 +1590,7 @@ function buildConfigForUser(sheets, masterCfg, userRecord, campaign, preloadedOv
     campCfg.mision_dirigido = 'Participantes y comunidad';
     campCfg.mision_duracion = targetCamp.fecha_fin ? ('Hasta ' + targetCamp.fecha_fin) : '';
     campCfg.mision_enfoque = instLabel || campLabel;
+    campCfg.mision_destinos = '';
     campCfg.significado_viaje = '';
     campCfg.titulo_hero = '¡Apóyanos en ' + campLabel + '!';
     campCfg.subtitulo_hero = campLabel + (instLabel ? ' · ' + instLabel : '');

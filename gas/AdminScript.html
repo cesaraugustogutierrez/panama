@@ -1456,6 +1456,7 @@
     document.getElementById('tplMisionDirigido').value = cfg.mision_dirigido || (isPanamaDef ? d.mision_dirigido : '');
     document.getElementById('tplMisionDuracion').value = cfg.mision_duracion || (isPanamaDef ? d.mision_duracion : '');
     document.getElementById('tplMisionEnfoque').value = cfg.mision_enfoque || (isPanamaDef ? d.mision_enfoque : '');
+    document.getElementById('tplMisionDestinos').value = cfg.mision_destinos || (isPanamaDef ? d.mision_destinos : '');
 
     document.getElementById('tplTermsTitle').value = cfg.terminos_titulo || d.terminos_titulo;
     document.getElementById('tplTermsSubtitle').value = cfg.terminos_subtitulo || d.terminos_subtitulo;
@@ -3331,6 +3332,7 @@
           mision_dirigido: document.getElementById('tplMisionDirigido').value.trim(),
           mision_duracion: document.getElementById('tplMisionDuracion').value.trim(),
           mision_enfoque: document.getElementById('tplMisionEnfoque').value.trim(),
+          mision_destinos: document.getElementById('tplMisionDestinos').value.trim(),
           terminos_titulo: document.getElementById('tplTermsTitle').value.trim(),
           terminos_subtitulo: document.getElementById('tplTermsSubtitle').value.trim(),
           terminos_premios: document.getElementById('tplTermsPremios').value.trim(),
