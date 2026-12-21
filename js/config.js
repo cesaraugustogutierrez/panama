@@ -21,6 +21,9 @@ window.PANAMA_CONFIG = {
   // Valores por defecto mientras carga o en modo demo local
   DEFAULTS: {
     tipo_campana: 'universidad',
+    modo_menores: 'false',
+    viaticos_upsell_activo: 'true',
+    viaticos_subtitulo: '100% directo para alimentación, hidratación o transporte local durante el viaje.',
     cantidad_boletas: '40',
     precio_boleta: '40000',
     meta_dinero: '4500000',

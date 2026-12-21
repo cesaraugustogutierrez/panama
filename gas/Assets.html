@@ -14,6 +14,9 @@ window.PANAMA_CONFIG = {
   DEFAULT_MISSION_POSTER: 'https://raw.githubusercontent.com/cesaraugustogutierrez/panama/main/img/mision-panama-uniajc.jpg',
   DEFAULTS: {
     tipo_campana: 'universidad',
+    modo_menores: 'false',
+    viaticos_upsell_activo: 'true',
+    viaticos_subtitulo: '100% directo para alimentación, hidratación o transporte local durante el viaje.',
     cantidad_boletas: '40',
     precio_boleta: '40000',
     meta_dinero: '5000000',
@@ -192,8 +195,8 @@ window.PanamaAPI = (function () {
 
   function withAuth(auth, extra) {
     var authObj = (auth && typeof auth === 'object')
-      ? { user: auth.user || 'admin', pin: auth.pin || '' }
-      : { user: 'admin', pin: auth || '' };
+      ? { user: auth.user || 'admin', pin: auth.pin || '', token: auth.token || '' }
+      : { user: 'admin', pin: auth || '', token: '' };
     return Object.assign(authObj, extra || {});
   }
 
@@ -238,7 +241,8 @@ window.PanamaAPI = (function () {
     saveCampaignRequirements: function (auth, payload) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'saveCampaignRequirements' }, payload || {}))); },
     saveStudentRequirement: function (auth, payload) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'saveStudentRequirement' }, payload || {}))); },
     uploadRequirementPhoto: function (auth, payload) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'uploadRequirementPhoto' }, payload || {}))); },
-    reviewStudentRequirement: function (auth, payload) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'reviewStudentRequirement' }, payload || {}))); }
+    reviewStudentRequirement: function (auth, payload) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'reviewStudentRequirement' }, payload || {}))); },
+    getRequirementPhoto: function (auth, payload) { return runServer('apiDispatch', withAuth(auth, Object.assign({ action: 'getRequirementPhoto' }, payload || {}))); }
   };
 })();
 </script>

@@ -248,6 +248,8 @@
           </div>
         </div>
 
+        <div id="minorsGuardBanner" class="minors-guard-banner" style="display:none;"></div>
+
         <div id="paymentMethodsRow" class="payment-methods-row">
           <div id="nequiMethodCard" class="payment-method-item">
             <div class="payment-method-info">
@@ -266,7 +268,7 @@
           </div>
         </div>
 
-        <div class="nequi-trust-bar">
+        <div id="nequiTrustBar" class="nequi-trust-bar">
           <div class="nequi-trust-text">
             <span class="nequi-trust-icon">📹</span>
             <div>
@@ -443,6 +445,27 @@
             <label for="reserveAddress">Dirección (opcional)</label>
             <input id="reserveAddress" class="form-control" type="text" placeholder="Ej. Barrio / Dirección (opcional)" />
           </div>
+          <div id="reserveViaticosBox" class="viaticos-bump-box">
+            <div class="viaticos-bump-head">
+              <strong>🍱 ¿Deseas sumar un aporte opcional para viáticos?</strong>
+              <span id="reserveViaticosSubtitle">100% directo para alimentación, hidratación o transporte local durante el viaje.</span>
+            </div>
+            <div id="reserveViaticosChips" class="viaticos-chips" role="group" aria-label="Aporte opcional para viáticos">
+              <button type="button" class="viatico-chip active" data-viatico="0" data-label="">Sin extra</button>
+              <button type="button" class="viatico-chip" data-viatico="5000" data-label="🥤 Hidratación / Snack">🥤 +$5.000</button>
+              <button type="button" class="viatico-chip" data-viatico="10000" data-label="🍱 Almuerzo / Viáticos">🍱 +$10.000</button>
+              <button type="button" class="viatico-chip" data-viatico="20000" data-label="🚕 Transporte / Viáticos">🚕 +$20.000</button>
+              <button type="button" class="viatico-chip" data-viatico="custom" data-label="✨ Viáticos de viaje">✨ Otro</button>
+            </div>
+            <div id="reserveViaticosCustomWrap" class="viaticos-custom-wrap" style="display:none;">
+              <label for="reserveViaticosCustom">Valor adicional para viáticos (COP, mínimo $1.000)</label>
+              <input id="reserveViaticosCustom" class="form-control" type="number" min="1000" step="1000" placeholder="Ej. 15000" />
+            </div>
+            <div id="reserveTotalSummary" class="viaticos-total-bar">
+              <span id="reserveTotalLabel">Total a coordinar (boleta):</span>
+              <strong id="reserveTotalValue">$40.000 COP</strong>
+            </div>
+          </div>
           <div class="consent-box">
             <label class="consent-label" for="reserveDataConsent">
               <input id="reserveDataConsent" type="checkbox" required />
@@ -461,7 +484,12 @@
         <p id="reserveSuccessPaymentText" style="color:var(--text-muted);font-size:0.92rem;">
           Muchas gracias por apoyarnos. Puedes coordinar el pago en efectivo, a nuestro Nequi <strong>xxx xxx xxxx</strong> o a la llave Bre-B <strong>xxxxxxxxxx</strong>. Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊
         </p>
-        <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
+        <div id="reserveSuccessBreakdown" class="reserve-success-breakdown" style="display:none;"></div>
+        <div id="reserveSuccessCopyRow" class="reserve-success-copy-row" style="display:none;">
+          <button id="btnSuccessCopyNequi" type="button" class="btn btn-ghost btn-sm" style="display:none;">📋 Copiar Nequi</button>
+          <button id="btnSuccessCopyBreb" type="button" class="btn btn-ghost btn-sm" style="display:none;">⚡ Copiar Bre-B</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:16px;">
           <a id="waReserveLink" href="#" target="_blank" class="btn btn-success">💬 Enviar confirmación por WhatsApp</a>
           <button type="button" class="btn btn-ghost" data-close="reserveModal">Volver al tablero</button>
         </div>
@@ -512,7 +540,13 @@
           </div>
           <div class="form-group">
             <label for="donNotes">Mensaje de apoyo (opcional)</label>
-            <input id="donNotes" class="form-control" type="text" placeholder="¡Mucho éxito en Panamá!" />
+            <input id="donNotes" class="form-control" type="text" placeholder="¡Mucho éxito en tu viaje!" />
+          </div>
+          <div class="consent-box">
+            <label class="consent-label" for="donationDataConsent">
+              <input id="donationDataConsent" type="checkbox" required />
+              <span>Acepto el uso y tratamiento de mis datos personales conforme a los <button type="button" id="btnOpenPrivacyModalDonation" class="consent-link-btn">Términos y condiciones</button>.</span>
+            </label>
           </div>
           <button id="btnSubmitDonation" type="submit" class="btn btn-primary" style="width:100%;">
             💜 Registrar mi aporte

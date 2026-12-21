@@ -41,6 +41,61 @@
   let isRouletteRunning = false;
   let rouletteRafId = null;
   let rouletteFinishTimer = null;
+  let reserveFromRoulette = false;
+  let selectedViaticoMode = '0';
+  let selectedViaticoLabel = '';
+  let activePrivacyTargetId = 'reserveDataConsent';
+
+  function isMinorsModeActive() {
+    const c = state.config || {};
+    return c.modo_menores === 'true' || c.campaign_tipo === 'colegio';
+  }
+
+  function getSelectedViaticoAmount() {
+    if (selectedViaticoMode === 'custom') {
+      const inp = document.getElementById('reserveViaticosCustom');
+      const val = Number(inp ? inp.value : 0);
+      return (!isNaN(val) && val > 0) ? Math.round(val) : 0;
+    }
+    const num = Number(selectedViaticoMode || 0);
+    return (!isNaN(num) && num > 0) ? Math.round(num) : 0;
+  }
+
+  function updateReserveTotalPreview() {
+    const precio = Number((state.config && state.config.precio_boleta) || 40000);
+    const extra = (state.config && state.config.viaticos_upsell_activo === 'false') ? 0 : getSelectedViaticoAmount();
+    const total = precio + extra;
+    const lblEl = document.getElementById('reserveTotalLabel');
+    const valEl = document.getElementById('reserveTotalValue');
+    if (lblEl) {
+      lblEl.textContent = extra > 0
+        ? ('Total a coordinar (boleta + ' + formatCOP(extra) + ' viáticos):')
+        : 'Total a coordinar (boleta):';
+    }
+    if (valEl) valEl.textContent = formatCOP(total);
+  }
+
+  function resetReserveViaticosSelection() {
+    selectedViaticoMode = '0';
+    selectedViaticoLabel = '';
+    const chips = document.querySelectorAll('#reserveViaticosChips .viatico-chip');
+    chips.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.viatico === '0');
+    });
+    const customWrap = document.getElementById('reserveViaticosCustomWrap');
+    const customInp = document.getElementById('reserveViaticosCustom');
+    if (customWrap) customWrap.style.display = 'none';
+    if (customInp) customInp.value = '';
+    const box = document.getElementById('reserveViaticosBox');
+    if (box) {
+      box.style.display = (state.config && state.config.viaticos_upsell_activo === 'false') ? 'none' : 'block';
+    }
+    const subEl = document.getElementById('reserveViaticosSubtitle');
+    if (subEl && state.config && state.config.viaticos_subtitulo) {
+      subEl.textContent = state.config.viaticos_subtitulo;
+    }
+    updateReserveTotalPreview();
+  }
 
   function getSecureRandomInt(max) {
     if (max <= 1) return 0;
@@ -69,7 +124,8 @@
     btnRandom.textContent = '🎲 Elegir boleta al azar';
   }
 
-  function openReserveModalForTicket(num, num2, num3) {
+  function openReserveModalForTicket(num, num2, num3, fromRoulette) {
+    reserveFromRoulette = Boolean(fromRoulette);
     const displayLabel = formatTicketLabel(num, num2, num3);
     document.getElementById('modalTicketNum').textContent = displayLabel;
     const inputEl = document.getElementById('reserveTicketInput');
@@ -77,6 +133,7 @@
     inputEl.dataset.num2 = num2 || '';
     inputEl.dataset.num3 = num3 || '';
     document.getElementById('reserveForm').reset();
+    resetReserveViaticosSelection();
     document.getElementById('reserveFormView').style.display = 'block';
     document.getElementById('reserveSuccessView').style.display = 'none';
     openModal('reserveModal');
@@ -239,7 +296,7 @@
         resetRouletteButtonState();
         closeModal('rouletteModal');
         highlightWinnerInMainBoard(winnerTicket.numero);
-        openReserveModalForTicket(winnerTicket.numero, winnerTicket.numero2, winnerTicket.numero3);
+        openReserveModalForTicket(winnerTicket.numero, winnerTicket.numero2, winnerTicket.numero3, true);
       }, N === 1 ? 900 : 750);
     };
 
@@ -1250,7 +1307,8 @@
       const spSub = c.patrocinador_subtitulo || 'Patrocinio en especie (iPhone de última categoría Pro)';
       const spDesc = c.patrocinador_descripcion || '';
       const spBenefits = String(c.patrocinador_beneficios || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-      const spWaUrl = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hola! Estoy interesado en ser Patrocinador Oficial con el iPhone Pro para el viaje a Panamá.');
+      const campTitleForSponsor = c.campaign_nombre || 'la campaña';
+      const spWaUrl = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hola! Estoy interesado en ser Patrocinador Oficial para ' + campTitleForSponsor + '.');
 
       html +=
         '<div class="tier-card tier-sponsor">' +
@@ -1366,10 +1424,21 @@
 
     document.getElementById('nequiNumberDisplay').textContent = formattedNequi || '';
     document.getElementById('brebKeyDisplay').textContent = rawBreb || '';
+    const isMinors = isMinorsModeActive();
     const holderEl = document.getElementById('nequiHolderDisplay');
     if (holderEl) {
-      holderEl.textContent = c.nequi_titular ? ('Titular: ' + c.nequi_titular) : '';
+      const holderPrefix = isMinors ? 'Acudiente / Tesorería responsable: ' : 'Titular: ';
+      holderEl.textContent = c.nequi_titular ? (holderPrefix + c.nequi_titular) : '';
       holderEl.style.display = c.nequi_titular ? '' : 'none';
+    }
+    const minorsBannerEl = document.getElementById('minorsGuardBanner');
+    if (minorsBannerEl) {
+      if (isMinors) {
+        minorsBannerEl.innerHTML = '🏫 <strong>Campaña escolar supervisada (Ley 1581):</strong> Por protección de menores de edad, los recaudos se reciben únicamente a nombre del acudiente adulto o tesorería responsable y no se solicitan videollamadas con estudiantes.';
+        minorsBannerEl.style.display = 'block';
+      } else {
+        minorsBannerEl.style.display = 'none';
+      }
     }
     setVisible('nequiMethodCard', hasNequi, 'flex');
     setVisible('brebMethodCard', hasBreb, 'flex');
@@ -1387,15 +1456,24 @@
     if (hasNequi) payParts.push('Nequi <strong>' + escapeHtml(formattedNequi) + '</strong>');
     if (hasBreb) payParts.push('llave Bre-B <strong>' + escapeHtml(rawBreb) + '</strong>');
     const payMethodsHtml = payParts.length ? payParts.join(' o ') : 'coordinación directa por WhatsApp';
+    const videoCallHint = isMinors
+      ? ' Todos los recaudos son verificados por el acudiente o tesorería responsable.'
+      : ' Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊';
 
     const reservePayText = document.getElementById('reserveSuccessPaymentText');
     if (reservePayText) {
-      reservePayText.innerHTML = 'Muchas gracias por apoyarnos. Puedes coordinar el pago en efectivo o por ' + payMethodsHtml + '. Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊';
+      reservePayText.innerHTML = 'Muchas gracias por apoyarnos. Puedes coordinar el pago en efectivo o por ' + payMethodsHtml + '.' + videoCallHint;
     }
     const donModalInfo = document.getElementById('donationModalPaymentInfo');
     if (donModalInfo) {
-      donModalInfo.innerHTML = 'Realiza tu transferencia por ' + payMethodsHtml + ' y regístrala aquí para agregarte a tu recompensa. <em>Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊</em>';
+      donModalInfo.innerHTML = 'Realiza tu transferencia por ' + payMethodsHtml + ' y regístrala aquí para confirmarte.' + (isMinors ? '' : ' <em>Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊</em>');
     }
+    const copyRow = document.getElementById('reserveSuccessCopyRow');
+    const btnSuccNequi = document.getElementById('btnSuccessCopyNequi');
+    const btnSuccBreb = document.getElementById('btnSuccessCopyBreb');
+    if (copyRow) copyRow.style.display = (hasNequi || hasBreb) ? 'flex' : 'none';
+    if (btnSuccNequi) btnSuccNequi.style.display = hasNequi ? 'inline-flex' : 'none';
+    if (btnSuccBreb) btnSuccBreb.style.display = hasBreb ? 'inline-flex' : 'none';
     const donMethodEl = document.getElementById('donMethod');
     if (donMethodEl) {
       const nequiOpt = donMethodEl.querySelector('option[value="Nequi"]');
@@ -1417,11 +1495,16 @@
     }
 
     const wa = String(c.whatsapp_numero || (isMaster ? '573188741217' : '')).replace(/\D/g, '');
+    const trustBarEl = document.getElementById('nequiTrustBar');
+    if (trustBarEl) {
+      trustBarEl.style.display = isMinors ? 'none' : '';
+    }
     const videoCallBtn = document.getElementById('btnVideoCallWa');
     if (videoCallBtn) {
-      if (wa) {
+      if (wa && !isMinors) {
+        const campLabelWa = c.campaign_nombre || 'la campaña';
         videoCallBtn.style.display = 'inline-flex';
-        videoCallBtn.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hola! Quisiera hacer una videollamada rápida antes de consignar para el viaje a Panamá 😊');
+        videoCallBtn.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hola! Quisiera hacer una videollamada rápida antes de consignar para ' + campLabelWa + ' 😊');
       } else {
         videoCallBtn.style.display = 'none';
       }
@@ -1695,16 +1778,20 @@
     };
 
     grid.innerHTML = filtered.map((t) => {
-      const est = t.estado || 'disponible';
-      const labelPair = formatTicketLabel(t.numero, t.numero2, t.numero3);
+      const est = (t.estado === 'vendida' || t.estado === 'reservada') ? t.estado : 'disponible';
+      const safeNum = escapeHtml(t.numero);
+      const safeNum2 = escapeHtml(t.numero2 || '');
+      const safeNum3 = escapeHtml(t.numero3 || '');
+      const labelPair = escapeHtml(formatTicketLabel(t.numero, t.numero2, t.numero3));
+      const statusText = escapeHtml(statusLabels[est] || est);
       return `
-        <button class="ticket-btn ${est}" data-num="${t.numero}" data-num2="${t.numero2 || ''}" data-num3="${t.numero3 || ''}" data-estado="${est}" title="Boleta ${labelPair} - ${statusLabels[est] || est}">
+        <button class="ticket-btn ${est}" data-num="${safeNum}" data-num2="${safeNum2}" data-num3="${safeNum3}" data-estado="${est}" title="Boleta ${labelPair} - ${statusText}">
           <span class="ticket-nums">
-            <span>${t.numero}</span>
-            ${t.numero2 ? `<span class="ticket-num-divider"></span><span>${t.numero2}</span>` : ''}
-            ${t.numero3 ? `<span class="ticket-num-divider"></span><span>${t.numero3}</span>` : ''}
+            <span>${safeNum}</span>
+            ${safeNum2 ? `<span class="ticket-num-divider"></span><span>${safeNum2}</span>` : ''}
+            ${safeNum3 ? `<span class="ticket-num-divider"></span><span>${safeNum3}</span>` : ''}
           </span>
-          <span class="ticket-sub">${statusLabels[est] || est}</span>
+          <span class="ticket-sub">${statusText}</span>
         </button>
       `;
     }).join('');
@@ -1753,15 +1840,23 @@
     titleEl.textContent = item.titulo || 'Movilidad Académica Costa Caribe 2.0';
     descEl.textContent = item.descripcion || '';
 
+    const safeItemTitle = escapeHtml(item.titulo || 'Movilidad Académica');
+    const safeItemUrl = isSafeHttpUrl(item.url) || /^img\/[a-zA-Z0-9._\/-]+$/.test(String(item.url || '').trim())
+      ? String(item.url || '').trim()
+      : '';
     if (item.tipo === 'video') {
       const embed = toVideoEmbedUrl(item.url);
       if (embed) {
-        mount.innerHTML = '<iframe src="' + embed + '" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>';
+        mount.innerHTML = '<iframe src="' + escapeHtml(embed) + '" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>';
+      } else if (safeItemUrl) {
+        mount.innerHTML = '<div style="text-align:center;color:#fff;padding:24px;"><div style="font-size:3rem;margin-bottom:10px;">🎬</div><p style="margin:0 0 14px;">' + safeItemTitle + '</p><a href="' + escapeHtml(safeItemUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-gold">▶️ Ver video externo</a></div>';
       } else {
-        mount.innerHTML = '<div style="text-align:center;color:#fff;padding:24px;"><div style="font-size:3rem;margin-bottom:10px;">🎬</div><p style="margin:0 0 14px;">' + (item.titulo || 'Video Costa Caribe 2.0') + '</p><a href="' + item.url + '" target="_blank" class="btn btn-gold">▶️ Ver video externo</a></div>';
+        mount.innerHTML = '<div style="text-align:center;color:#fff;padding:24px;">🎬 Video no disponible</div>';
       }
+    } else if (safeItemUrl) {
+      mount.innerHTML = '<img src="' + escapeHtml(safeItemUrl) + '" alt="' + safeItemTitle + '" referrerpolicy="no-referrer" />';
     } else {
-      mount.innerHTML = '<img src="' + item.url + '" alt="' + (item.titulo || 'Foto Costa Caribe 2.0') + '" />';
+      mount.innerHTML = '';
     }
 
     dotsEl.innerHTML = list.map(function (_, idx) {
@@ -2046,7 +2141,7 @@
           showToast('Esta campaña ha finalizado y ya no acepta reservas nuevas.');
           return;
         }
-        openReserveModalForTicket(num, num2, num3);
+        openReserveModalForTicket(num, num2, num3, false);
       } else {
         const ticket = state.tickets.find((t) => t.numero === num) || {};
         const statusText = est === 'vendida' ? '🟢 Vendida (Pagada)' : '🟡 Reservada';
@@ -2059,15 +2154,50 @@
       }
     });
 
+    // Microdonaciones de viáticos al reservar boleta
+    const viaticosChipsEl = document.getElementById('reserveViaticosChips');
+    if (viaticosChipsEl) {
+      viaticosChipsEl.addEventListener('click', (e) => {
+        const chip = e.target.closest('.viatico-chip');
+        if (!chip) return;
+        selectedViaticoMode = chip.dataset.viatico || '0';
+        selectedViaticoLabel = chip.dataset.label || '';
+        viaticosChipsEl.querySelectorAll('.viatico-chip').forEach((b) => {
+          b.classList.toggle('active', b === chip);
+        });
+        const customWrap = document.getElementById('reserveViaticosCustomWrap');
+        const customInp = document.getElementById('reserveViaticosCustom');
+        if (customWrap) customWrap.style.display = selectedViaticoMode === 'custom' ? 'block' : 'none';
+        if (selectedViaticoMode === 'custom' && customInp) {
+          customInp.focus();
+        }
+        updateReserveTotalPreview();
+      });
+    }
+    const viaticosCustomInp = document.getElementById('reserveViaticosCustom');
+    if (viaticosCustomInp) {
+      viaticosCustomInp.addEventListener('input', updateReserveTotalPreview);
+    }
+
     // Enviar reserva de boleta
     const btnOpenPrivacy = document.getElementById('btnOpenPrivacyModal');
     if (btnOpenPrivacy) {
-      btnOpenPrivacy.addEventListener('click', () => openModal('privacyPolicyModal'));
+      btnOpenPrivacy.addEventListener('click', () => {
+        activePrivacyTargetId = 'reserveDataConsent';
+        openModal('privacyPolicyModal');
+      });
+    }
+    const btnOpenPrivacyDon = document.getElementById('btnOpenPrivacyModalDonation');
+    if (btnOpenPrivacyDon) {
+      btnOpenPrivacyDon.addEventListener('click', () => {
+        activePrivacyTargetId = 'donationDataConsent';
+        openModal('privacyPolicyModal');
+      });
     }
     const btnAcceptPrivacy = document.getElementById('btnAcceptPrivacy');
     if (btnAcceptPrivacy) {
       btnAcceptPrivacy.addEventListener('click', () => {
-        const chk = document.getElementById('reserveDataConsent');
+        const chk = document.getElementById(activePrivacyTargetId || 'reserveDataConsent');
         if (chk) chk.checked = true;
         closeModal('privacyPolicyModal');
       });
@@ -2083,28 +2213,79 @@
       const numero = inputEl.value;
       const num2 = inputEl.dataset.num2 || '';
       const num3 = inputEl.dataset.num3 || '';
-      const displayLabel = formatTicketLabel(numero, num2, num3);
+      let displayLabel = formatTicketLabel(numero, num2, num3);
       const nombre = document.getElementById('reserveName').value.trim();
       const celular = document.getElementById('reservePhone').value.trim();
       const addrEl = document.getElementById('reserveAddress');
       const direccion = addrEl ? addrEl.value.trim() : '';
-      const submitBtn = document.getElementById('btnSubmitReserve');
+      const viaticosEnabled = !(state.config && state.config.viaticos_upsell_activo === 'false');
+      const viaticosMonto = viaticosEnabled ? getSelectedViaticoAmount() : 0;
+      const viaticosCategoria = selectedViaticoLabel || '🍱 Viáticos de viaje';
+      if (viaticosEnabled && selectedViaticoMode === 'custom' && viaticosMonto > 0 && viaticosMonto < 1000) {
+        return showToast('El aporte adicional para viáticos debe ser de al menos $1.000 COP.');
+      }
 
+      const submitBtn = document.getElementById('btnSubmitReserve');
       submitBtn.disabled = true;
       submitBtn.textContent = 'Reservando...';
 
       try {
-        const res = await window.PanamaAPI.reserveTicket({ u: activeSellerUid(), numero, nombre, celular, direccion });
+        const res = await window.PanamaAPI.reserveTicket({
+          u: activeSellerUid(),
+          numero,
+          nombre,
+          celular,
+          direccion,
+          allowRandomFallback: reserveFromRoulette,
+          viaticos_monto: viaticosMonto,
+          viaticos_categoria: viaticosCategoria
+        });
         if (!res.ok) throw new Error(res.error || 'No se pudo reservar');
 
+        if (res.ticket && res.ticket.numero) {
+          displayLabel = formatTicketLabel(res.ticket.numero, res.ticket.numero2, res.ticket.numero3);
+        }
+        const ticketPrice = Number((res.ticket && res.ticket.precio) || (state.config && state.config.precio_boleta) || 40000);
+        const confirmedViaticos = Number((res.donation && res.donation.monto) || 0);
+        const totalToPay = Number(res.total_a_pagar || (ticketPrice + confirmedViaticos));
+
         document.getElementById('successTicketNum').textContent = displayLabel;
+        const breakdownEl = document.getElementById('reserveSuccessBreakdown');
+        if (breakdownEl) {
+          if (confirmedViaticos > 0) {
+            breakdownEl.innerHTML =
+              '<div><span>🎟️ Boleta:</span><strong>' + escapeHtml(formatCOP(ticketPrice)) + '</strong></div>' +
+              '<div><span>🍱 Aporte viáticos (' + escapeHtml(viaticosCategoria) + '):</span><strong>+' + escapeHtml(formatCOP(confirmedViaticos)) + '</strong></div>' +
+              '<div class="breakdown-total"><span>Total a coordinar:</span><strong>' + escapeHtml(formatCOP(totalToPay)) + '</strong></div>';
+            breakdownEl.style.display = 'block';
+          } else {
+            breakdownEl.innerHTML =
+              '<div class="breakdown-total"><span>🎟️ Valor boleta:</span><strong>' + escapeHtml(formatCOP(ticketPrice)) + '</strong></div>';
+            breakdownEl.style.display = 'block';
+          }
+        }
+
         const wa = String(state.config.whatsapp_numero || '').replace(/\D/g, '');
-        const msg = encodeURIComponent(`Hola! Acabo de reservar la boleta ${displayLabel} para la Misión Académica a Panamá. Mi nombre es ${nombre}.`);
-        document.getElementById('waReserveLink').href = 'https://wa.me/' + wa + '?text=' + msg;
+        const campName = (state.config && state.config.campaign_nombre) || 'tu campaña';
+        const viaticosWaPart = confirmedViaticos > 0
+          ? (' y sumé ' + formatCOP(confirmedViaticos) + ' de viáticos (Total: ' + formatCOP(totalToPay) + ')')
+          : '';
+        const msg = encodeURIComponent(
+          'Hola! Acabo de reservar la boleta ' + displayLabel + viaticosWaPart + ' para ' + campName + '. Mi nombre es ' + nombre + '.'
+        );
+        const waLinkEl = document.getElementById('waReserveLink');
+        if (waLinkEl) {
+          waLinkEl.href = wa ? ('https://wa.me/' + wa + '?text=' + msg) : '#';
+          waLinkEl.style.display = wa ? 'inline-flex' : 'none';
+        }
 
         document.getElementById('reserveFormView').style.display = 'none';
         document.getElementById('reserveSuccessView').style.display = 'block';
-        showToast(`¡Boleta ${displayLabel} reservada con éxito!`);
+        showToast(
+          res.reassignedRandom
+            ? ('¡Boleta ' + displayLabel + ' asignada automáticamente al azar y reservada!')
+            : ('¡Boleta ' + displayLabel + ' reservada con éxito!')
+        );
         await loadData();
       } catch (err) {
         showToast(err.message);
@@ -2114,8 +2295,7 @@
       }
     });
 
-    // Copiar Nequi y Bre-B
-    document.getElementById('btnCopyNequi').addEventListener('click', async () => {
+    async function copyNequiNumber() {
       const digits = String(state.config.nequi_numero || '').replace(/\D/g, '');
       if (!digits) return showToast('El participante aún no ha configurado su número Nequi.');
       try {
@@ -2124,9 +2304,9 @@
       } catch {
         showToast('Nequi: ' + digits);
       }
-    });
+    }
 
-    document.getElementById('btnCopyBreb').addEventListener('click', async () => {
+    async function copyBrebKey() {
       const key = String(state.config.breb_llave || '').trim();
       if (!key || /^x+$/i.test(key.replace(/\s+/g, ''))) {
         return showToast('El participante aún no ha configurado su llave Bre-B.');
@@ -2137,7 +2317,15 @@
       } catch {
         showToast('Llave Bre-B: ' + key);
       }
-    });
+    }
+
+    // Copiar Nequi y Bre-B (sección principal + pantalla de éxito de reserva)
+    document.getElementById('btnCopyNequi').addEventListener('click', copyNequiNumber);
+    document.getElementById('btnCopyBreb').addEventListener('click', copyBrebKey);
+    const btnSuccessCopyNequi = document.getElementById('btnSuccessCopyNequi');
+    if (btnSuccessCopyNequi) btnSuccessCopyNequi.addEventListener('click', copyNequiNumber);
+    const btnSuccessCopyBreb = document.getElementById('btnSuccessCopyBreb');
+    if (btnSuccessCopyBreb) btnSuccessCopyBreb.addEventListener('click', copyBrebKey);
 
     // Abrir modal de aporte desde categorías o botón libre
     function openDonationWith(amount, cat) {
@@ -2173,6 +2361,10 @@
     // Enviar aporte voluntario
     document.getElementById('donationForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const donConsent = document.getElementById('donationDataConsent');
+      if (donConsent && !donConsent.checked) {
+        return showToast('Debes aceptar el uso de tus datos personales para continuar.');
+      }
       const btn = document.getElementById('btnSubmitDonation');
       const payload = {
         u: activeSellerUid(),
@@ -2191,7 +2383,8 @@
         if (!res.ok) throw new Error(res.error || 'No se pudo registrar el aporte');
 
         const wa = String(state.config.whatsapp_numero || '').replace(/\D/g, '');
-        const msg = encodeURIComponent(`Hola! Acabo de registrar un aporte voluntario de ${formatCOP(payload.monto)} (${payload.categoria}) por ${payload.metodo_pago} para su viaje a Panamá. Soy ${payload.nombre}.`);
+        const campName = (state.config && state.config.campaign_nombre) || 'tu campaña';
+        const msg = encodeURIComponent(`Hola! Acabo de registrar un aporte voluntario de ${formatCOP(payload.monto)} (${payload.categoria}) por ${payload.metodo_pago} para ${campName}. Soy ${payload.nombre}.`);
         document.getElementById('waDonationLink').href = 'https://wa.me/' + wa + '?text=' + msg;
 
         document.getElementById('donationFormView').style.display = 'none';

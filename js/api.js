@@ -291,7 +291,15 @@ window.PanamaAPI = (function () {
     const tenantUid = String(body.u || 'cesar').trim().toLowerCase() || 'cesar';
 
     if (action === 'reserveTicket') {
-      const t = store.tickets.find((x) => x.numero === String(body.numero) && (x.user_id || 'cesar') === tenantUid);
+      const sellerTickets = store.tickets.filter((x) => (x.user_id || 'cesar') === tenantUid);
+      let t = sellerTickets.find((x) => x.numero === String(body.numero));
+      let reassignedRandom = false;
+      if ((!t || t.estado !== 'disponible') && body.allowRandomFallback) {
+        const avail = sellerTickets.filter((x) => x.estado === 'disponible');
+        if (!avail.length) return Promise.resolve({ ok: false, error: 'Ya no quedan boletas disponibles.' });
+        t = avail[Math.floor(Math.random() * avail.length)];
+        reassignedRandom = true;
+      }
       if (!t) return Promise.resolve({ ok: false, error: 'Boleta no encontrada.' });
       if (t.estado !== 'disponible') return Promise.resolve({ ok: false, error: 'Esta boleta ya no está disponible.' });
       t.estado = 'reservada';
@@ -300,8 +308,35 @@ window.PanamaAPI = (function () {
       t.direccion = body.direccion || t.direccion || '';
       t.fecha_reserva = now;
       t.updated_at = now;
+      const precio = Number(t.precio || store.config.precio_boleta || 40000);
+      const viaticosMonto = Math.max(0, Math.round(Number(body.viaticos_monto || 0) || 0));
+      let donation = null;
+      if (viaticosMonto >= 1000) {
+        const apId = 'AP-' + Math.random().toString(36).slice(2, 10).toUpperCase();
+        const cat = String(body.viaticos_categoria || '🍱 Viáticos de viaje').trim();
+        store.donations.push({
+          id: apId,
+          user_id: tenantUid,
+          nombre: body.nombre,
+          celular: body.celular,
+          monto: viaticosMonto,
+          categoria: `${cat} (Boleta #${t.numero})`,
+          metodo_pago: 'Nequi / Bre-B',
+          estado: 'pendiente',
+          notas: `Microdonación de viáticos al reservar boleta #${t.numero}`,
+          created_at: now
+        });
+        donation = { id: apId, monto: viaticosMonto, categoria: cat, estado: 'pendiente' };
+      }
       saveDemoStore(store);
-      return Promise.resolve({ ok: true, message: `¡Boleta #${t.numero} reservada!` });
+      return Promise.resolve({
+        ok: true,
+        reassignedRandom,
+        message: `¡Boleta #${t.numero} reservada!`,
+        ticket: { numero: t.numero, numero2: t.numero2 || '', numero3: t.numero3 || '', estado: 'reservada', precio },
+        donation,
+        total_a_pagar: precio + (donation ? viaticosMonto : 0)
+      });
     }
 
     if (action === 'createDonation') {
@@ -324,16 +359,21 @@ window.PanamaAPI = (function () {
 
     const reqUser = String(body.user || 'admin').trim().toLowerCase() || 'admin';
     const userRec = store.users.find((u) => u.user_id === reqUser);
+    const hasValidDemoToken = Boolean(body.token && String(body.token).startsWith('demo_tok_') && userRec && userRec.activo !== 'false');
 
     if (action === 'adminLogin') {
       const valid = userRec && userRec.activo !== 'false' && String(body.pin || '').trim() === String(userRec.password || store.pin);
       return Promise.resolve(valid
-        ? { ok: true, user: { user_id: userRec.user_id, nombre: userRec.nombre, rol: userRec.rol, whatsapp: userRec.whatsapp, campaign_id: userRec.campaign_id || '' } }
+        ? {
+          ok: true,
+          token: 'demo_tok_' + userRec.user_id + '_' + Date.now(),
+          user: { user_id: userRec.user_id, nombre: userRec.nombre, rol: userRec.rol, whatsapp: userRec.whatsapp, campaign_id: userRec.campaign_id || '' }
+        }
         : { ok: false, error: 'Usuario o contraseña incorrectos.' });
     }
 
-    if (!userRec || userRec.activo === 'false' || String(body.pin || '').trim() !== String(userRec.password || store.pin)) {
-      return Promise.resolve({ ok: false, error: 'No autorizado' });
+    if (!userRec || userRec.activo === 'false' || (!hasValidDemoToken && String(body.pin || '').trim() !== String(userRec.password || store.pin))) {
+      return Promise.resolve({ ok: false, sessionExpired: Boolean(body.token && !body.pin), error: 'No autorizado' });
     }
 
     if (action === 'getAdminData') {
@@ -377,6 +417,17 @@ window.PanamaAPI = (function () {
         });
       const publicUser = { user_id: userRec.user_id, nombre: userRec.nombre, rol: userRec.rol, whatsapp: userRec.whatsapp, campaign_id: userCampId };
       const isStudentDemo = userRec.rol === 'estudiante';
+      const sameCampUsers = new Set(
+        store.users
+          .filter((u) => u.rol !== 'master' && u.rol !== 'profesor' && (u.campaign_id || 'panama-uniajc-2027') === userCampId)
+          .map((u) => u.user_id)
+      );
+      const otherNumsSet = new Set();
+      store.tickets.forEach((t) => {
+        const owner = t.user_id || 'cesar';
+        if (!sameCampUsers.has(owner) || owner === reqUser) return;
+        [t.numero, t.numero2, t.numero3].filter(Boolean).forEach((n) => otherNumsSet.add(String(n).trim()));
+      });
       return Promise.resolve({
         ok: true,
         demo: true,
@@ -385,6 +436,8 @@ window.PanamaAPI = (function () {
         campaign: userCamp,
         campaigns: userRec.rol === 'master' ? store.campaigns : [],
         tickets: userTickets,
+        campaignOtherNumbers: Array.from(otherNumsSet),
+        duplicateAlerts: [],
         donations: userDonations,
         winners: store.winners,
         users: userRec.rol === 'master' ? store.users : [],
@@ -589,16 +642,57 @@ window.PanamaAPI = (function () {
       return Promise.resolve({ ok: true, student_user_id: stUid, req_id: body.req_id, studentState: stateMap, message: 'Revisión guardada.' });
     }
 
+    if (action === 'getRequirementPhoto') {
+      store.studentReqStates = store.studentReqStates || {};
+      const stUid = userRec.rol === 'estudiante' ? reqUser : String(body.student_user_id || reqUser).trim().toLowerCase();
+      const stateMap = store.studentReqStates[stUid] || {};
+      const item = stateMap[body.req_id];
+      if (!item || !item.foto_url) return Promise.resolve({ ok: false, error: 'Sin foto adjunta.' });
+      return Promise.resolve({ ok: true, dataUrl: item.foto_url });
+    }
+
     if (action === 'addTickets') {
       const precio = Number(body.precio || store.config.precio_boleta || 40000);
-      let added = 0, skipped = 0;
+      const userCampId = userRec.campaign_id || 'panama-uniajc-2027';
+      const sameCampSellers = new Set(
+        store.users
+          .filter((u) => u.rol !== 'master' && u.rol !== 'profesor' && (u.campaign_id || 'panama-uniajc-2027') === userCampId)
+          .map((u) => u.user_id)
+      );
+      sameCampSellers.add(reqUser);
+      const otherUsed = new Set();
+      const ownUsed = new Set();
+      store.tickets.forEach((t) => {
+        const owner = t.user_id || 'cesar';
+        if (!sameCampSellers.has(owner)) return;
+        [t.numero, t.numero2, t.numero3].filter(Boolean).forEach((x) => {
+          if (owner === reqUser) ownUsed.add(String(x).trim());
+          else otherUsed.add(String(x).trim());
+        });
+      });
+
+      let added = 0, skippedOwn = 0, skippedOtherStudents = 0;
+      const conflicts = [];
       (body.numeros || []).forEach((n) => {
-        const parts = String(n).trim().split(/[\/\-|]+/).map((s) => s.trim()).filter(Boolean);
+        const parts = (typeof n === 'object' && n !== null)
+          ? [n.numero, n.numero2, n.numero3].map((s) => String(s || '').trim()).filter(Boolean)
+          : String(n).trim().split(/[\/\-|]+/).map((s) => s.trim()).filter(Boolean);
         const num = parts[0] || '';
         const num2 = parts[1] || '';
         const num3 = parts[2] || '';
         if (!num) return;
-        if (store.tickets.some((x) => x.numero === num)) { skipped++; return; }
+        if ((num2 && num2 === num) || (num3 && (num3 === num || num3 === num2))) { skippedOwn++; return; }
+        const hitOther = [num, num2, num3].filter(Boolean).find((x) => otherUsed.has(x));
+        if (hitOther) {
+          skippedOtherStudents++;
+          conflicts.push({ numero: hitOther, boleta: [num, num2, num3].filter(Boolean).join('/'), reason: 'otro_estudiante' });
+          return;
+        }
+        if ([num, num2, num3].filter(Boolean).some((x) => ownUsed.has(x))) {
+          skippedOwn++;
+          return;
+        }
+        [num, num2, num3].filter(Boolean).forEach((x) => ownUsed.add(x));
         store.tickets.push({
           numero: num, numero2: num2, numero3: num3, user_id: reqUser, estado: 'disponible', nombre: '', celular: '', direccion: '', precio,
           metodo_pago: '', modalidad_pago: '', num_cuotas: '', monto_pagado: 0,
@@ -606,8 +700,20 @@ window.PanamaAPI = (function () {
         });
         added++;
       });
+      const skipped = skippedOwn + skippedOtherStudents;
+      if (added === 0 && skippedOtherStudents > 0) {
+        return Promise.resolve({
+          ok: false,
+          added: 0,
+          skipped,
+          skippedOwn,
+          skippedOtherStudents,
+          conflicts,
+          error: `No se pudo registrar: ${conflicts.slice(0, 5).map((c) => '#' + c.numero).join(', ')} ya está(n) asignado(s) a otro compañero de la campaña.`
+        });
+      }
       saveDemoStore(store);
-      return Promise.resolve({ ok: true, added, skipped });
+      return Promise.resolve({ ok: true, added, skipped, skippedOwn, skippedOtherStudents, conflicts });
     }
 
     if (action === 'updateTicket') {
@@ -921,8 +1027,8 @@ window.PanamaAPI = (function () {
 
   function withAuth(auth, extra) {
     const authObj = (auth && typeof auth === 'object')
-      ? { user: auth.user || 'admin', pin: auth.pin || '' }
-      : { user: 'admin', pin: auth || '' };
+      ? { user: auth.user || 'admin', pin: auth.pin || '', token: auth.token || '' }
+      : { user: 'admin', pin: auth || '', token: '' };
     return Object.assign(authObj, extra || {});
   }
 
@@ -972,6 +1078,7 @@ window.PanamaAPI = (function () {
     saveCampaignRequirements: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'saveCampaignRequirements' }, payload || {}))),
     saveStudentRequirement: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'saveStudentRequirement' }, payload || {}))),
     uploadRequirementPhoto: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'uploadRequirementPhoto' }, payload || {}))),
-    reviewStudentRequirement: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'reviewStudentRequirement' }, payload || {})))
+    reviewStudentRequirement: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'reviewStudentRequirement' }, payload || {}))),
+    getRequirementPhoto: (auth, payload) => requestPost(withAuth(auth, Object.assign({ action: 'getRequirementPhoto' }, payload || {})))
   };
 })();

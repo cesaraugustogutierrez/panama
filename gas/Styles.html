@@ -2750,6 +2750,151 @@ footer {
   }
 }
 
+/* ---- Microdonación de Viáticos al Reservar Boleta ---- */
+.viaticos-bump-box {
+  background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);
+  border: 1.5px solid #FCD34D;
+  border-radius: 14px;
+  padding: 13px 14px;
+  margin-bottom: 14px;
+}
+
+.viaticos-bump-head strong {
+  display: block;
+  color: #78350F;
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+
+.viaticos-bump-head span {
+  display: block;
+  color: #92400E;
+  font-size: 0.78rem;
+  margin-top: 3px;
+  line-height: 1.38;
+}
+
+.viaticos-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.viatico-chip {
+  border: 1.5px solid #F59E0B;
+  background: #FFFFFF;
+  color: #78350F;
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.viatico-chip:hover {
+  background: #FEF9C3;
+}
+
+.viatico-chip.active {
+  background: #0A2E7A;
+  border-color: #0A2E7A;
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(10, 46, 122, 0.25);
+}
+
+.viaticos-custom-wrap {
+  margin-top: 10px;
+}
+
+.viaticos-custom-wrap label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #78350F;
+  margin-bottom: 4px;
+}
+
+.viaticos-total-bar {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(180, 83, 9, 0.32);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: #78350F;
+}
+
+.viaticos-total-bar strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0A2E7A;
+}
+
+.reserve-success-breakdown {
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-top: 12px;
+  text-align: left;
+  font-size: 0.86rem;
+  color: var(--text-main);
+}
+
+.reserve-success-breakdown > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.reserve-success-breakdown .breakdown-total {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-size: 0.94rem;
+  color: var(--uniajc-navy);
+}
+
+.reserve-success-copy-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.minors-guard-banner {
+  background: rgba(254, 243, 199, 0.16);
+  border: 1px solid rgba(253, 224, 71, 0.45);
+  color: #FEF9C3;
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+/* ---- Accesibilidad teclado y reducción de movimiento ---- */
+:focus-visible {
+  outline: 3px solid var(--uniajc-gold);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 /* ==========================================================================
    Estilos del Panel de Administración (admin.html)
@@ -4687,4 +4832,72 @@ input[type="file"].form-control {
   }
 }
 
+/* ---- Bóveda Privada de Requisitos, Alertas de Duplicados y Modo Colegios ---- */
+.prof-duplicate-alert {
+  background: #FEF2F2;
+  border: 1.5px solid #FCA5A5;
+  color: #991B1B;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.prof-dup-list {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: 0.84rem;
+}
+
+.req-vault-notice {
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  color: #166534;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 0.83rem;
+  line-height: 1.45;
+}
+
+.minors-admin-box {
+  background: #FFFBEB;
+  border: 1.5px solid #FCD34D;
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+
+.minors-admin-head strong {
+  display: block;
+  color: #92400E;
+  font-size: 0.95rem;
+  margin-bottom: 4px;
+}
+
+.minors-admin-head p {
+  margin: 0 0 12px;
+  color: #78350F;
+  font-size: 0.83rem;
+  line-height: 1.45;
+}
+
+.minors-consent-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 0.83rem;
+  color: #78350F;
+  line-height: 1.45;
+  margin-top: 8px;
+}
+
+.minors-consent-check input[type="checkbox"] {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--uniajc-blue);
+  flex-shrink: 0;
+}
 </style>

@@ -138,6 +138,7 @@
           </div>
 
           <div id="profCampaignBanner" class="prof-campaign-banner" style="display:none;"></div>
+          <div id="profDuplicateAlertBanner" class="prof-duplicate-alert" style="display:none;" role="alert"></div>
 
           <div class="finance-grid" style="margin-bottom:18px;">
             <div class="fin-card fin-highlight">
@@ -219,6 +220,9 @@
                 <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.88rem;">
                   Define las condiciones, documentos, indumentaria o abonos que cada estudiante debe cumplir. Puedes exigir foto de evidencia, indicar valor/abono en COP y establecer una fecha límite.
                 </p>
+                <div class="req-vault-notice" style="margin-top:10px;">
+                  🔒 <strong>Bóveda privada en Google Drive:</strong> Las fotos de pasaportes, documentos y comprobantes se guardan sin enlace público y solo son accesibles mediante sesión autenticada para el estudiante y su profesor.
+                </div>
               </div>
             </div>
 
@@ -359,6 +363,9 @@
             </div>
 
             <div id="studentReqSummaryBadges" class="req-meta-row" style="margin-top:12px;"></div>
+            <div class="req-vault-notice" style="margin-top:12px;">
+              🔒 <strong>Tus documentos están protegidos:</strong> Las evidencias que subas se almacenan en bóveda privada (sin enlace público) y solo pueden ser vistas por ti y el profesor coordinador de tu campaña.
+            </div>
           </div>
 
           <div id="studentRequirementsList" class="req-student-list"></div>
@@ -403,6 +410,7 @@
                 <label for="campTipo">Tipo de campaña</label>
                 <select id="campTipo" class="form-control">
                   <option value="universidad">🎓 Universidad / Grupo (con Profesor y Estudiantes)</option>
+                  <option value="colegio">🏫 Colegio / Menores de edad (con Profesor, Acudiente y Protección Ley 1581)</option>
                   <option value="personal">👤 Rifa Personal (1 vendedor con control total)</option>
                 </select>
               </div>
@@ -650,6 +658,14 @@
               <label class="toggle-item">
                 <div><strong>📋 Mostrar Términos y Condiciones</strong><span>Reglas, premios y reclamo</span></div>
                 <input id="tplSecTerminos" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label class="toggle-item">
+                <div><strong>🍱 Microdonación de Viáticos al Reservar</strong><span>Ofrece sumar $5k/$10k/$20k opcionales para gastos del viaje</span></div>
+                <input id="tplViaticosUpsell" type="checkbox" class="toggle-switch" checked />
+              </label>
+              <label id="tplModoMenoresWrap" class="toggle-item">
+                <div><strong>🏫 Modo Colegio / Menores de Edad</strong><span>Exige autorización de acudiente, abrevia apellidos y desactiva videollamadas</span></div>
+                <input id="tplModoMenores" type="checkbox" class="toggle-switch" />
               </label>
             </div>
           </div>
@@ -1412,6 +1428,20 @@
           <div class="card-panel">
             <h3>💳 Mis Cuentas de Pago y Perfil ("¿Quién soy?")</h3>
             <form id="configForm">
+              <div id="studentMinorsProtectionCard" class="minors-admin-box" style="display:none;">
+                <div class="minors-admin-head">
+                  <strong>🏫 Protección de Menores de Edad y Autorización de Acudiente (Ley 1581)</strong>
+                  <p>Esta campaña escolar activa medidas de protección: en tu página pública tu apellido se mostrará abreviado, no se invitará a videollamadas con desconocidos y los recaudos se acreditarán a nombre del adulto responsable o tesorería.</p>
+                </div>
+                <div class="form-group">
+                  <label for="cfgAcudienteNombre">Nombre completo del acudiente adulto o tesorería responsable *</label>
+                  <input id="cfgAcudienteNombre" class="form-control" type="text" maxlength="120" placeholder="Ej. Claudia Rodríguez (Madre / Acudiente) o Tesorería Prom 2027" />
+                </div>
+                <label class="minors-consent-check" for="cfgAcudienteConsent">
+                  <input id="cfgAcudienteConsent" type="checkbox" />
+                  <span>Declaro que cuento con autorización expresa del padre, madre, acudiente legal o coordinación del colegio para publicar este perfil estudiantil y recibir recaudos en la cuenta del adulto responsable indicado.</span>
+                </label>
+              </div>
               <div class="form-grid-2">
                 <div class="form-group">
                   <label for="cfgNequi">Mi número Nequi</label>
@@ -1424,7 +1454,7 @@
               </div>
               <div class="form-grid-2">
                 <div class="form-group">
-                  <label for="cfgNequiTitular">Titular de la cuenta</label>
+                  <label id="cfgNequiTitularLabel" for="cfgNequiTitular">Titular de la cuenta</label>
                   <input id="cfgNequiTitular" class="form-control" type="text" />
                 </div>
                 <div class="form-group">

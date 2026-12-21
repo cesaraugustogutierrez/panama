@@ -771,6 +771,37 @@
       }
     });
 
+    let demoViaticoMode = '0';
+    let demoPrivacyTargetId = 'reserveDataConsent';
+    const demoUpdateTotal = () => {
+      const customInp = document.getElementById('reserveViaticosCustom');
+      const extra = demoViaticoMode === 'custom'
+        ? Math.max(0, Math.round(Number(customInp ? customInp.value : 0) || 0))
+        : Math.max(0, Math.round(Number(demoViaticoMode || 0) || 0));
+      const lbl = document.getElementById('reserveTotalLabel');
+      const val = document.getElementById('reserveTotalValue');
+      if (lbl) {
+        lbl.textContent = extra > 0
+          ? ('Total a coordinar (boleta + $' + extra.toLocaleString('es-CO') + ' viáticos):')
+          : 'Total a coordinar (boleta):';
+      }
+      if (val) val.textContent = '$' + (40000 + extra).toLocaleString('es-CO') + ' COP';
+    };
+    const demoChips = document.getElementById('reserveViaticosChips');
+    if (demoChips) {
+      demoChips.addEventListener('click', (e) => {
+        const chip = e.target.closest('.viatico-chip');
+        if (!chip) return;
+        demoViaticoMode = chip.dataset.viatico || '0';
+        demoChips.querySelectorAll('.viatico-chip').forEach((b) => b.classList.toggle('active', b === chip));
+        const cw = document.getElementById('reserveViaticosCustomWrap');
+        if (cw) cw.style.display = demoViaticoMode === 'custom' ? 'block' : 'none';
+        demoUpdateTotal();
+      });
+    }
+    const demoCustomInp = document.getElementById('reserveViaticosCustom');
+    if (demoCustomInp) demoCustomInp.addEventListener('input', demoUpdateTotal);
+
     document.getElementById('reserveForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const consentChk = document.getElementById('reserveDataConsent');
@@ -818,12 +849,22 @@
 
     const btnOpenPrivacy = document.getElementById('btnOpenPrivacyModal');
     if (btnOpenPrivacy) {
-      btnOpenPrivacy.addEventListener('click', () => openModal('privacyPolicyModal'));
+      btnOpenPrivacy.addEventListener('click', () => {
+        demoPrivacyTargetId = 'reserveDataConsent';
+        openModal('privacyPolicyModal');
+      });
+    }
+    const btnOpenPrivacyDon = document.getElementById('btnOpenPrivacyModalDonation');
+    if (btnOpenPrivacyDon) {
+      btnOpenPrivacyDon.addEventListener('click', () => {
+        demoPrivacyTargetId = 'donationDataConsent';
+        openModal('privacyPolicyModal');
+      });
     }
     const btnAcceptPrivacy = document.getElementById('btnAcceptPrivacy');
     if (btnAcceptPrivacy) {
       btnAcceptPrivacy.addEventListener('click', () => {
-        const chk = document.getElementById('reserveDataConsent');
+        const chk = document.getElementById(demoPrivacyTargetId || 'reserveDataConsent');
         if (chk) chk.checked = true;
         closeModal('privacyPolicyModal');
       });
@@ -831,6 +872,10 @@
 
     document.getElementById('donationForm').addEventListener('submit', (e) => {
       e.preventDefault();
+      const donConsent = document.getElementById('donationDataConsent');
+      if (donConsent && !donConsent.checked) {
+        return showToast('Debes aceptar el uso de tus datos personales para continuar.');
+      }
       document.getElementById('donationFormView').style.display = 'none';
       document.getElementById('donationSuccessView').style.display = 'block';
       showToast('Simulación completada (sin guardar en base de datos).');

@@ -10,13 +10,18 @@
 (function () {
   let adminAuth = {
     user: sessionStorage.getItem('panama_admin_user') || '',
-    pin: sessionStorage.getItem('panama_admin_pin') || ''
+    pin: '',
+    token: sessionStorage.getItem('panama_admin_token') || ''
   };
+  sessionStorage.removeItem('panama_admin_pin');
+  const privateReqPhotoCache = new Map();
   let currentUser = null;
   let hasSetInitialTab = false;
   let recentPasswords = {};
   let adminData = {
     tickets: [],
+    campaignOtherNumbers: [],
+    duplicateAlerts: [],
     donations: [],
     winners: [],
     users: [],
@@ -56,8 +61,12 @@
     return last > 0 && (Date.now() - last >= SESSION_IDLE_LIMIT_MS);
   }
 
+  function hasActiveAdminCredentials() {
+    return Boolean(adminAuth && (adminAuth.token || adminAuth.pin));
+  }
+
   function touchSessionActivity(force) {
-    if (!adminAuth.pin) return;
+    if (!hasActiveAdminCredentials()) return;
     const now = Date.now();
     if (!force && (now - lastActivityWriteMs < 3000)) return;
     sessionStorage.setItem(SESSION_ACTIVITY_KEY, String(now));
@@ -73,7 +82,7 @@
     sessionIdleWarningShown = false;
   }
 
-  function forceIdleLogout() {
+  function forceIdleLogout(customMessage) {
     stopSessionIdleMonitor();
     clearAdminSession();
     hasSetInitialTab = false;
@@ -86,13 +95,13 @@
     if (pinInputEl) pinInputEl.value = '';
     const errEl = document.getElementById('loginError');
     if (errEl) {
-      errEl.textContent = '⏱️ Tu sesión se cerró automáticamente por seguridad tras 15 minutos de inactividad. Vuelve a iniciar sesión.';
+      errEl.textContent = customMessage || '⏱️ Tu sesión se cerró automáticamente por seguridad tras 15 minutos de inactividad. Vuelve a iniciar sesión.';
       errEl.style.display = 'block';
     }
   }
 
   function checkSessionIdle() {
-    if (!adminAuth.pin) return;
+    if (!hasActiveAdminCredentials()) return;
     const last = getLastSessionActivity();
     if (!last) {
       touchSessionActivity(true);
@@ -110,7 +119,7 @@
   }
 
   function onUserActivity() {
-    if (!adminAuth.pin) return;
+    if (!hasActiveAdminCredentials()) return;
     if (isSessionIdleExpired()) {
       forceIdleLogout();
       return;
@@ -138,10 +147,18 @@
     sessionIdleInterval = setInterval(checkSessionIdle, 15000);
   }
 
-  function saveAdminSession(user, pin) {
-    adminAuth = { user: String(user || 'admin').trim().toLowerCase(), pin: String(pin || '') };
-    sessionStorage.setItem('panama_admin_user', adminAuth.user);
-    sessionStorage.setItem('panama_admin_pin', adminAuth.pin);
+  function saveAdminSession(user, secret, isToken) {
+    const cleanUser = String(user || 'admin').trim().toLowerCase();
+    const cleanSecret = String(secret || '').trim();
+    if (isToken && cleanSecret) {
+      adminAuth = { user: cleanUser, pin: '', token: cleanSecret };
+      sessionStorage.setItem('panama_admin_token', cleanSecret);
+    } else {
+      adminAuth = { user: cleanUser, pin: cleanSecret, token: '' };
+      sessionStorage.removeItem('panama_admin_token');
+    }
+    sessionStorage.removeItem('panama_admin_pin');
+    sessionStorage.setItem('panama_admin_user', cleanUser);
     const now = Date.now();
     sessionStorage.setItem(SESSION_ACTIVITY_KEY, String(now));
     lastActivityWriteMs = now;
@@ -150,10 +167,12 @@
 
   function clearAdminSession() {
     stopSessionIdleMonitor();
-    adminAuth = { user: '', pin: '' };
+    privateReqPhotoCache.clear();
+    adminAuth = { user: '', pin: '', token: '' };
     currentUser = null;
     sessionStorage.removeItem('panama_admin_user');
     sessionStorage.removeItem('panama_admin_pin');
+    sessionStorage.removeItem('panama_admin_token');
     sessionStorage.removeItem(SESSION_ACTIVITY_KEY);
     lastActivityWriteMs = 0;
   }
@@ -1181,7 +1200,8 @@
         stBadge = '<span class="badge badge-disponible">📦 Archivada</span>';
       }
       const isPers = c.tipo_campana === 'personal';
-      const tipoBadge = isPers ? '👤 Personal' : '🎓 Universidad';
+      const isCol = c.tipo_campana === 'colegio' || Boolean(c.modo_menores);
+      const tipoBadge = isPers ? '👤 Personal' : (isCol ? '🏫 Colegio' : '🎓 Universidad');
       const modeBadge = c.visual_mode === 'rifa' ? '🖼️ Banner' : '✈️ Mapa';
       const datesText = (c.fecha_inicio || 'Sin inicio') + ' → ' + (c.fecha_fin || 'Sin límite');
       const purgeNote = c.ultima_purga ? ('<div style="font-size:0.74rem;color:var(--text-muted);">Últ. purga: ' + escapeHtml(c.ultima_purga) + '</div>') : '';
@@ -1599,7 +1619,10 @@
 
     const typeBadge = document.getElementById('tplCampaignTypeBadge');
     if (typeBadge) {
-      typeBadge.textContent = target.tipo_campana === 'personal' ? '👤 Rifa Personal' : '🎓 Universidad';
+      const isCol = target.tipo_campana === 'colegio' || Boolean(target.modo_menores) || cfg.modo_menores === 'true';
+      typeBadge.textContent = target.tipo_campana === 'personal'
+        ? '👤 Rifa Personal'
+        : (isCol ? '🏫 Colegio (Modo Menores)' : '🎓 Universidad');
     }
     const viewCampBtn = document.getElementById('btnViewCampPublic');
     if (viewCampBtn) viewCampBtn.href = getCampaignShareUrl(target.campaign_id);
@@ -1625,6 +1648,19 @@
     document.getElementById('tplSecHistoria').checked = cfg.sec_historia !== 'false';
     document.getElementById('tplSecMision').checked = cfg.sec_mision !== 'false';
     document.getElementById('tplSecTerminos').checked = cfg.sec_terminos !== 'false';
+
+    const viaticosEl = document.getElementById('tplViaticosUpsell');
+    if (viaticosEl) viaticosEl.checked = cfg.viaticos_upsell_activo !== 'false';
+    const menoresWrap = document.getElementById('tplModoMenoresWrap');
+    const menoresEl = document.getElementById('tplModoMenores');
+    if (menoresWrap) {
+      menoresWrap.style.display = target.tipo_campana === 'personal' ? 'none' : 'flex';
+    }
+    if (menoresEl) {
+      const forcedBySchool = target.tipo_campana === 'colegio';
+      menoresEl.checked = forcedBySchool || Boolean(target.modo_menores) || cfg.modo_menores === 'true';
+      menoresEl.disabled = forcedBySchool;
+    }
 
     document.getElementById('tplHeroPill').value = target.hero_pill || '';
     const univLogo = cfg.universidad_logo_url || '';
@@ -1747,6 +1783,23 @@
     document.getElementById('cfgNequiTitular').value = c.nequi_titular || '';
     document.getElementById('cfgWhatsapp').value = c.whatsapp_numero || '';
 
+    const isMinorsStudent = !isIndependentRole() && (
+      c.modo_menores === 'true' ||
+      Boolean(adminData.campaign && (adminData.campaign.modo_menores || adminData.campaign.tipo_campana === 'colegio'))
+    );
+    const minorsCard = document.getElementById('studentMinorsProtectionCard');
+    if (minorsCard) minorsCard.style.display = isMinorsStudent ? 'block' : 'none';
+    const titularLbl = document.getElementById('cfgNequiTitularLabel');
+    if (titularLbl) {
+      titularLbl.textContent = isMinorsStudent
+        ? 'Titular adulto de la cuenta (Acudiente / Tesorería)'
+        : 'Titular de la cuenta';
+    }
+    const acudienteInput = document.getElementById('cfgAcudienteNombre');
+    if (acudienteInput) acudienteInput.value = c.acudiente_nombre || '';
+    const acudienteChk = document.getElementById('cfgAcudienteConsent');
+    if (acudienteChk) acudienteChk.checked = c.acudiente_consentimiento === 'true';
+
     document.getElementById('cfgCoupleNames').value = c.nombres_pareja || '';
     document.getElementById('cfgCoupleCareer').value = c.carrera_pareja || '';
     document.getElementById('cfgCouplePhotoCaption').value = c.foto_pareja_caption || '';
@@ -1785,10 +1838,38 @@
     syncDonationCategoryOptions();
   }
 
+  function renderProfDuplicateAlerts() {
+    const banner = document.getElementById('profDuplicateAlertBanner');
+    if (!banner) return;
+    const alerts = Array.isArray(adminData.duplicateAlerts) ? adminData.duplicateAlerts : [];
+    if (!isProfRole() || alerts.length === 0) {
+      banner.style.display = 'none';
+      banner.innerHTML = '';
+      return;
+    }
+    const itemsHtml = alerts.slice(0, 12).map((al) => {
+      const ownersTxt = (al.owners || [])
+        .map((o) => escapeHtml((o.nombre || o.user_id) + ' (boleta #' + o.boleta + ')'))
+        .join(' y ');
+      return '<li><strong>#' + escapeHtml(al.numero) + ':</strong> ' + ownersTxt + '</li>';
+    }).join('');
+    banner.innerHTML =
+      '<div><strong>🚨 Alerta de números repetidos en la campaña (' + alerts.length + '):</strong> ' +
+      'Ningún número debe repetirse entre estudiantes. Revisa y pide corregir las siguientes coincidencias:</div>' +
+      '<ul class="prof-dup-list">' + itemsHtml + '</ul>';
+    banner.style.display = 'block';
+  }
+
   async function refreshAdmin() {
     try {
       const res = await window.PanamaAPI.getAdminData(adminAuth);
-      if (!res.ok) throw new Error(res.error || 'No autorizado');
+      if (!res.ok) {
+        if (res.sessionExpired || /no autorizado|sesi[oó]n expir[oó]/i.test(res.error || '')) {
+          forceIdleLogout('🔒 ' + (res.error || 'Tu sesión expiró por seguridad. Inicia sesión nuevamente.'));
+          return;
+        }
+        throw new Error(res.error || 'No autorizado');
+      }
       adminData = res;
       const activeUser = res.currentUser || res.user;
       if (activeUser) applyRoleUI(activeUser);
@@ -1798,13 +1879,16 @@
         const profBanner = document.getElementById('profCampaignBanner');
         if (profBanner) {
           const c = res.campaign || {};
+          const modeLabel = (c.tipo_campana === 'colegio' || c.modo_menores) ? ' · 🏫 <strong>Modo Colegio / Menores activo</strong>' : '';
           profBanner.innerHTML = '👩‍🏫 <strong>Campaña asignada:</strong> ' +
             escapeHtml(c.nombre || getCampaignLabel(activeUser && activeUser.campaign_id)) +
             (c.institucion ? (' (' + escapeHtml(c.institucion) + ')') : '') +
             (c.fecha_fin ? (' · Cierre programado: <strong>' + escapeHtml(c.fecha_fin) + '</strong>') : '') +
+            modeLabel +
             ' · Desde este portal creas tus estudiantes, configuras la plantilla oficial y publicas ganadores.';
           profBanner.style.display = 'block';
         }
+        renderProfDuplicateAlerts();
       }
 
       if (isMasterRole()) {
@@ -2278,10 +2362,93 @@
     return 'Límite: ' + ymd;
   }
 
-  function openPhotoZoomModal(url, title) {
+  const REQ_VAULT_LOADING_SVG = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120" viewBox="0 0 160 120">' +
+      '<rect width="160" height="120" rx="10" fill="#0F172A"/>' +
+      '<text x="80" y="54" text-anchor="middle" fill="#F5B800" font-family="sans-serif" font-size="18">🔒</text>' +
+      '<text x="80" y="76" text-anchor="middle" fill="#CBD5E1" font-family="sans-serif" font-size="11">Bóveda privada...</text>' +
+    '</svg>'
+  );
+
+  function isPrivateReqPhotoRef(url) {
+    return String(url || '').trim().indexOf('private-drive://') === 0;
+  }
+
+  async function resolveAuthenticatedReqPhoto(rawUrl, reqId, studentUid) {
+    const clean = String(rawUrl || '').trim();
+    if (!clean) throw new Error('Sin evidencia fotográfica.');
+    if (clean.indexOf('data:image/') === 0) return clean;
+    const ownerKey = String(studentUid || (currentUser && currentUser.user_id) || 'me').trim().toLowerCase();
+    const cacheKey = ownerKey + '|' + String(reqId || '') + '|' + clean;
+    if (privateReqPhotoCache.has(cacheKey)) {
+      return privateReqPhotoCache.get(cacheKey);
+    }
+    const res = await window.PanamaAPI.getRequirementPhoto(adminAuth, {
+      req_id: reqId,
+      student_user_id: studentUid || ''
+    });
+    if (!res || !res.ok || !res.dataUrl) {
+      throw new Error((res && res.error) || 'No se pudo abrir la evidencia desde la bóveda privada.');
+    }
+    if (privateReqPhotoCache.size >= 60) {
+      const firstKey = privateReqPhotoCache.keys().next().value;
+      if (firstKey) privateReqPhotoCache.delete(firstKey);
+    }
+    privateReqPhotoCache.set(cacheKey, res.dataUrl);
+    return res.dataUrl;
+  }
+
+  function hydrateReqPhotoThumb(imgEl) {
+    if (!imgEl) return;
+    const rawUrl = String(imgEl.dataset.zoomUrl || '').trim();
+    const reqId = String(imgEl.dataset.reqId || '').trim();
+    const studentUid = String(imgEl.dataset.studentId || '').trim();
+    if (!rawUrl) return;
+
+    if (isPrivateReqPhotoRef(rawUrl)) {
+      imgEl.src = REQ_VAULT_LOADING_SVG;
+      resolveAuthenticatedReqPhoto(rawUrl, reqId, studentUid)
+        .then((dataUrl) => {
+          imgEl.src = dataUrl;
+        })
+        .catch(() => {
+          imgEl.alt = '🔒 Clic para cargar evidencia privada';
+        });
+      return;
+    }
+
+    applySafeImageSrc(imgEl, rawUrl);
+    const prevOnErr = imgEl.onerror;
+    imgEl.onerror = function () {
+      if (typeof prevOnErr === 'function' && imgEl.dataset.fallbackTried !== '1') {
+        prevOnErr.call(imgEl);
+        return;
+      }
+      if (imgEl.dataset.vaultFallbackTried === '1' || !reqId) return;
+      imgEl.dataset.vaultFallbackTried = '1';
+      resolveAuthenticatedReqPhoto(rawUrl, reqId, studentUid)
+        .then((dataUrl) => { imgEl.src = dataUrl; })
+        .catch(() => {});
+    };
+  }
+
+  async function openPhotoZoomModal(url, title, reqId, studentUid) {
     const img = document.getElementById('aiPhotoZoomImg');
     const tit = document.getElementById('aiPhotoZoomTitle');
     if (!img || !url) return;
+    if (isPrivateReqPhotoRef(url)) {
+      if (tit) tit.textContent = (title || 'Evidencia fotográfica') + ' · 🔒 desencriptando de bóveda privada...';
+      img.src = REQ_VAULT_LOADING_SVG;
+      openModal('aiPhotoZoomModal');
+      try {
+        const dataUrl = await resolveAuthenticatedReqPhoto(url, reqId, studentUid);
+        img.src = dataUrl;
+        if (tit) tit.textContent = title || 'Evidencia fotográfica';
+      } catch (err) {
+        showToast(err.message);
+      }
+      return;
+    }
     if (tit) tit.textContent = title || 'Evidencia fotográfica';
     applySafeImageSrc(img, url);
     openModal('aiPhotoZoomModal');
@@ -2525,8 +2692,8 @@
             '</div>' +
             (hasPhoto
               ? '<div class="req-detail-photo">' +
-                  '<img class="req-detail-thumb" data-req-id="' + escapeHtml(req.id) + '" data-zoom-url="' + escapeHtml(st.foto_url) + '" data-zoom-title="' + escapeHtml((student.nombre || studentUid) + ' · ' + req.nombre) + '" alt="Evidencia ' + escapeHtml(req.nombre) + '" />' +
-                  '<small style="color:var(--text-muted);font-size:0.72rem;">Clic para ampliar</small>' +
+                  '<img class="req-detail-thumb" data-student-id="' + escapeHtml(studentUid) + '" data-req-id="' + escapeHtml(req.id) + '" data-zoom-url="' + escapeHtml(st.foto_url) + '" data-zoom-title="' + escapeHtml((student.nombre || studentUid) + ' · ' + req.nombre) + '" alt="Evidencia ' + escapeHtml(req.nombre) + '" />' +
+                  '<small style="color:var(--text-muted);font-size:0.72rem;">🔒 Clic para ampliar</small>' +
                 '</div>'
               : (req.requiere_foto ? '<div class="req-detail-no-photo">Sin foto aún</div>' : '')) +
           '</div>'
@@ -2534,7 +2701,7 @@
       }).join('');
 
       container.querySelectorAll('.req-detail-thumb').forEach((imgEl) => {
-        applySafeImageSrc(imgEl, imgEl.dataset.zoomUrl || '');
+        hydrateReqPhotoThumb(imgEl);
       });
     }
 
@@ -2646,7 +2813,7 @@
           (observed ? '<div class="req-prof-alert">⚠️ <strong>Observación del profesor:</strong> ' + escapeHtml(st.observacion_profesor) + '</div>' : '') +
           '<div class="req-photo-box" data-photo-box="' + safeId + '">' +
             (hasPhoto
-              ? '<img class="req-photo-thumb" data-zoom-url="' + escapeHtml(st.foto_url) + '" data-zoom-title="' + escapeHtml(req.nombre) + '" alt="Evidencia ' + escapeHtml(req.nombre) + '" />'
+              ? '<img class="req-photo-thumb" data-req-id="' + safeId + '" data-zoom-url="' + escapeHtml(st.foto_url) + '" data-zoom-title="' + escapeHtml(req.nombre) + '" alt="Evidencia ' + escapeHtml(req.nombre) + '" />'
               : '<div class="req-photo-empty">' + (req.requiere_foto ? '📷 Adjunta una foto para poder completar este requisito.' : '📷 Puedes adjuntar una foto opcional como respaldo.') + '</div>') +
             '<div class="req-photo-actions">' +
               '<input type="file" accept="image/*" capture="environment" class="req-hidden-file req-camera-input" data-req-id="' + safeId + '" style="display:none;" />' +
@@ -2665,7 +2832,7 @@
     }).join('');
 
     listEl.querySelectorAll('.req-photo-thumb').forEach((imgEl) => {
-      applySafeImageSrc(imgEl, imgEl.dataset.zoomUrl || '');
+      hydrateReqPhotoThumb(imgEl);
     });
   }
 
@@ -2684,7 +2851,7 @@
       try {
         const res = await window.PanamaAPI.adminLogin(user, pin);
         if (!res.ok) throw new Error(res.error || 'Usuario o contraseña incorrectos');
-        saveAdminSession(res.user ? res.user.user_id : user, pin);
+        saveAdminSession(res.user ? res.user.user_id : user, res.token || pin, Boolean(res.token));
         hasSetInitialTab = false;
         if (res.user) applyRoleUI(res.user);
         await enterPanel();
@@ -2879,7 +3046,7 @@
       detailReqContainer.addEventListener('click', async (e) => {
         const img = e.target.closest('.req-detail-thumb');
         if (img && img.dataset.zoomUrl) {
-          openPhotoZoomModal(img.dataset.zoomUrl, img.dataset.zoomTitle || 'Evidencia');
+          openPhotoZoomModal(img.dataset.zoomUrl, img.dataset.zoomTitle || 'Evidencia', img.dataset.reqId || '', img.dataset.studentId || '');
           return;
         }
         const obsBtn = e.target.closest('.btn-detail-observe-req');
@@ -2987,6 +3154,10 @@
               autoCheck: true
             });
             if (!res.ok) throw new Error(res.error || 'Error subiendo la foto.');
+            if (res.url) {
+              const ownerKey = String((currentUser && currentUser.user_id) || 'me').trim().toLowerCase();
+              privateReqPhotoCache.set(ownerKey + '|' + reqId + '|' + res.url, base64Data);
+            }
             adminData.myRequirementsState = res.myRequirementsState || adminData.myRequirementsState;
             renderStudentRequirements();
             showToast('📷 Evidencia subida y requisito marcado como cumplido.');
@@ -3003,7 +3174,7 @@
       studentReqList.addEventListener('click', async (e) => {
         const img = e.target.closest('.req-photo-thumb');
         if (img && img.dataset.zoomUrl) {
-          openPhotoZoomModal(img.dataset.zoomUrl, img.dataset.zoomTitle || 'Evidencia');
+          openPhotoZoomModal(img.dataset.zoomUrl, img.dataset.zoomTitle || 'Evidencia', img.dataset.reqId || '', '');
           return;
         }
         const camBtn = e.target.closest('.btn-req-camera');
@@ -3156,7 +3327,9 @@
         document.getElementById('campId').style.background = '#F1F5F9';
         document.getElementById('campNombre').value = c.nombre || '';
         document.getElementById('campInstitucion').value = c.institucion || '';
-        document.getElementById('campTipo').value = c.tipo_campana === 'personal' ? 'personal' : 'universidad';
+        document.getElementById('campTipo').value = c.tipo_campana === 'personal'
+          ? 'personal'
+          : (c.tipo_campana === 'colegio' ? 'colegio' : 'universidad');
         document.getElementById('campEstado').value = c.estado || 'activa';
         document.getElementById('campDiasGracia').value = c.dias_gracia != null ? c.dias_gracia : 30;
         document.getElementById('campFechaInicio').value = c.fecha_inicio || '';
@@ -3536,6 +3709,8 @@
           sec_historia: document.getElementById('tplSecHistoria').checked ? 'true' : 'false',
           sec_mision: document.getElementById('tplSecMision').checked ? 'true' : 'false',
           sec_terminos: document.getElementById('tplSecTerminos').checked ? 'true' : 'false',
+          viaticos_upsell_activo: (!document.getElementById('tplViaticosUpsell') || document.getElementById('tplViaticosUpsell').checked) ? 'true' : 'false',
+          modo_menores: (camp.tipo_campana === 'colegio' || (document.getElementById('tplModoMenores') && document.getElementById('tplModoMenores').checked)) ? 'true' : 'false',
           universidad_logo_url: document.getElementById('tplUnivLogoUrl').value.trim(),
           titulo_hero: document.getElementById('tplHeroTitle').value.trim(),
           subtitulo_hero: document.getElementById('tplHeroSubtitle').value.trim(),
@@ -3993,6 +4168,24 @@
       return /^\d{4}$/.test(String(val || '').trim());
     }
 
+    function formatAddTicketsFeedback(res) {
+      let msg = 'Se guardaron ' + Number(res.added || 0) + ' boleta(s).';
+      const skipOther = Number(res.skippedOtherStudents || 0);
+      const skipOwn = Number(res.skippedOwn !== undefined ? res.skippedOwn : (res.skipped || 0));
+      if (skipOther > 0) {
+        const sample = (res.conflicts || [])
+          .filter((c) => c.reason === 'otro_estudiante')
+          .slice(0, 4)
+          .map((c) => '#' + c.numero)
+          .join(', ');
+        msg += ' ⚠️ ' + skipOther + ' omitida(s) por estar asignada(s) a otro compañero' + (sample ? (' (' + sample + ')') : '') + '.';
+      }
+      if (skipOwn > 0) {
+        msg += ' (' + skipOwn + ' ya existían en tus boletas).';
+      }
+      return msg;
+    }
+
     function evaluateAiRows() {
       const existingOpps = new Set();
       (adminData.tickets || []).forEach((t) => {
@@ -4000,6 +4193,9 @@
         if (t.numero2) existingOpps.add(String(t.numero2).trim());
         if (t.numero3) existingOpps.add(String(t.numero3).trim());
       });
+      const classmateOpps = new Set(
+        (adminData.campaignOtherNumbers || []).map((n) => String(n || '').trim()).filter(Boolean)
+      );
 
       const batchOpps = new Set();
       aiScannedRows.forEach((row) => {
@@ -4008,6 +4204,7 @@
         const allValid = validNums.length === 3;
         const uniqueInTicket = new Set(validNums).size === validNums.length;
 
+        const dupClassmate = nums.filter((n) => n && classmateOpps.has(n));
         const dupExisting = nums.filter((n) => n && existingOpps.has(n));
         const dupBatch = nums.filter((n) => n && batchOpps.has(n));
 
@@ -4025,6 +4222,11 @@
           row.autoNote = !uniqueInTicket
             ? 'Una boleta no puede repetir la misma oportunidad.'
             : (row.nota || 'Completa o corrige los 4 dígitos.');
+        } else if (dupClassmate.length > 0) {
+          row.statusType = 'dup';
+          row.statusLabel = '🚫 De otro compañero';
+          row.autoNote = 'Ya asignada a otro compañero de la campaña (' + dupClassmate.join(', ') + '). Ningún número puede repetirse.';
+          if (!row._userToggled) row.selected = false;
         } else if (dupExisting.length > 0 || dupBatch.length > 0) {
           row.statusType = 'dup';
           row.statusLabel = '🔁 Duplicada';
@@ -4378,6 +4580,14 @@
           return showToast('Hay ' + invalidRows.length + ' boleta(s) seleccionada(s) con números incompletos o repetidos. Corrígelas o desmárcalas.');
         }
 
+        const classmateSet = new Set((adminData.campaignOtherNumbers || []).map((n) => String(n || '').trim()));
+        const classmateConflictRows = selectedRows.filter((r) =>
+          [r.n1, r.n2, r.n3].some((v) => classmateSet.has(String(v || '').trim()))
+        );
+        if (classmateConflictRows.length > 0) {
+          return showToast('Hay ' + classmateConflictRows.length + ' boleta(s) marcada(s) cuyos números ya pertenecen a otro compañero de la campaña. Desmárcalas o corrígelas.');
+        }
+
         const payloadList = selectedRows.map((r) => ({
           numero: String(r.n1).trim(),
           numero2: String(r.n2).trim(),
@@ -4393,7 +4603,7 @@
           const savedSet = new Set(selectedRows.map((r) => r.id));
           aiScannedRows = aiScannedRows.filter((r) => !savedSet.has(r.id));
           renderAiResults();
-          showToast('Se guardaron ' + res.added + ' boleta(s) (' + res.skipped + ' ya existían).');
+          showToast(formatAddTicketsFeedback(res));
           await refreshAdmin();
         } finally {
           btnAiSaveSelected.disabled = false;
@@ -4457,7 +4667,7 @@
       const res = await window.PanamaAPI.addTickets(adminAuth, numeros, precio);
       if (!res.ok) return showToast(res.error || 'Error agregando boletas');
       document.getElementById('bulkNumbers').value = '';
-      showToast('Se agregaron ' + res.added + ' boletas (' + res.skipped + ' ya existían).');
+      showToast(formatAddTicketsFeedback(res));
       await refreshAdmin();
     });
 
@@ -4545,7 +4755,7 @@
       }
       const res = await window.PanamaAPI.addTickets(adminAuth, numeros, precio);
       if (!res.ok) return showToast(res.error || 'Error generando rango');
-      showToast('Rango creado: ' + res.added + ' boletas nuevas (' + res.skipped + ' omitidas).');
+      showToast(formatAddTicketsFeedback(res));
       await refreshAdmin();
     });
 
@@ -5164,6 +5374,15 @@
           await pendingSellerUploaders[i]();
         }
         const newPin = document.getElementById('cfgNewPin').value.trim();
+        const isMinorsStudent = !isIndependentRole() && (
+          (adminData.config && adminData.config.modo_menores === 'true') ||
+          Boolean(adminData.campaign && (adminData.campaign.modo_menores || adminData.campaign.tipo_campana === 'colegio'))
+        );
+        const acudienteNombreEl = document.getElementById('cfgAcudienteNombre');
+        const acudienteConsentEl = document.getElementById('cfgAcudienteConsent');
+        const acudienteNombre = acudienteNombreEl ? acudienteNombreEl.value.trim() : '';
+        const acudienteConsent = Boolean(acudienteConsentEl && acudienteConsentEl.checked);
+
         const config = {
           nequi_numero: document.getElementById('cfgNequi').value.trim(),
           breb_llave: document.getElementById('cfgBreb').value.trim(),
@@ -5177,14 +5396,24 @@
           colombia_imagen_url: document.getElementById('cfgColombiaUrl').value.trim(),
           avion_imagen_url: document.getElementById('cfgPlaneUrl').value.trim(),
           panama_imagen_url: document.getElementById('cfgPanamaUrl').value.trim(),
-          foto_pareja_url: document.getElementById('cfgCouplePhotoUrl').value.trim()
+          foto_pareja_url: document.getElementById('cfgCouplePhotoUrl').value.trim(),
+          acudiente_nombre: acudienteNombre,
+          acudiente_consentimiento: acudienteConsent ? 'true' : 'false'
         };
+
+        if (isMinorsStudent && (config.nequi_numero || config.breb_llave || config.whatsapp_numero)) {
+          if (!acudienteNombre || !acudienteConsent) {
+            showToast('En campañas de Colegio / Menores debes ingresar el nombre del acudiente responsable y marcar su autorización.');
+            if (acudienteNombreEl && !acudienteNombre) acudienteNombreEl.focus();
+            return;
+          }
+        }
         if (newPin) config.admin_pin = newPin;
 
         const res = await window.PanamaAPI.updateConfig(adminAuth, config);
         if (!res.ok) throw new Error(res.error || 'Error guardando perfil');
         if (newPin) {
-          saveAdminSession(adminAuth.user, newPin);
+          if (!adminAuth.token) saveAdminSession(adminAuth.user, newPin, false);
           document.getElementById('cfgNewPin').value = '';
         }
         showToast(res.message || 'Perfil guardado correctamente.');
@@ -5239,7 +5468,7 @@
         const res = await window.PanamaAPI.updateConfig(adminAuth, payload);
         if (!res.ok) throw new Error(res.error || 'Error guardando plataforma');
         if (newPin) {
-          saveAdminSession(adminAuth.user, newPin);
+          if (!adminAuth.token) saveAdminSession(adminAuth.user, newPin, false);
           document.getElementById('cfgMasterNewPin').value = '';
         }
         if (document.getElementById('cfgGeminiApiKey')) {
@@ -5458,7 +5687,7 @@
       try {
         const res = await window.PanamaAPI.updateConfig(adminAuth, { admin_pin: newPin });
         if (!res.ok) throw new Error(res.error || 'Error cambiando contraseña');
-        saveAdminSession(adminAuth.user, newPin);
+        if (!adminAuth.token) saveAdminSession(adminAuth.user, newPin, false);
         document.getElementById('cfgProfNewPin').value = '';
         showToast('Contraseña actualizada correctamente.');
       } catch (err) {
@@ -5471,7 +5700,7 @@
 
   document.addEventListener('DOMContentLoaded', async () => {
     initEvents();
-    if (adminAuth.pin) {
+    if (hasActiveAdminCredentials()) {
       if (isSessionIdleExpired()) {
         clearAdminSession();
         const errEl = document.getElementById('loginError');
@@ -5481,8 +5710,13 @@
         }
         return;
       }
+      if (adminAuth.token) {
+        await enterPanel();
+        return;
+      }
       const check = await window.PanamaAPI.adminLogin(adminAuth.user || 'admin', adminAuth.pin);
       if (check.ok) {
+        saveAdminSession(check.user ? check.user.user_id : adminAuth.user, check.token || adminAuth.pin, Boolean(check.token));
         if (check.user) applyRoleUI(check.user);
         await enterPanel();
       } else {
@@ -5491,5 +5725,4 @@
     }
   });
 })();
-
 </script>
