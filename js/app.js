@@ -2,18 +2,24 @@
  * Lógica principal de la página pública de Crowdfunding (index.html)
  */
 (function () {
-  const tenantId = (
-    window.PANAMA_TENANT_ID ||
-    new URLSearchParams(window.location.search).get('u') ||
-    ''
-  ).trim().toLowerCase();
+  const isDemoSandbox = window.RIFITY_DEMO_SANDBOX === true;
 
-  const campaignId = (
-    window.PANAMA_CAMPAIGN_ID ||
-    new URLSearchParams(window.location.search).get('camp') ||
-    new URLSearchParams(window.location.search).get('c') ||
-    ''
-  ).trim().toLowerCase();
+  const tenantId = isDemoSandbox
+    ? 'cesar'
+    : (
+      window.PANAMA_TENANT_ID ||
+      new URLSearchParams(window.location.search).get('u') ||
+      ''
+    ).trim().toLowerCase();
+
+  const campaignId = isDemoSandbox
+    ? ''
+    : (
+      window.PANAMA_CAMPAIGN_ID ||
+      new URLSearchParams(window.location.search).get('camp') ||
+      new URLSearchParams(window.location.search).get('c') ||
+      ''
+    ).trim().toLowerCase();
 
   function activeSellerUid() {
     return (state.config && state.config.tenant_id) || tenantId || 'cesar';
@@ -284,6 +290,21 @@
     renderSelectedReserveTicketsUI();
     document.getElementById('reserveFormView').style.display = 'block';
     document.getElementById('reserveSuccessView').style.display = 'none';
+    const demoReserveNotice = document.getElementById('demoReserveNotice');
+    const submitReserveBtn = document.getElementById('btnSubmitReserve');
+    if (isDemoSandbox) {
+      if (demoReserveNotice) demoReserveNotice.style.display = 'block';
+      if (submitReserveBtn) {
+        submitReserveBtn.disabled = true;
+        submitReserveBtn.textContent = '🔒 Reserva deshabilitada en Modo Demo';
+      }
+    } else {
+      if (demoReserveNotice) demoReserveNotice.style.display = 'none';
+      if (submitReserveBtn) {
+        submitReserveBtn.disabled = false;
+        submitReserveBtn.textContent = '✅ Confirmar Reserva';
+      }
+    }
     openModal('reserveModal');
     trackFunnelEvent('ticket_modal_open', {
       source: reserveFromRoulette ? 'roulette' : 'manual',
@@ -2469,6 +2490,9 @@
 
     document.getElementById('reserveForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (isDemoSandbox) {
+        return showToast('👀 Modo Demostración: la reserva está deshabilitada para no afectar ninguna cuenta real.');
+      }
       const consentChk = document.getElementById('reserveDataConsent');
       if (consentChk && !consentChk.checked) {
         return showToast('Debes aceptar el uso de tus datos personales para continuar.');
@@ -2633,6 +2657,21 @@
       if (amount) document.getElementById('donAmount').value = amount;
       document.getElementById('donationFormView').style.display = 'block';
       document.getElementById('donationSuccessView').style.display = 'none';
+      const demoDonNotice = document.getElementById('demoDonationNotice');
+      const submitDonBtn = document.getElementById('btnSubmitDonation');
+      if (isDemoSandbox) {
+        if (demoDonNotice) demoDonNotice.style.display = 'block';
+        if (submitDonBtn) {
+          submitDonBtn.disabled = true;
+          submitDonBtn.textContent = '🔒 Registro deshabilitado en Modo Demo';
+        }
+      } else {
+        if (demoDonNotice) demoDonNotice.style.display = 'none';
+        if (submitDonBtn) {
+          submitDonBtn.disabled = false;
+          submitDonBtn.textContent = '💜 Registrar mi aporte';
+        }
+      }
       openModal('donationModal');
     }
 
@@ -2648,6 +2687,9 @@
     // Enviar aporte voluntario
     document.getElementById('donationForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (isDemoSandbox) {
+        return showToast('👀 Modo Demostración: el registro de aportes está deshabilitado para no afectar ninguna cuenta real.');
+      }
       const donConsent = document.getElementById('donationDataConsent');
       if (donConsent && !donConsent.checked) {
         return showToast('Debes aceptar el uso de tus datos personales para continuar.');

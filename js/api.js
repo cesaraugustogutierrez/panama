@@ -179,7 +179,24 @@ window.PanamaAPI = (function () {
     };
   }
 
+  function isDemoSandbox() {
+    return window.RIFITY_DEMO_SANDBOX === true;
+  }
+
+  let demoSandboxCache = null;
+
   async function requestGet(params) {
+    if (isDemoSandbox() && params && params.action === 'public') {
+      if (demoSandboxCache) return JSON.parse(JSON.stringify(demoSandboxCache));
+      const url = getApiUrl();
+      if (!url) return handleDemoGet(params);
+      const search = new URLSearchParams({ action: 'public', u: 'cesar' });
+      const res = await fetch(`${url}?${search.toString()}`, { method: 'GET', redirect: 'follow' });
+      if (!res.ok) throw new Error('Error cargando vista previa de demostración');
+      const data = await res.json();
+      if (data && data.ok) demoSandboxCache = data;
+      return JSON.parse(JSON.stringify(data));
+    }
     const url = getApiUrl();
     if (!url) return handleDemoGet(params);
     const search = new URLSearchParams();
@@ -196,6 +213,14 @@ window.PanamaAPI = (function () {
   }
 
   async function requestPost(payload) {
+    // Seguridad absoluta: el Modo Demostración NUNCA envía peticiones POST al backend real
+    if (isDemoSandbox()) {
+      return {
+        ok: false,
+        demoBlocked: true,
+        error: 'Modo demostración: las reservas y registros están deshabilitados para no afectar cuentas reales.'
+      };
+    }
     const url = getApiUrl();
     if (!url) return handleDemoPost(payload);
     // text/plain evita preflight CORS en Google Apps Script

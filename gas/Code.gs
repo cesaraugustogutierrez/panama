@@ -2126,18 +2126,12 @@ function validatePin(cfg, pin) {
   return verifyUserPassword(expected, entered, SUPER_ADMIN_ID);
 }
 
-/**
- * Helper para incluir archivos HTML (CSS / JS) dentro de las plantillas de Apps Script.
- */
-function include(filename) {
-  return HtmlService.createHtmlOutputFromFile(filename).getContent();
-}
+const PUBLIC_FRONTEND_BASE_URL = 'https://rifity.cesargutierrez.app';
 
 /**
- * GET endpoint
- * - Sin parámetros -> Página pública de Crowdfunding (Index.html)
- * - ?page=admin    -> Panel de Administración (Admin.html)
- * - ?action=public -> API JSON (para GitHub Pages si se usa después)
+ * GET endpoint (API-only + redirección liviana a rifity.cesargutierrez.app)
+ * - ?action=public -> API JSON consumida por GitHub Pages (rifity.cesargutierrez.app)
+ * - Cualquier acceso directo por navegador -> redirige al dominio oficial conservando parámetros
  */
 function doGet(e) {
   try {
@@ -2147,47 +2141,34 @@ function doGet(e) {
       return jsonResponse(apiGetPublicData(params.u || '', params.camp || params.c || ''));
     }
 
+    var targetUrl = PUBLIC_FRONTEND_BASE_URL + '/';
     if (params.page === 'admin') {
-      const tplAdmin = HtmlService.createTemplateFromFile('Admin');
-      tplAdmin.appUrl = ScriptApp.getService().getUrl();
-      return tplAdmin.evaluate()
-        .setTitle('Rifity · Mi Panel')
-        .setFaviconUrl(RIFITY_FAVICON_URL)
-        .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT)
-        .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+      targetUrl = PUBLIC_FRONTEND_BASE_URL + '/admin.html';
+    } else if (params.page === 'demo') {
+      targetUrl = PUBLIC_FRONTEND_BASE_URL + '/demo.html';
+    } else if (params.u || params.camp || params.c) {
+      var qs = [];
+      if (params.u) qs.push('u=' + encodeURIComponent(normalizeUserId(params.u)));
+      if (params.camp || params.c) qs.push('camp=' + encodeURIComponent(normalizeUserId(params.camp || params.c)));
+      targetUrl = PUBLIC_FRONTEND_BASE_URL + '/campana.html' + (qs.length ? ('?' + qs.join('&')) : '');
     }
 
-    if (params.page === 'demo') {
-      const tplDemo = HtmlService.createTemplateFromFile('Demo');
-      tplDemo.appUrl = ScriptApp.getService().getUrl();
-      return tplDemo.evaluate()
-        .setTitle('Rifity · Demostración Interactiva')
-        .setFaviconUrl(RIFITY_FAVICON_URL)
-        .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
-        .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
-    }
+    var safeHref = targetUrl.replace(/"/g, '&quot;');
+    var html = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">'
+      + '<meta http-equiv="refresh" content="0;url=' + safeHref + '">'
+      + '<title>Redirigiendo a Rifity...</title></head>'
+      + '<body style="font-family:system-ui,sans-serif;text-align:center;padding:40px;color:#0B2545;">'
+      + '<p>Redirigiendo a <a href="' + safeHref + '">rifity.cesargutierrez.app</a>...</p>'
+      + '<script>window.top.location.replace(' + JSON.stringify(targetUrl) + ');</script>'
+      + '</body></html>';
 
-    if (params.u || params.camp || params.c) {
-      const tplIndex = HtmlService.createTemplateFromFile('Index');
-      tplIndex.appUrl = ScriptApp.getService().getUrl();
-      tplIndex.tenantId = normalizeUserId(params.u) || '';
-      tplIndex.campaignId = normalizeUserId(params.camp || params.c) || '';
-      return tplIndex.evaluate()
-        .setTitle('Rifity · Control de Boletas y Crowdfunding')
-        .setFaviconUrl(RIFITY_FAVICON_URL)
-        .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
-        .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
-    }
-
-    const tplLanding = HtmlService.createTemplateFromFile('Landing');
-    tplLanding.appUrl = ScriptApp.getService().getUrl();
-    return tplLanding.evaluate()
-      .setTitle('Rifity · Plataforma de Boletas y Crowdfunding')
+    return HtmlService.createHtmlOutput(html)
+      .setTitle('Rifity')
       .setFaviconUrl(RIFITY_FAVICON_URL)
-      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT)
       .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
   } catch (err) {
-    return HtmlService.createHtmlOutput('<h3>Error cargando la aplicación</h3><p>' + err.message + '</p>');
+    return jsonResponse({ ok: false, error: err.message });
   }
 }
 
