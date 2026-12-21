@@ -2880,6 +2880,189 @@ footer {
   line-height: 1.45;
 }
 
+/* ---- Skeletons de carga móvil (evita parpadeo UNIAJC/Panamá) ---- */
+@keyframes rifityShimmer {
+  0% { background-position: -220% 0; }
+  100% { background-position: 220% 0; }
+}
+
+body.is-loading-campaign #brandCampaignBadge,
+body.is-loading-campaign #heroPill,
+body.is-loading-campaign #heroTitle,
+body.is-loading-campaign #heroSubtitle,
+body.is-loading-campaign #mapCardTitle,
+body.is-loading-campaign #ticketPriceDisplay,
+body.is-loading-campaign #ticketBonusNote {
+  color: transparent !important;
+  background: linear-gradient(90deg, rgba(255,255,255,0.14) 25%, rgba(255,255,255,0.32) 50%, rgba(255,255,255,0.14) 75%) !important;
+  background-size: 220% 100% !important;
+  animation: rifityShimmer 1.3s ease-in-out infinite;
+  border-radius: 10px;
+  user-select: none;
+}
+
+body.is-loading-campaign #ticketPriceDisplay,
+body.is-loading-campaign #ticketBonusNote {
+  background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%) !important;
+  background-size: 220% 100% !important;
+}
+
+.ticket-skeleton {
+  height: 92px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+  background-size: 220% 100%;
+  animation: rifityShimmer 1.3s ease-in-out infinite;
+  border: 1px solid #E2E8F0;
+}
+
+/* ---- Urgencia y Escasez Visual ---- */
+.urgency-strip {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0 4px;
+}
+
+.urgency-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.urgency-pill.is-countdown {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  color: #FFFFFF;
+}
+
+.urgency-pill.is-scarcity {
+  background: linear-gradient(135deg, #FEF3C7, #FDE68A);
+  border: 1px solid #F59E0B;
+  color: #92400E;
+}
+
+/* ---- Selector de cantidad al azar (1 a 5 boletas) ---- */
+.random-count-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.random-count-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 12px 6px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: #FFFFFF;
+  color: var(--uniajc-navy);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.random-count-card:hover:not(:disabled) {
+  border-color: var(--uniajc-gold);
+  background: #FFFBEB;
+  transform: translateY(-2px);
+}
+
+.random-count-card:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.random-count-num {
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.random-count-lbl {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.random-count-price {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #15803D;
+}
+
+/* ---- Multi-boleta en Modal de Reserva ---- */
+.reserve-multi-box {
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.reserve-selected-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.reserve-ticket-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #FEF3C7;
+  border: 1px solid #F59E0B;
+  color: #92400E;
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.reserve-ticket-chip button {
+  border: none;
+  background: transparent;
+  color: #92400E;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+  font-size: 0.95rem;
+}
+
+.btn-add-extra-ticket {
+  border: 1px dashed #94A3B8;
+  background: #FFFFFF;
+  color: var(--uniajc-navy);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  width: 100%;
+}
+
+.btn-add-extra-ticket:hover {
+  border-color: var(--uniajc-gold);
+  background: #FFFBEB;
+}
+
+@media (max-width: 480px) {
+  .random-count-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* ---- Accesibilidad teclado y reducción de movimiento ---- */
 :focus-visible {
   outline: 3px solid var(--uniajc-gold);

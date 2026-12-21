@@ -19,6 +19,7 @@
   let recentPasswords = {};
   let adminData = {
     tickets: [],
+    abonos: [],
     campaignOtherNumbers: [],
     duplicateAlerts: [],
     donations: [],
@@ -1668,6 +1669,21 @@
 
     document.getElementById('tplHeroTitle').value = cfg.titulo_hero || (isPanamaDef ? d.titulo_hero : ('¡Apóyanos en ' + (target.nombre || '') + '!'));
     document.getElementById('tplHeroSubtitle').value = cfg.subtitulo_hero || (isPanamaDef ? d.subtitulo_hero : (target.institucion || target.nombre || ''));
+
+    const cPrim = /^#[0-9A-Fa-f]{6}$/.test(String(cfg.color_primario || '').trim()) ? String(cfg.color_primario).trim().toUpperCase() : '';
+    const cAcc = /^#[0-9A-Fa-f]{6}$/.test(String(cfg.color_acento || '').trim()) ? String(cfg.color_acento).trim().toUpperCase() : '';
+    const elPrim = document.getElementById('tplColorPrimario');
+    const elPrimHex = document.getElementById('tplColorPrimarioHex');
+    const elAcc = document.getElementById('tplColorAcento');
+    const elAccHex = document.getElementById('tplColorAcentoHex');
+    if (elPrim) elPrim.value = cPrim || '#0B2545';
+    if (elPrimHex) elPrimHex.value = cPrim;
+    if (elAcc) elAcc.value = cAcc || '#D4AF37';
+    if (elAccHex) elAccHex.value = cAcc;
+    const elFechaSorteo = document.getElementById('tplFechaSorteo');
+    if (elFechaSorteo) elFechaSorteo.value = cfg.fecha_sorteo || '';
+    const elGa4 = document.getElementById('tplGa4Id');
+    if (elGa4) elGa4.value = cfg.ga4_measurement_id || '';
 
     document.getElementById('tplVisualMode').value = target.visual_mode === 'rifa' ? 'rifa' : 'mapa';
     document.getElementById('tplRutaTitulo').value = target.ruta_titulo || '';
@@ -3713,6 +3729,10 @@
           universidad_logo_url: document.getElementById('tplUnivLogoUrl').value.trim(),
           titulo_hero: document.getElementById('tplHeroTitle').value.trim(),
           subtitulo_hero: document.getElementById('tplHeroSubtitle').value.trim(),
+          color_primario: (document.getElementById('tplColorPrimarioHex')?.value || '').trim().toUpperCase(),
+          color_acento: (document.getElementById('tplColorAcentoHex')?.value || '').trim().toUpperCase(),
+          fecha_sorteo: (document.getElementById('tplFechaSorteo')?.value || '').trim(),
+          ga4_measurement_id: (document.getElementById('tplGa4Id')?.value || '').trim().toUpperCase(),
           ciudad_origen: document.getElementById('tplOriginCity').value.trim() || 'Cali, Colombia',
           origen_lat: document.getElementById('tplOriginLat').value.trim() || '3.4516',
           origen_lng: document.getElementById('tplOriginLng').value.trim() || '-76.532',
@@ -4783,6 +4803,11 @@
         document.getElementById('etFechaCompromiso').value = t.fecha_compromiso || '';
         document.getElementById('etFechaPago').value = t.fecha_pago || '';
         document.getElementById('etNotas').value = t.notas || '';
+        const abMontoEl = document.getElementById('etAbonoNuevoMonto');
+        const abNotaEl = document.getElementById('etAbonoNuevoNota');
+        if (abMontoEl) abMontoEl.value = '';
+        if (abNotaEl) abNotaEl.value = '';
+        renderTicketAbonosHistory(t);
         openModal('editTicketModal');
         return;
       }
@@ -4842,6 +4867,384 @@
         fecha_pago: document.getElementById('etFechaPago').value,
         notas: document.getElementById('etNotas').value.trim()
       };
+    }
+
+    function renderTicketAbonosHistory(ticket) {
+      const hintEl = document.getElementById('etAbonoSaldoHint');
+      const wrapEl = document.getElementById('etAbonosHistoryWrap');
+      const listEl = document.getElementById('etAbonosHistoryList');
+      if (!ticket) return;
+      const precio = Number(ticket.precio || (adminData.config && adminData.config.precio_boleta) || 40000);
+      const pagado = Number(ticket.monto_pagado || 0);
+      const saldo = Math.max(0, precio - pagado);
+      if (hintEl) {
+        hintEl.textContent = saldo > 0
+          ? ('Saldo pendiente: ' + formatCOP(saldo))
+          : (pagado > 0 ? '✅ Pagada al 100%' : 'Sin abonos aún');
+      }
+      if (!wrapEl || !listEl) return;
+      const items = (adminData.abonos || [])
+        .filter((a) => String(a.numero || '') === String(ticket.numero || ''))
+        .slice()
+        .reverse();
+      if (!items.length) {
+        wrapEl.style.display = 'none';
+        listEl.innerHTML = '';
+        return;
+      }
+      wrapEl.style.display = 'block';
+      listEl.innerHTML = items.map((a) => {
+        const dateLbl = escapeHtml(a.fecha || a.created_at || '');
+        const metLbl = escapeHtml(a.metodo_pago || 'Pago');
+        const notaLbl = a.nota ? (' · ' + escapeHtml(a.nota)) : '';
+        return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;font-size:0.78rem;">
+          <div><strong>${formatCOP(a.monto)}</strong> <span style="color:#64748B;">(${metLbl} · ${dateLbl}${notaLbl})</span></div>
+          <span style="font-weight:700;color:${Number(a.saldo_restante || 0) === 0 ? '#15803D' : '#B45309'};white-space:nowrap;">${Number(a.saldo_restante || 0) === 0 ? 'Saldado' : ('Resta ' + formatCOP(a.saldo_restante))}</span>
+        </div>`;
+      }).join('');
+    }
+
+    const btnAddQuickAbono = document.getElementById('btnAddQuickAbono');
+    if (btnAddQuickAbono) {
+      btnAddQuickAbono.addEventListener('click', async () => {
+        const monto = Number(document.getElementById('etAbonoNuevoMonto')?.value || 0);
+        const nota = (document.getElementById('etAbonoNuevoNota')?.value || '').trim();
+        if (!monto || monto < 1000) {
+          return showToast('Ingresa un monto de abono válido (mínimo $1.000 COP).');
+        }
+        const payload = readEditTicketPayload();
+        if (payload.estado === 'disponible') payload.estado = 'reservada';
+        payload.registrar_abono_monto = monto;
+        payload.registrar_abono_nota = nota;
+        const origTxt = btnAddQuickAbono.textContent;
+        btnAddQuickAbono.disabled = true;
+        btnAddQuickAbono.textContent = 'Guardando...';
+        try {
+          const res = await window.PanamaAPI.updateTicket(adminAuth, payload);
+          if (!res.ok) return showToast(res.error || 'Error registrando abono.');
+          showToast(res.message || 'Abono registrado correctamente.');
+          await refreshAdmin();
+          const updated = (adminData.tickets || []).find((x) => x.numero === payload.numero);
+          if (updated) {
+            document.getElementById('etEstado').value = updated.estado || 'reservada';
+            document.getElementById('etPagado').value = updated.monto_pagado || 0;
+            if (updated.fecha_pago) document.getElementById('etFechaPago').value = updated.fecha_pago;
+            document.getElementById('etAbonoNuevoMonto').value = '';
+            document.getElementById('etAbonoNuevoNota').value = '';
+            renderTicketAbonosHistory(updated);
+          }
+        } catch (err) {
+          showToast(err.message || 'Error registrando abono.');
+        } finally {
+          btnAddQuickAbono.disabled = false;
+          btnAddQuickAbono.textContent = origTxt;
+        }
+      });
+    }
+
+    // Colores institucionales: sincronizar picker con input hex
+    const elTplColorPrim = document.getElementById('tplColorPrimario');
+    const elTplColorPrimHex = document.getElementById('tplColorPrimarioHex');
+    const elTplColorAcc = document.getElementById('tplColorAcento');
+    const elTplColorAccHex = document.getElementById('tplColorAcentoHex');
+    if (elTplColorPrim && elTplColorPrimHex) {
+      elTplColorPrim.addEventListener('input', () => { elTplColorPrimHex.value = elTplColorPrim.value.toUpperCase(); });
+      elTplColorPrimHex.addEventListener('input', () => {
+        if (/^#[0-9A-Fa-f]{6}$/.test(elTplColorPrimHex.value.trim())) elTplColorPrim.value = elTplColorPrimHex.value.trim();
+      });
+    }
+    if (elTplColorAcc && elTplColorAccHex) {
+      elTplColorAcc.addEventListener('input', () => { elTplColorAccHex.value = elTplColorAcc.value.toUpperCase(); });
+      elTplColorAccHex.addEventListener('input', () => {
+        if (/^#[0-9A-Fa-f]{6}$/.test(elTplColorAccHex.value.trim())) elTplColorAcc.value = elTplColorAccHex.value.trim();
+      });
+    }
+    const btnResetTplColors = document.getElementById('btnResetTplColors');
+    if (btnResetTplColors) {
+      btnResetTplColors.addEventListener('click', () => {
+        if (elTplColorPrim) elTplColorPrim.value = '#0B2545';
+        if (elTplColorPrimHex) elTplColorPrimHex.value = '';
+        if (elTplColorAcc) elTplColorAcc.value = '#D4AF37';
+        if (elTplColorAccHex) elTplColorAccHex.value = '';
+        showToast('Colores restablecidos al estilo Rifity. Recuerda guardar la plantilla.');
+      });
+    }
+
+    // Compartir tablero en imagen directo desde el panel del estudiante
+    const btnAdminShareBoardWa = document.getElementById('btnAdminShareBoardWa');
+    if (btnAdminShareBoardWa) {
+      btnAdminShareBoardWa.addEventListener('click', async () => {
+        const tickets = (adminData.tickets || []).slice().sort((a, b) => {
+          const sa = String(a.numero || ''), sb = String(b.numero || '');
+          return (/^\d+$/.test(sa) && /^\d+$/.test(sb)) ? Number(sa) - Number(sb) : sa.localeCompare(sb, 'es');
+        });
+        if (!tickets.length) return showToast('Primero carga al menos una boleta para generar tu tablero.');
+        const origTxt = btnAdminShareBoardWa.textContent;
+        btnAdminShareBoardWa.disabled = true;
+        btnAdminShareBoardWa.textContent = '⏳ Generando...';
+        try {
+          const cfg = adminData.config || {};
+          const uid = (currentUser && currentUser.user_id) || adminAuth.user || 'cesar';
+          const publicBase = (window.PANAMA_CONFIG && window.PANAMA_CONFIG.PUBLIC_SITE_URL) || 'https://rifity.cesargutierrez.app';
+          const shareUrl = publicBase.replace(/\/$/, '') + '/?u=' + encodeURIComponent(uid);
+          const campTitle = (cfg.titulo_hero || cfg.campaign_nombre || 'Mi Campaña Rifity').trim();
+          const priceTxt = formatCOP(Number(cfg.precio_boleta || 40000)) + ' COP';
+          const dispCount = tickets.filter((t) => t.estado === 'disponible').length;
+          const resCount = tickets.filter((t) => t.estado === 'reservada').length;
+          const soldCount = tickets.filter((t) => t.estado === 'vendida').length;
+
+          const cols = tickets.length <= 20 ? 4 : 5;
+          const pad = 42, gap = 14, width = 1080;
+          const cellW = Math.floor((width - pad * 2 - gap * (cols - 1)) / cols);
+          const cellH = 112;
+          const rows = Math.ceil(tickets.length / cols);
+          const headerH = 215, footerH = 110;
+          const height = headerH + rows * cellH + Math.max(0, rows - 1) * gap + footerH;
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#F8FAFC';
+          ctx.fillRect(0, 0, width, height);
+
+          const primaryColor = /^#[0-9A-Fa-f]{6}$/.test(cfg.color_primario || '') ? cfg.color_primario : '#0B2545';
+          const accentColor = /^#[0-9A-Fa-f]{6}$/.test(cfg.color_acento || '') ? cfg.color_acento : '#D4AF37';
+          ctx.fillStyle = primaryColor;
+          ctx.fillRect(0, 0, width, 180);
+          ctx.fillStyle = accentColor;
+          ctx.fillRect(0, 174, width, 6);
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 34px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(campTitle.slice(0, 44), width / 2, 68);
+          ctx.font = '600 22px Inter, sans-serif';
+          ctx.fillStyle = '#E2E8F0';
+          ctx.fillText('🎟️ Valor boleta: ' + priceTxt + ' · ⚪ ' + dispCount + ' Disp · 🟡 ' + resCount + ' Res · 🟢 ' + soldCount + ' Vend', width / 2, 114);
+          ctx.fillStyle = accentColor;
+          ctx.font = '700 20px Inter, sans-serif';
+          ctx.fillText('Elige tu boleta en: ' + shareUrl.replace(/^https?:\/\//, ''), width / 2, 152);
+
+          tickets.forEach((t, idx) => {
+            const r = Math.floor(idx / cols), c = idx % cols;
+            const x = pad + c * (cellW + gap);
+            const y = headerH + r * (cellH + gap);
+            const bg = t.estado === 'vendida' ? '#DCFCE7' : (t.estado === 'reservada' ? '#FEF3C7' : '#FFFFFF');
+            const bd = t.estado === 'vendida' ? '#16A34A' : (t.estado === 'reservada' ? '#D97706' : '#CBD5E1');
+            const fg = t.estado === 'vendida' ? '#166534' : (t.estado === 'reservada' ? '#92400E' : '#0F172A');
+
+            ctx.fillStyle = bg;
+            ctx.strokeStyle = bd;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(x, y, cellW, cellH, 14);
+            ctx.fill();
+            ctx.stroke();
+
+            const opps = [t.numero, t.numero2, t.numero3].filter(Boolean);
+            ctx.fillStyle = fg;
+            ctx.textAlign = 'center';
+            ctx.font = '800 26px Inter, sans-serif';
+            ctx.fillText(opps[0] || '', x + cellW / 2, y + 40);
+            if (opps.length > 1) {
+              ctx.font = '700 17px Inter, sans-serif';
+              ctx.fillText(opps.slice(1).join(' · '), x + cellW / 2, y + 68);
+            }
+            ctx.font = '700 14px Inter, sans-serif';
+            ctx.fillText(t.estado === 'vendida' ? 'VENDIDA' : (t.estado === 'reservada' ? 'RESERVADA' : 'DISPONIBLE'), x + cellW / 2, y + 95);
+          });
+
+          ctx.fillStyle = '#475569';
+          ctx.font = '600 18px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Rifity · Tablero actualizado en tiempo real · ' + shareUrl, width / 2, height - 42);
+
+          const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+          let copied = false;
+          if (blob && navigator.clipboard && window.ClipboardItem) {
+            try {
+              await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+              copied = true;
+            } catch (err) { copied = false; }
+          }
+          if (!copied && blob) {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'tablero-boletas-' + uid + '.png';
+            a.click();
+          }
+          const waText = encodeURIComponent(
+            '🎟️ ¡Hola! Te comparto mi tablero actualizado de boletas para *' + campTitle + '*.\n'
+            + '⚪ Disponibles: ' + dispCount + ' · 💰 Valor: ' + priceTxt + '\n'
+            + '👉 Elige tu número aquí: ' + shareUrl
+          );
+          showToast(copied ? '📋 Imagen copiada al portapapeles. Pégala en WhatsApp.' : '📥 Imagen descargada. Adjúntala en WhatsApp.');
+          window.open('https://wa.me/?text=' + waText, '_blank', 'noopener');
+        } catch (err) {
+          showToast(err.message || 'No se pudo generar la imagen del tablero.');
+        } finally {
+          btnAdminShareBoardWa.disabled = false;
+          btnAdminShareBoardWa.textContent = origTxt;
+        }
+      });
+    }
+
+    // Carga masiva de estudiantes (CSV / Lista)
+    let lastBulkCreatedCreds = [];
+    const btnOpenBulkUsersModal = document.getElementById('btnOpenBulkUsersModal');
+    if (btnOpenBulkUsersModal) {
+      btnOpenBulkUsersModal.addEventListener('click', () => {
+        lastBulkCreatedCreds = [];
+        const ta = document.getElementById('bulkUsersTextarea');
+        const box = document.getElementById('bulkUsersResultBox');
+        const copyBtn = document.getElementById('btnCopyBulkCreds');
+        const fileEl = document.getElementById('bulkUsersCsvFile');
+        if (ta) ta.value = '';
+        if (fileEl) fileEl.value = '';
+        if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+        if (copyBtn) copyBtn.style.display = 'none';
+        openModal('bulkUsersModal');
+      });
+    }
+    const bulkCsvFileEl = document.getElementById('bulkUsersCsvFile');
+    if (bulkCsvFileEl) {
+      bulkCsvFileEl.addEventListener('change', () => {
+        const f = bulkCsvFileEl.files && bulkCsvFileEl.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const ta = document.getElementById('bulkUsersTextarea');
+          if (ta) ta.value = String(reader.result || '').trim();
+        };
+        reader.readAsText(f);
+      });
+    }
+    const btnRunBulkCreateUsers = document.getElementById('btnRunBulkCreateUsers');
+    if (btnRunBulkCreateUsers) {
+      btnRunBulkCreateUsers.addEventListener('click', async () => {
+        const raw = (document.getElementById('bulkUsersTextarea')?.value || '').trim();
+        if (!raw) return showToast('Pega al menos un estudiante en la lista.');
+        const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const students = [];
+        lines.forEach((line, idx) => {
+          const cols = line.split(/[;,\t]/).map((c) => c.trim());
+          if (idx === 0 && /nombre/i.test(cols[0] || '') && /usuario|whatsapp|clave/i.test(line)) return;
+          if (!cols[0]) return;
+          students.push({
+            nombre: cols[0],
+            user_id: cols[1] || '',
+            whatsapp: cols[2] || '',
+            password: cols[3] || ''
+          });
+        });
+        if (!students.length) return showToast('No se detectaron filas válidas de estudiantes.');
+        const cid = isMasterRole()
+          ? (document.getElementById('usrCampaign')?.value || '')
+          : ((currentUser && currentUser.campaign_id) || '');
+        const origTxt = btnRunBulkCreateUsers.textContent;
+        btnRunBulkCreateUsers.disabled = true;
+        btnRunBulkCreateUsers.textContent = 'Creando...';
+        try {
+          const res = await window.PanamaAPI.bulkCreateUsers(adminAuth, { campaign_id: cid, students });
+          if (!res.ok) return showToast(res.error || 'Error en carga masiva.');
+          lastBulkCreatedCreds = res.created || [];
+          const box = document.getElementById('bulkUsersResultBox');
+          const copyBtn = document.getElementById('btnCopyBulkCreds');
+          if (box) {
+            box.style.display = 'block';
+            const rowsHtml = lastBulkCreatedCreds.map((c) =>
+              `<div style="padding:4px 0;border-bottom:1px dashed #BBF7D0;"><strong>${escapeHtml(c.nombre)}</strong> · Usuario: <code>${escapeHtml(c.user_id)}</code> · Clave: <code>${escapeHtml(c.password)}</code></div>`
+            ).join('');
+            box.innerHTML = `<div style="font-weight:800;color:#166534;margin-bottom:6px;">✅ ${escapeHtml(res.message || 'Estudiantes creados')}</div>` + rowsHtml;
+          }
+          if (copyBtn && lastBulkCreatedCreds.length) copyBtn.style.display = 'inline-flex';
+          showToast(res.message || 'Estudiantes creados.');
+          await refreshAdmin();
+        } catch (err) {
+          showToast(err.message || 'Error en carga masiva.');
+        } finally {
+          btnRunBulkCreateUsers.disabled = false;
+          btnRunBulkCreateUsers.textContent = origTxt;
+        }
+      });
+    }
+    const btnCopyBulkCreds = document.getElementById('btnCopyBulkCreds');
+    if (btnCopyBulkCreds) {
+      btnCopyBulkCreds.addEventListener('click', async () => {
+        if (!lastBulkCreatedCreds.length) return;
+        const publicBase = ((window.PANAMA_CONFIG && window.PANAMA_CONFIG.PUBLIC_SITE_URL) || 'https://rifity.cesargutierrez.app').replace(/\/$/, '');
+        const text = lastBulkCreatedCreds.map((c) =>
+          `${c.nombre} | Usuario: ${c.user_id} | Clave: ${c.password} | Enlace: ${publicBase}/?u=${c.user_id}`
+        ).join('\n');
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('📋 Accesos copiados al portapapeles.');
+        } catch (e) {
+          showToast('No se pudo copiar automáticamente.');
+        }
+      });
+    }
+
+    // Reasignación de boletas disponibles entre estudiantes
+    const btnOpenReassignTicketsModal = document.getElementById('btnOpenReassignTicketsModal');
+    const reassignModeEl = document.getElementById('reassignMode');
+    if (reassignModeEl) {
+      reassignModeEl.addEventListener('change', () => {
+        const wrap = document.getElementById('reassignNumsWrap');
+        if (wrap) wrap.style.display = reassignModeEl.value === 'selected' ? 'block' : 'none';
+      });
+    }
+    if (btnOpenReassignTicketsModal) {
+      btnOpenReassignTicketsModal.addEventListener('click', () => {
+        const sellers = (adminData.users || []).filter((u) => u.rol === 'estudiante' || u.rol === 'independiente');
+        const fromSel = document.getElementById('reassignFromUser');
+        const toSel = document.getElementById('reassignToUser');
+        if (!fromSel || !toSel) return;
+        if (sellers.length < 2) {
+          return showToast('Se necesitan al menos 2 estudiantes en la campaña para reasignar boletas.');
+        }
+        const optsHtml = sellers.map((u) =>
+          `<option value="${escapeHtml(u.user_id)}">${escapeHtml(u.nombre || u.user_id)} (${escapeHtml(u.user_id)})</option>`
+        ).join('');
+        fromSel.innerHTML = optsHtml;
+        toSel.innerHTML = optsHtml;
+        if (sellers.length > 1) toSel.selectedIndex = 1;
+        if (reassignModeEl) reassignModeEl.value = 'all';
+        const wrap = document.getElementById('reassignNumsWrap');
+        if (wrap) wrap.style.display = 'none';
+        const numsInp = document.getElementById('reassignNumsInput');
+        if (numsInp) numsInp.value = '';
+        openModal('reassignTicketsModal');
+      });
+    }
+    const reassignForm = document.getElementById('reassignTicketsForm');
+    if (reassignForm) {
+      reassignForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const from_user_id = document.getElementById('reassignFromUser')?.value || '';
+        const to_user_id = document.getElementById('reassignToUser')?.value || '';
+        const mode = document.getElementById('reassignMode')?.value || 'all';
+        const numeros = (document.getElementById('reassignNumsInput')?.value || '')
+          .split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
+        if (!from_user_id || !to_user_id || from_user_id === to_user_id) {
+          return showToast('Selecciona dos estudiantes distintos.');
+        }
+        const btn = document.getElementById('btnSubmitReassignTickets');
+        const origTxt = btn ? btn.textContent : '';
+        if (btn) { btn.disabled = true; btn.textContent = 'Transfiriendo...'; }
+        try {
+          const res = await window.PanamaAPI.reassignTickets(adminAuth, { from_user_id, to_user_id, mode, numeros });
+          if (!res.ok) return showToast(res.error || 'No se pudieron reasignar las boletas.');
+          closeModal('reassignTicketsModal');
+          showToast(res.message || 'Boletas reasignadas.');
+          await refreshAdmin();
+        } catch (err) {
+          showToast(err.message || 'Error al reasignar boletas.');
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+        }
+      });
     }
 
     document.getElementById('editTicketForm').addEventListener('submit', async (e) => {

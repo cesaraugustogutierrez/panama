@@ -46,6 +46,114 @@
   let selectedViaticoMode = '0';
   let selectedViaticoLabel = '';
   let activePrivacyTargetId = 'reserveDataConsent';
+  let selectedReserveTickets = [];
+  let ga4InitializedId = '';
+
+  function initGa4Analytics(measurementId) {
+    const id = String(measurementId || '').trim().toUpperCase();
+    if (!/^G-[A-Z0-9]{4,16}$/.test(id) || ga4InitializedId === id) return;
+    ga4InitializedId = id;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+    window.gtag('js', new Date());
+    window.gtag('config', id, { anonymize_ip: true });
+    if (!document.querySelector('script[data-rifity-ga4="' + id + '"]')) {
+      const s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
+      s.dataset.rifityGa4 = id;
+      document.head.appendChild(s);
+    }
+  }
+
+  function trackFunnelEvent(eventName, params) {
+    try {
+      if (typeof window.gtag === 'function') {
+        window.gtag('event', eventName, Object.assign({
+          campaign_id: (state.config && state.config.campaign_id) || campaignId || '',
+          seller_id: activeSellerUid()
+        }, params || {}));
+      }
+    } catch (e) {}
+  }
+
+  function shiftHexColor(hex, amount) {
+    if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) return hex;
+    const num = parseInt(hex.slice(1), 16);
+    const clamp = (v) => Math.max(0, Math.min(255, v));
+    const r = clamp(((num >> 16) & 255) + amount);
+    const g = clamp(((num >> 8) & 255) + amount);
+    const b = clamp((num & 255) + amount);
+    return '#' + [r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+
+  function applyInstitutionalColors(primaryHex, accentHex) {
+    const root = document.documentElement;
+    const prim = /^#[0-9A-Fa-f]{6}$/.test(String(primaryHex || '').trim()) ? String(primaryHex).trim() : '';
+    const acc = /^#[0-9A-Fa-f]{6}$/.test(String(accentHex || '').trim()) ? String(accentHex).trim() : '';
+    if (prim) {
+      root.style.setProperty('--uniajc-navy', prim);
+      root.style.setProperty('--uniajc-blue', shiftHexColor(prim, 24));
+    } else {
+      root.style.removeProperty('--uniajc-navy');
+      root.style.removeProperty('--uniajc-blue');
+    }
+    if (acc) {
+      root.style.setProperty('--uniajc-gold', acc);
+      root.style.setProperty('--uniajc-gold-dark', shiftHexColor(acc, -22));
+    } else {
+      root.style.removeProperty('--uniajc-gold');
+      root.style.removeProperty('--uniajc-gold-dark');
+    }
+  }
+
+  function renderTicketSkeletons() {
+    const grid = document.getElementById('ticketGrid');
+    if (!grid || grid.children.length > 0) return;
+    let html = '';
+    for (let i = 0; i < 8; i++) {
+      html += '<div class="ticket-skeleton" aria-hidden="true"></div>';
+    }
+    grid.innerHTML = html;
+  }
+
+  function renderUrgencyStrip() {
+    const strip = document.getElementById('urgencyStrip');
+    if (!strip) return;
+    const c = state.config || {};
+    const pills = [];
+
+    const rawDate = String(c.fecha_sorteo || c.campaign_fecha_fin || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+      const targetMs = new Date(rawDate + 'T23:59:59').getTime();
+      const nowMs = Date.now();
+      const diffDays = Math.ceil((targetMs - nowMs) / 86400000);
+      if (diffDays === 0) {
+        pills.push('<span class="urgency-pill is-countdown">🔥 ¡El sorteo es HOY!</span>');
+      } else if (diffDays === 1) {
+        pills.push('<span class="urgency-pill is-countdown">⏰ ¡Mañana es el sorteo!</span>');
+      } else if (diffDays > 1 && diffDays <= 365) {
+        pills.push('<span class="urgency-pill is-countdown">⏳ Quedan ' + diffDays + ' días para el sorteo</span>');
+      }
+    }
+
+    const total = Number((state.stats && state.stats.totalBoletas) || state.tickets.length || 0);
+    const disp = Number((state.stats && state.stats.disponibles) || state.tickets.filter((t) => (t.estado || 'disponible') === 'disponible').length || 0);
+    if (total > 0 && disp > 0 && (disp <= 10 || (disp / total) <= 0.25)) {
+      const txt = disp === 1
+        ? '⚡ ¡Última boleta disponible!'
+        : ('🔥 ¡Solo quedan ' + disp + ' boletas disponibles!');
+      pills.push('<span class="urgency-pill is-scarcity">' + txt + '</span>');
+    }
+
+    if (!pills.length) {
+      strip.style.display = 'none';
+      strip.innerHTML = '';
+    } else {
+      strip.innerHTML = pills.join('');
+      strip.style.display = 'flex';
+    }
+  }
 
   function isMinorsModeActive() {
     const c = state.config || {};
@@ -63,17 +171,60 @@
   }
 
   function updateReserveTotalPreview() {
-    const precio = Number((state.config && state.config.precio_boleta) || 40000);
+    const unitPrice = Number((state.config && state.config.precio_boleta) || 40000);
+    const count = Math.max(1, selectedReserveTickets.length);
+    const subtotal = selectedReserveTickets.length
+      ? selectedReserveTickets.reduce((acc, t) => acc + (Number(t.precio || 0) > 0 ? Number(t.precio) : unitPrice), 0)
+      : unitPrice;
     const extra = (state.config && state.config.viaticos_upsell_activo === 'false') ? 0 : getSelectedViaticoAmount();
-    const total = precio + extra;
+    const total = subtotal + extra;
     const lblEl = document.getElementById('reserveTotalLabel');
     const valEl = document.getElementById('reserveTotalValue');
+    const baseLbl = count > 1 ? (count + ' boletas') : 'boleta';
     if (lblEl) {
       lblEl.textContent = extra > 0
-        ? ('Total a coordinar (boleta + ' + formatCOP(extra) + ' viáticos):')
-        : 'Total a coordinar (boleta):';
+        ? ('Total a coordinar (' + baseLbl + ' + ' + formatCOP(extra) + ' viáticos):')
+        : ('Total a coordinar (' + baseLbl + '):');
     }
     if (valEl) valEl.textContent = formatCOP(total);
+  }
+
+  function renderSelectedReserveTicketsUI() {
+    const listEl = document.getElementById('reserveSelectedTicketsList');
+    const addBtn = document.getElementById('btnAddAnotherTicket');
+    const prefixEl = document.getElementById('modalTicketHeadingPrefix');
+    const titleNumEl = document.getElementById('modalTicketNum');
+    const inputEl = document.getElementById('reserveTicketInput');
+    const count = selectedReserveTickets.length;
+
+    if (prefixEl) prefixEl.textContent = count > 1 ? (count + ' Boletas: ') : 'Boleta #';
+    if (titleNumEl) {
+      titleNumEl.textContent = count > 1
+        ? selectedReserveTickets.map((t) => '#' + t.numero).join(', ')
+        : (count === 1 ? formatTicketLabel(selectedReserveTickets[0].numero, selectedReserveTickets[0].numero2, selectedReserveTickets[0].numero3) : '');
+    }
+    if (inputEl && selectedReserveTickets[0]) {
+      inputEl.value = selectedReserveTickets[0].numero;
+      inputEl.dataset.num2 = selectedReserveTickets[0].numero2 || '';
+      inputEl.dataset.num3 = selectedReserveTickets[0].numero3 || '';
+    }
+    if (listEl) {
+      listEl.innerHTML = selectedReserveTickets.map((t) => {
+        const lbl = formatTicketLabel(t.numero, t.numero2, t.numero3);
+        const rmBtn = count > 1
+          ? '<button type="button" class="btn-rm-reserve-ticket" data-num="' + escapeHtml(t.numero) + '" title="Quitar boleta">&times;</button>'
+          : '';
+        return '<span class="reserve-ticket-chip">🎟️ ' + escapeHtml(lbl) + rmBtn + '</span>';
+      }).join('');
+    }
+    if (addBtn) {
+      const availLeft = state.tickets.filter((t) =>
+        (t.estado || 'disponible') === 'disponible' &&
+        !selectedReserveTickets.some((sel) => sel.numero === t.numero)
+      ).length;
+      addBtn.style.display = (count < 5 && availLeft > 0) ? 'block' : 'none';
+    }
+    updateReserveTotalPreview();
   }
 
   function resetReserveViaticosSelection() {
@@ -125,23 +276,65 @@
     btnRandom.textContent = '🎲 Elegir boleta al azar';
   }
 
-  function openReserveModalForTicket(num, num2, num3, fromRoulette) {
+  function openReserveModalForTickets(ticketList, fromRoulette) {
     reserveFromRoulette = Boolean(fromRoulette);
-    const displayLabel = formatTicketLabel(num, num2, num3);
-    document.getElementById('modalTicketNum').textContent = displayLabel;
-    const inputEl = document.getElementById('reserveTicketInput');
-    inputEl.value = num;
-    inputEl.dataset.num2 = num2 || '';
-    inputEl.dataset.num3 = num3 || '';
+    selectedReserveTickets = (Array.isArray(ticketList) ? ticketList : []).slice(0, 5);
+    if (!selectedReserveTickets.length) return;
     document.getElementById('reserveForm').reset();
     resetReserveViaticosSelection();
+    renderSelectedReserveTicketsUI();
     document.getElementById('reserveFormView').style.display = 'block';
     document.getElementById('reserveSuccessView').style.display = 'none';
     openModal('reserveModal');
+    trackFunnelEvent('ticket_modal_open', {
+      source: reserveFromRoulette ? 'roulette' : 'manual',
+      ticket_count: selectedReserveTickets.length
+    });
     setTimeout(() => {
       const nameInput = document.getElementById('reserveName');
       if (nameInput) nameInput.focus();
     }, 80);
+  }
+
+  function openReserveModalForTicket(num, num2, num3, fromRoulette) {
+    const found = state.tickets.find((t) => String(t.numero) === String(num)) || { numero: num, numero2: num2 || '', numero3: num3 || '' };
+    openReserveModalForTickets([found], fromRoulette);
+  }
+
+  function openRandomCountChooser() {
+    if (isRouletteRunning) return;
+    if (isCampaignReadOnly()) {
+      showToast('Esta campaña ha finalizado y ya no acepta reservas nuevas.');
+      return;
+    }
+    const availableTickets = state.tickets.filter((t) => (t.estado || 'disponible') === 'disponible');
+    if (availableTickets.length === 0) {
+      showToast('No hay boletas disponibles en este momento.');
+      return;
+    }
+    if (availableTickets.length === 1) {
+      runRandomTicketRoulette(1);
+      return;
+    }
+    const gridEl = document.getElementById('randomCountGrid');
+    const hintEl = document.getElementById('randomCountHint');
+    const unitPrice = Number((state.config && state.config.precio_boleta) || 40000);
+    if (hintEl) {
+      hintEl.textContent = 'Hay ' + availableTickets.length + ' boletas disponibles. Elige cuántas quieres que la ruleta seleccione automáticamente:';
+    }
+    if (gridEl) {
+      let html = '';
+      for (let cnt = 1; cnt <= 5; cnt++) {
+        const disabled = cnt > availableTickets.length ? ' disabled' : '';
+        html += '<button type="button" class="random-count-card" data-rand-count="' + cnt + '"' + disabled + '>'
+          + '<span class="random-count-num">' + cnt + '</span>'
+          + '<span class="random-count-lbl">' + (cnt === 1 ? 'boleta' : 'boletas') + '</span>'
+          + '<span class="random-count-price">' + escapeHtml(formatCOP(unitPrice * cnt)) + '</span>'
+          + '</button>';
+      }
+      gridEl.innerHTML = html;
+    }
+    openModal('randomCountModal');
   }
 
   function cancelRouletteModal() {
@@ -202,7 +395,8 @@
     }
   }
 
-  function runRandomTicketRoulette() {
+  function runRandomTicketRoulette(desiredCount) {
+    const pickCount = Math.max(1, Math.min(5, Number(desiredCount) || 1));
     if (isRouletteRunning) return;
     if (isCampaignReadOnly()) {
       showToast('Esta campaña ha finalizado y ya no acepta reservas nuevas.');
@@ -214,6 +408,8 @@
       showToast('No hay boletas disponibles en este momento.');
       return;
     }
+    const finalPickCount = Math.min(pickCount, availableTickets.length);
+    trackFunnelEvent('roulette_spin', { ticket_count: finalPickCount });
 
     // Restablecer filtro/búsqueda si ocultan boletas disponibles
     if (state.filter === 'reservada' || state.filter === 'vendida' || state.search.trim() !== '') {
@@ -275,29 +471,44 @@
 
     const finishWithWinner = (winnerIdx, customTitle, customToast) => {
       tiles.forEach((el) => el.classList.remove('is-active'));
-      const winnerTicket = availableTickets[winnerIdx];
-      const winnerTile = tiles[winnerIdx];
-      if (winnerTile) winnerTile.classList.add('is-winner');
+      const winnerIndices = [winnerIdx];
+      while (winnerIndices.length < finalPickCount) {
+        const extraIdx = getSecureRandomInt(N);
+        if (winnerIndices.indexOf(extraIdx) === -1) winnerIndices.push(extraIdx);
+      }
+      const winnerTickets = winnerIndices.map((idx) => availableTickets[idx]);
+      winnerIndices.forEach((idx) => {
+        if (tiles[idx]) tiles[idx].classList.add('is-winner');
+      });
       if (displayEl) displayEl.classList.add('is-winner');
-      if (kickerEl) kickerEl.textContent = '🎉 ¡BOLETA ELEGIDA!';
-      if (titleEl) titleEl.textContent = customTitle || '🎉 ¡Tu boleta de la suerte!';
+      if (kickerEl) kickerEl.textContent = finalPickCount > 1 ? ('🎉 ¡' + finalPickCount + ' BOLETAS ELEGIDAS!') : '🎉 ¡BOLETA ELEGIDA!';
+      if (titleEl) titleEl.textContent = customTitle || (finalPickCount > 1 ? ('🎉 ¡Tus ' + finalPickCount + ' boletas de la suerte!') : '🎉 ¡Tu boleta de la suerte!');
       if (phaseEl) phaseEl.textContent = 'Abriendo formulario de reserva...';
-      renderRouletteDisplayNums(winnerTicket);
+      if (finalPickCount > 1) {
+        const numsEl = document.getElementById('rouletteDisplayNums');
+        if (numsEl) {
+          numsEl.innerHTML = winnerTickets.map((wt) => '<span class="roulette-num-pill">#' + escapeHtml(wt.numero) + '</span>').join('');
+        }
+      } else {
+        renderRouletteDisplayNums(winnerTickets[0]);
+      }
 
       if (navigator.vibrate) {
         try { navigator.vibrate([30, 40, 60]); } catch (e) {}
       }
 
-      const label = formatTicketLabel(winnerTicket.numero, winnerTicket.numero2, winnerTicket.numero3);
-      showToast(customToast || ('🎉 ¡La suerte eligió la boleta ' + label + '!'), 3500);
+      const toastLbl = finalPickCount > 1
+        ? ('🎉 ¡La suerte eligió ' + finalPickCount + ' boletas: ' + winnerTickets.map((w) => '#' + w.numero).join(', ') + '!')
+        : ('🎉 ¡La suerte eligió la boleta ' + formatTicketLabel(winnerTickets[0].numero, winnerTickets[0].numero2, winnerTickets[0].numero3) + '!');
+      showToast(customToast || toastLbl, 3500);
 
       rouletteFinishTimer = setTimeout(() => {
         rouletteFinishTimer = null;
         isRouletteRunning = false;
         resetRouletteButtonState();
         closeModal('rouletteModal');
-        highlightWinnerInMainBoard(winnerTicket.numero);
-        openReserveModalForTicket(winnerTicket.numero, winnerTicket.numero2, winnerTicket.numero3, true);
+        highlightWinnerInMainBoard(winnerTickets[0].numero);
+        openReserveModalForTickets(winnerTickets, true);
       }, N === 1 ? 900 : 750);
     };
 
@@ -1356,6 +1567,16 @@
     const d = window.PANAMA_CONFIG.DEFAULTS;
     const isMaster = c.is_master_page !== false && c.is_master_page !== 'false';
 
+    // Colores institucionales por campaña + Analítica GA4 + Metadatos dinámicos
+    applyInstitutionalColors(c.color_primario, c.color_acento);
+    initGa4Analytics(c.ga4_measurement_id);
+    const dynTitle = (c.titulo_hero || c.campaign_nombre || 'Rifity · Control de Boletas').trim();
+    document.title = dynTitle + ' · Rifity';
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.setAttribute('content', dynTitle + ' · Rifity');
+    const ogDesc = document.querySelector('meta[property="og:description"]');
+    if (ogDesc && c.subtitulo_hero) ogDesc.setAttribute('content', c.subtitulo_hero);
+
     // Visibilidad de secciones y enlaces
     const showBoletas = c.sec_boletas !== 'false';
     const showAportes = c.sec_aportes !== 'false';
@@ -1964,11 +2185,17 @@
       state.stats = res.stats || state.stats;
       applyConfig();
       renderStats();
+      renderUrgencyStrip();
       renderTickets();
       renderWinners();
       renderGallery();
+      trackFunnelEvent('campaign_view', {
+        tickets_available: Number((state.stats && state.stats.disponibles) || 0)
+      });
     } catch (err) {
       showToast('No se pudieron cargar los datos: ' + err.message);
+    } finally {
+      document.body.classList.remove('is-loading-campaign');
     }
   }
 
@@ -2102,7 +2329,44 @@
 
     const btnRandomTicket = document.getElementById('btnRandomTicket');
     if (btnRandomTicket) {
-      btnRandomTicket.addEventListener('click', runRandomTicketRoulette);
+      btnRandomTicket.addEventListener('click', openRandomCountChooser);
+    }
+
+    const randomCountGrid = document.getElementById('randomCountGrid');
+    if (randomCountGrid) {
+      randomCountGrid.addEventListener('click', (e) => {
+        const card = e.target.closest('.random-count-card');
+        if (!card || card.disabled) return;
+        const cnt = Number(card.dataset.randCount || 1);
+        closeModal('randomCountModal');
+        runRandomTicketRoulette(cnt);
+      });
+    }
+
+    const reserveChipsList = document.getElementById('reserveSelectedTicketsList');
+    if (reserveChipsList) {
+      reserveChipsList.addEventListener('click', (e) => {
+        const rm = e.target.closest('.btn-rm-reserve-ticket');
+        if (!rm || selectedReserveTickets.length <= 1) return;
+        selectedReserveTickets = selectedReserveTickets.filter((t) => String(t.numero) !== String(rm.dataset.num));
+        renderSelectedReserveTicketsUI();
+      });
+    }
+
+    const btnAddAnotherTicket = document.getElementById('btnAddAnotherTicket');
+    if (btnAddAnotherTicket) {
+      btnAddAnotherTicket.addEventListener('click', () => {
+        if (selectedReserveTickets.length >= 5) return showToast('Puedes reservar máximo 5 boletas a la vez.');
+        const pool = state.tickets.filter((t) =>
+          (t.estado || 'disponible') === 'disponible' &&
+          !selectedReserveTickets.some((sel) => sel.numero === t.numero)
+        );
+        if (!pool.length) return showToast('No quedan más boletas disponibles para agregar.');
+        const pick = pool[getSecureRandomInt(pool.length)];
+        selectedReserveTickets.push(pick);
+        renderSelectedReserveTicketsUI();
+        showToast('🎟️ Boleta #' + pick.numero + ' agregada a tu reserva.');
+      });
     }
 
     const btnShareWa = document.getElementById('btnShareTicketsWa');
@@ -2211,10 +2475,9 @@
         return showToast('Debes aceptar el uso de tus datos personales para continuar.');
       }
       const inputEl = document.getElementById('reserveTicketInput');
-      const numero = inputEl.value;
-      const num2 = inputEl.dataset.num2 || '';
-      const num3 = inputEl.dataset.num3 || '';
-      let displayLabel = formatTicketLabel(numero, num2, num3);
+      const numerosToReserve = selectedReserveTickets.length
+        ? selectedReserveTickets.map((t) => t.numero)
+        : [inputEl.value].filter(Boolean);
       const nombre = document.getElementById('reserveName').value.trim();
       const celular = document.getElementById('reservePhone').value.trim();
       const addrEl = document.getElementById('reserveAddress');
@@ -2228,12 +2491,13 @@
 
       const submitBtn = document.getElementById('btnSubmitReserve');
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Reservando...';
+      submitBtn.textContent = numerosToReserve.length > 1 ? ('Reservando ' + numerosToReserve.length + ' boletas...') : 'Reservando...';
 
       try {
         const res = await window.PanamaAPI.reserveTicket({
           u: activeSellerUid(),
-          numero,
+          numero: numerosToReserve[0],
+          numeros: numerosToReserve,
           nombre,
           celular,
           direccion,
@@ -2243,49 +2507,72 @@
         });
         if (!res.ok) throw new Error(res.error || 'No se pudo reservar');
 
-        if (res.ticket && res.ticket.numero) {
-          displayLabel = formatTicketLabel(res.ticket.numero, res.ticket.numero2, res.ticket.numero3);
-        }
-        const ticketPrice = Number((res.ticket && res.ticket.precio) || (state.config && state.config.precio_boleta) || 40000);
+        const reservedList = Array.isArray(res.tickets) && res.tickets.length
+          ? res.tickets
+          : (res.ticket ? [res.ticket] : selectedReserveTickets);
+        const reservedCount = reservedList.length;
+        const displayLabel = reservedCount > 1
+          ? reservedList.map((tk) => '#' + tk.numero).join(', ')
+          : formatTicketLabel(reservedList[0].numero, reservedList[0].numero2, reservedList[0].numero3);
+        const unitPriceFallback = Number((state.config && state.config.precio_boleta) || 40000);
+        const totalBoletasPrecio = Number(res.total_boletas || reservedList.reduce((acc, tk) => acc + (Number(tk.precio || 0) || unitPriceFallback), 0));
         const confirmedViaticos = Number((res.donation && res.donation.monto) || 0);
-        const totalToPay = Number(res.total_a_pagar || (ticketPrice + confirmedViaticos));
+        const totalToPay = Number(res.total_a_pagar || (totalBoletasPrecio + confirmedViaticos));
 
+        const prefEl = document.getElementById('successTicketPrefix');
+        const sufEl = document.getElementById('successTicketSuffix');
+        if (prefEl) prefEl.textContent = reservedCount > 1 ? ('¡' + reservedCount + ' Boletas ') : '¡Boleta #';
+        if (sufEl) sufEl.textContent = reservedCount > 1 ? 'reservadas!' : 'reservada!';
         document.getElementById('successTicketNum').textContent = displayLabel;
+
         const breakdownEl = document.getElementById('reserveSuccessBreakdown');
         if (breakdownEl) {
+          const ticketLinesHtml = reservedCount > 1
+            ? reservedList.map((tk) =>
+              '<div style="font-size:0.8rem;color:#475569;"><span>🎟️ ' + escapeHtml(formatTicketLabel(tk.numero, tk.numero2, tk.numero3)) + '</span><strong>' + escapeHtml(formatCOP(tk.precio || unitPriceFallback)) + '</strong></div>'
+            ).join('')
+            : '<div><span>🎟️ Boleta:</span><strong>' + escapeHtml(formatCOP(totalBoletasPrecio)) + '</strong></div>';
           if (confirmedViaticos > 0) {
             breakdownEl.innerHTML =
-              '<div><span>🎟️ Boleta:</span><strong>' + escapeHtml(formatCOP(ticketPrice)) + '</strong></div>' +
+              ticketLinesHtml +
               '<div><span>🍱 Aporte viáticos (' + escapeHtml(viaticosCategoria) + '):</span><strong>+' + escapeHtml(formatCOP(confirmedViaticos)) + '</strong></div>' +
               '<div class="breakdown-total"><span>Total a coordinar:</span><strong>' + escapeHtml(formatCOP(totalToPay)) + '</strong></div>';
-            breakdownEl.style.display = 'block';
           } else {
             breakdownEl.innerHTML =
-              '<div class="breakdown-total"><span>🎟️ Valor boleta:</span><strong>' + escapeHtml(formatCOP(ticketPrice)) + '</strong></div>';
-            breakdownEl.style.display = 'block';
+              (reservedCount > 1 ? ticketLinesHtml : '') +
+              '<div class="breakdown-total"><span>🎟️ ' + (reservedCount > 1 ? ('Total ' + reservedCount + ' boletas:') : 'Valor boleta:') + '</span><strong>' + escapeHtml(formatCOP(totalBoletasPrecio)) + '</strong></div>';
           }
+          breakdownEl.style.display = 'block';
         }
 
         const wa = String(state.config.whatsapp_numero || '').replace(/\D/g, '');
         const campName = (state.config && state.config.campaign_nombre) || 'tu campaña';
         const viaticosWaPart = confirmedViaticos > 0
           ? (' y sumé ' + formatCOP(confirmedViaticos) + ' de viáticos (Total: ' + formatCOP(totalToPay) + ')')
-          : '';
+          : (reservedCount > 1 ? (' (Total: ' + formatCOP(totalToPay) + ')') : '');
         const msg = encodeURIComponent(
-          'Hola! Acabo de reservar la boleta ' + displayLabel + viaticosWaPart + ' para ' + campName + '. Mi nombre es ' + nombre + '.'
+          'Hola! Acabo de reservar ' + (reservedCount > 1 ? ('las ' + reservedCount + ' boletas ' + displayLabel) : ('la boleta ' + displayLabel)) + viaticosWaPart + ' para ' + campName + '. Mi nombre es ' + nombre + '.'
         );
         const waLinkEl = document.getElementById('waReserveLink');
         if (waLinkEl) {
           waLinkEl.href = wa ? ('https://wa.me/' + wa + '?text=' + msg) : '#';
           waLinkEl.style.display = wa ? 'inline-flex' : 'none';
+          waLinkEl.onclick = () => trackFunnelEvent('whatsapp_confirm_click', { type: 'ticket', ticket_count: reservedCount });
         }
+
+        trackFunnelEvent('ticket_reserved', {
+          ticket_count: reservedCount,
+          has_viaticos: confirmedViaticos > 0,
+          value: totalToPay,
+          currency: 'COP'
+        });
 
         document.getElementById('reserveFormView').style.display = 'none';
         document.getElementById('reserveSuccessView').style.display = 'block';
         showToast(
           res.reassignedRandom
-            ? ('¡Boleta ' + displayLabel + ' asignada automáticamente al azar y reservada!')
-            : ('¡Boleta ' + displayLabel + ' reservada con éxito!')
+            ? ('¡Boleta(s) ' + displayLabel + ' asignada(s) automáticamente al azar y reservada(s)!')
+            : ('¡' + (reservedCount > 1 ? (reservedCount + ' boletas reservadas') : ('Boleta ' + displayLabel + ' reservada')) + ' con éxito!')
         );
         await loadData();
       } catch (err) {
@@ -2390,6 +2677,11 @@
 
         document.getElementById('donationFormView').style.display = 'none';
         document.getElementById('donationSuccessView').style.display = 'block';
+        trackFunnelEvent('donation_submitted', {
+          value: Number(document.getElementById('donAmount')?.value || 0),
+          currency: 'COP',
+          category: document.getElementById('donCategory')?.value || 'Aporte Libre'
+        });
         showToast('¡Gracias por registrar tu aporte!');
       } catch (err) {
         showToast(err.message);
@@ -2413,6 +2705,7 @@
         showToast(label);
       }
     });
+    renderTicketSkeletons();
     initEvents();
     loadData();
   });

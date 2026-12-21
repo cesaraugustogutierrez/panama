@@ -4,14 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Rifity · Control de Boletas y Crowdfunding</title>
+  <meta name="description" content="Apoya esta movilidad académica eligiendo tu boleta de la suerte o realizando un aporte directo por Nequi / Bre-B con total transparencia en Rifity." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Rifity" />
+  <meta property="og:title" content="🎟️ Elige tu boleta de la suerte · Rifity" />
+  <meta property="og:description" content="Reserva tus números de 4 cifras en segundos, consulta el semáforo de boletas en tiempo real y apoya el viaje estudiantil sin intermediarios." />
+  <meta property="og:image" content="https://rifity.cesargutierrez.app/img/mision-panama-uniajc.jpg" />
+  <meta property="og:url" content="https://rifity.cesargutierrez.app/campana.html" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="img/rifity-favicon.png" />
   <link rel="apple-touch-icon" href="img/rifity-favicon.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=20261221a" />
+  <link rel="stylesheet" href="css/styles.css?v=20261221b" />
 </head>
-<body>
+<body class="is-loading-campaign">
 
   <!-- Navbar -->
   <header class="navbar">
@@ -48,6 +56,7 @@
         </div>
         <h1 id="heroTitle">¡Ayúdanos a volar a Panamá!</h1>
         <p id="heroSubtitle" class="hero-sub">Misión Académica y Empresarial Internacional UNIAJC 2027-1</p>
+        <div id="urgencyStrip" class="urgency-strip" style="display:none;"></div>
         <div class="hero-actions">
           <a href="#boletas" id="heroBtnBoletas" class="btn btn-gold">🎟️ Elegir mi boleta</a>
           <a href="#aportes" id="heroBtnAportes" class="btn btn-outline-white">💜 Aportar (Nequi / Bre-B)</a>
@@ -422,16 +431,34 @@
     </div>
   </div>
 
+  <!-- Modal Elegir Cantidad de Boletas al Azar (1 a 5) -->
+  <div id="randomCountModal" class="modal-backdrop">
+    <div class="modal-box" style="width:min(460px,100%);text-align:center;">
+      <button class="modal-close" data-close="randomCountModal">&times;</button>
+      <span class="section-tag">🎲 Sorteo Automático</span>
+      <h3 style="margin:8px 0 6px;color:var(--uniajc-navy);">¿Cuántas boletas quieres elegir al azar?</h3>
+      <p id="randomCountHint" style="margin:0 0 16px;color:var(--text-muted);font-size:0.88rem;">
+        Elige de 1 a 5 boletas y la ruleta las seleccionará automáticamente entre las disponibles.
+      </p>
+      <div id="randomCountGrid" class="random-count-grid"></div>
+      <button type="button" class="btn btn-ghost btn-sm" style="margin-top:14px;" data-close="randomCountModal">Cancelar</button>
+    </div>
+  </div>
+
   <!-- Modal Reservar Boleta -->
   <div id="reserveModal" class="modal-backdrop">
     <div class="modal-box">
       <button class="modal-close" data-close="reserveModal">&times;</button>
       <div id="reserveFormView">
         <span class="section-tag">Reservar Boleta</span>
-        <h3 style="margin:6px 0 4px;color:var(--uniajc-navy);">Boleta #<span id="modalTicketNum"></span></h3>
-        <p style="margin:0 0 18px;color:var(--text-muted);font-size:0.9rem;">
-          Ingresa tus datos para apartar este número. Cambiará a <strong>amarillo (reservada)</strong> de inmediato.
+        <h3 style="margin:6px 0 4px;color:var(--uniajc-navy);"><span id="modalTicketHeadingPrefix">Boleta #</span><span id="modalTicketNum"></span></h3>
+        <p style="margin:0 0 14px;color:var(--text-muted);font-size:0.9rem;">
+          Ingresa tus datos para apartar tus números. Cambiarán a <strong>amarillo (reservada)</strong> de inmediato.
         </p>
+        <div id="reserveMultiTicketsBox" class="reserve-multi-box">
+          <div id="reserveSelectedTicketsList" class="reserve-selected-chips"></div>
+          <button id="btnAddAnotherTicket" type="button" class="btn-add-extra-ticket">+ Agregar otra boleta disponible (máx. 5)</button>
+        </div>
         <form id="reserveForm">
           <input type="hidden" id="reserveTicketInput" />
           <div class="form-group">
@@ -481,7 +508,7 @@
 
       <div id="reserveSuccessView" style="display:none;text-align:center;">
         <div style="font-size:2.8rem;margin-bottom:8px;">🎉</div>
-        <h3 style="margin:0 0 8px;color:var(--uniajc-navy);">¡Boleta #<span id="successTicketNum"></span> reservada!</h3>
+        <h3 style="margin:0 0 8px;color:var(--uniajc-navy);"><span id="successTicketPrefix">¡Boleta #</span><span id="successTicketNum"></span> <span id="successTicketSuffix">reservada!</span></h3>
         <p id="reserveSuccessPaymentText" style="color:var(--text-muted);font-size:0.92rem;">
           Muchas gracias por apoyarnos. Puedes coordinar el pago en efectivo, a nuestro Nequi <strong>xxx xxx xxxx</strong> o a la llave Bre-B <strong>xxxxxxxxxx</strong>. Si tienes dudas al consignar, siempre es bueno hacer una videollamada 😊
         </p>

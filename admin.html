@@ -530,9 +530,11 @@
                 <input id="usrIndepFechaFin" class="form-control" type="date" />
               </div>
             </div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
               <button id="btnSaveUser" type="submit" class="btn btn-primary">💾 Crear usuario</button>
               <button id="btnCancelUserEdit" type="button" class="btn btn-ghost" style="display:none;">Cancelar edición</button>
+              <button id="btnOpenBulkUsersModal" type="button" class="btn btn-gold btn-sm">📥 Carga masiva (CSV / Lista)</button>
+              <button id="btnOpenReassignTicketsModal" type="button" class="btn btn-ghost btn-sm">🔄 Reasignar boletas</button>
             </div>
           </form>
 
@@ -708,6 +710,39 @@
               <div class="form-group">
                 <label for="tplHeroSubtitle">Subtítulo del Hero</label>
                 <input id="tplHeroSubtitle" class="form-control" type="text" placeholder="Ej. Misión Académica UNIAJC 2027-1" />
+              </div>
+            </div>
+
+            <div class="tpl-section-box" style="margin-top:14px;">
+              <h4>🎨 Colores Institucionales, Fecha de Sorteo y Analítica (GA4)</h4>
+              <div class="form-grid-3">
+                <div class="form-group">
+                  <label for="tplColorPrimario">Color primario institucional</label>
+                  <div class="inline-input-row">
+                    <input id="tplColorPrimario" class="form-control" type="color" value="#0B2545" style="padding:4px;height:40px;width:64px;" />
+                    <input id="tplColorPrimarioHex" class="form-control" type="text" placeholder="#0B2545 (vacío = default)" maxlength="7" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="tplColorAcento">Color acento / botones</label>
+                  <div class="inline-input-row">
+                    <input id="tplColorAcento" class="form-control" type="color" value="#D4AF37" style="padding:4px;height:40px;width:64px;" />
+                    <input id="tplColorAcentoHex" class="form-control" type="text" placeholder="#D4AF37 (vacío = default)" maxlength="7" />
+                  </div>
+                </div>
+                <div class="form-group" style="display:flex;align-items:flex-end;">
+                  <button id="btnResetTplColors" type="button" class="btn btn-ghost btn-sm" style="width:100%;">↩️ Restablecer colores Rifity</button>
+                </div>
+              </div>
+              <div class="form-grid-2" style="margin-top:8px;">
+                <div class="form-group">
+                  <label for="tplFechaSorteo">⏳ Fecha del sorteo (activa cuenta regresiva)</label>
+                  <input id="tplFechaSorteo" class="form-control" type="date" />
+                </div>
+                <div class="form-group">
+                  <label for="tplGa4Id">📊 Google Analytics 4 ID (opcional, ej. G-XXXXXXXXXX)</label>
+                  <input id="tplGa4Id" class="form-control" type="text" placeholder="G-XXXXXXXXXX" maxlength="20" />
+                </div>
               </div>
             </div>
           </div>
@@ -1329,6 +1364,7 @@
                 <option value="saldo">Con saldo pendiente</option>
               </select>
               <input id="adminTicketSearch" class="form-control" style="width:200px;padding:8px 12px;" type="text" placeholder="Buscar # o nombre..." />
+              <button id="btnAdminShareBoardWa" type="button" class="btn btn-success btn-sm" title="Generar imagen del tablero y abrir WhatsApp">📲 Compartir tablero</button>
               <button id="btnClearAllTickets" type="button" class="btn btn-danger btn-sm">🧹 Borrar todas</button>
             </div>
           </div>
@@ -1784,6 +1820,28 @@
           <input id="etNotas" class="form-control" type="text" placeholder="Ej. Abonó $25.000 en efectivo, resta $25.000 el 15" />
         </div>
 
+        <div class="tpl-section-box" style="margin:12px 0;padding:12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <strong style="font-size:0.86rem;color:var(--uniajc-navy);">📒 Libro de abonos / cuotas</strong>
+            <span id="etAbonoSaldoHint" style="font-size:0.78rem;color:var(--text-muted);font-weight:700;"></span>
+          </div>
+          <div class="form-grid-3" style="gap:8px;align-items:end;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="etAbonoNuevoMonto" style="font-size:0.78rem;">Nuevo abono (COP)</label>
+              <input id="etAbonoNuevoMonto" class="form-control" type="number" min="0" step="1000" placeholder="Ej. 20000" />
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="etAbonoNuevoNota" style="font-size:0.78rem;">Nota del abono</label>
+              <input id="etAbonoNuevoNota" class="form-control" type="text" placeholder="Ej. Cuota 1 Nequi" />
+            </div>
+            <button id="btnAddQuickAbono" type="button" class="btn btn-gold btn-sm" style="height:40px;">➕ Sumar abono</button>
+          </div>
+          <div id="etAbonosHistoryWrap" style="margin-top:10px;display:none;">
+            <div style="font-size:0.76rem;font-weight:700;color:#475569;margin-bottom:4px;">Historial registrado:</div>
+            <div id="etAbonosHistoryList" style="display:flex;flex-direction:column;gap:5px;max-height:140px;overflow-y:auto;"></div>
+          </div>
+        </div>
+
         <div class="edit-ticket-actions" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;">
           <button id="btnMarkFullPaid" type="button" class="btn btn-success btn-sm">✅ Marcar pagada 100%</button>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1791,6 +1849,69 @@
             <button id="btnSaveAndSendTicketWa" type="button" class="btn btn-success btn-sm">📲 Guardar y enviar WA</button>
             <button type="submit" class="btn btn-primary">Guardar cambios</button>
           </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Carga Masiva de Estudiantes (CSV / Lista) -->
+  <div id="bulkUsersModal" class="modal-backdrop">
+    <div class="modal-box" style="width:min(640px,100%);">
+      <button class="modal-close" data-close="bulkUsersModal">&times;</button>
+      <span class="section-tag">Onboarding rápido</span>
+      <h3 style="margin:6px 0 10px;color:var(--uniajc-navy);">📥 Carga masiva de estudiantes (CSV / Lista)</h3>
+      <p style="font-size:0.86rem;color:var(--text-muted);margin:0 0 12px;">
+        Pega una lista (uno por línea) con el formato: <code>Nombre completo, usuario_opcional, whatsapp_opcional, clave_opcional</code> o sube un archivo <strong>.csv</strong>. Si omites usuario o clave, Rifity los genera automáticamente.
+      </p>
+      <div class="form-group">
+        <label for="bulkUsersCsvFile">O subir archivo CSV (opcional)</label>
+        <input id="bulkUsersCsvFile" class="form-control" type="file" accept=".csv,.txt,text/csv,text/plain" />
+      </div>
+      <div class="form-group">
+        <label for="bulkUsersTextarea">Lista de estudiantes (máx. 100 por lote)</label>
+        <textarea id="bulkUsersTextarea" class="form-control" rows="7" placeholder="María Gómez, mariagomez, 573001112233&#10;Juan Pérez, , 573104445566&#10;Laura Torres"></textarea>
+      </div>
+      <div id="bulkUsersResultBox" style="display:none;margin:12px 0;padding:12px;border-radius:12px;background:#F0FDF4;border:1px solid #86EFAC;font-size:0.84rem;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px;">
+        <button id="btnCopyBulkCreds" type="button" class="btn btn-gold btn-sm" style="display:none;">📋 Copiar accesos creados</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-close="bulkUsersModal">Cerrar</button>
+        <button id="btnRunBulkCreateUsers" type="button" class="btn btn-primary">🚀 Crear estudiantes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Reasignar Boletas entre Estudiantes -->
+  <div id="reassignTicketsModal" class="modal-backdrop">
+    <div class="modal-box" style="width:min(540px,100%);">
+      <button class="modal-close" data-close="reassignTicketsModal">&times;</button>
+      <span class="section-tag">Control de talonarios</span>
+      <h3 style="margin:6px 0 10px;color:var(--uniajc-navy);">🔄 Reasignar boletas disponibles</h3>
+      <p style="font-size:0.86rem;color:var(--text-muted);margin:0 0 14px;">
+        Transfiere boletas <strong>disponibles (grises)</strong> de un estudiante que se retiró o tiene exceso a otro compañero de la misma campaña. Las boletas reservadas o vendidas nunca se tocan.
+      </p>
+      <form id="reassignTicketsForm">
+        <div class="form-group">
+          <label for="reassignFromUser">Estudiante origen (cede boletas)</label>
+          <select id="reassignFromUser" class="form-control" required></select>
+        </div>
+        <div class="form-group">
+          <label for="reassignToUser">Estudiante destino (recibe boletas)</label>
+          <select id="reassignToUser" class="form-control" required></select>
+        </div>
+        <div class="form-group">
+          <label for="reassignMode">¿Qué boletas transferir?</label>
+          <select id="reassignMode" class="form-control">
+            <option value="all">Todas sus boletas disponibles (grises)</option>
+            <option value="selected">Solo números específicos</option>
+          </select>
+        </div>
+        <div id="reassignNumsWrap" class="form-group" style="display:none;">
+          <label for="reassignNumsInput">Números principales separados por coma</label>
+          <input id="reassignNumsInput" class="form-control" type="text" placeholder="Ej. 1428, 0539, 8104" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" class="btn btn-ghost btn-sm" data-close="reassignTicketsModal">Cancelar</button>
+          <button id="btnSubmitReassignTickets" type="submit" class="btn btn-primary">🔄 Confirmar reasignación</button>
         </div>
       </form>
     </div>
