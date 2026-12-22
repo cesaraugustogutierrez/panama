@@ -702,3 +702,58 @@ body.rf-body {
     padding: 4px 6px;
   }
 }
+
+/* Vista mínima temporal (solo logo + botón Ver Demo sobre pantalla azul) */
+body.rf-body.rf-splash-mode {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: radial-gradient(circle at 20% 20%, #1E54D4 0%, #0A2E7A 58%, #071F54 100%);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rf-splash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+  padding: 32px 24px;
+  text-align: center;
+  width: 100%;
+}
+
+.rf-splash-logo {
+  width: min(320px, 74vw);
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.22));
+}
+
+.rf-splash-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 34px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: var(--rf-navy);
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.rf-splash-btn:hover {
+  transform: translateY(-2px);
+  background: #F8FAFC;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.3);
+}
+
+.rf-splash-btn:active {
+  transform: translateY(0);
+}
