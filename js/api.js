@@ -21,7 +21,7 @@ window.PanamaAPI = (function () {
       try { return JSON.parse(raw); } catch (e) {}
     }
     const initial = {
-      pin: 'panama2027',
+      pin: 'demo',
       config: Object.assign({}, window.PANAMA_CONFIG.DEFAULTS),
       tickets: [],
       donations: [],
@@ -32,7 +32,7 @@ window.PanamaAPI = (function () {
           user_id: 'admin',
           nombre: 'Administrador Rifity',
           rol: 'master',
-          password: 'panama2027',
+          password: 'demo',
           activo: 'true',
           whatsapp: '573188741217',
           notas: 'Super Administrador de Rifity',
@@ -43,7 +43,7 @@ window.PanamaAPI = (function () {
           user_id: 'cesar',
           nombre: 'César Augusto Gutiérrez',
           rol: 'estudiante',
-          password: 'panama2027',
+          password: 'demo',
           activo: 'true',
           whatsapp: '573188741217',
           notas: 'Vendedor Panamá 2027',
@@ -308,7 +308,7 @@ window.PanamaAPI = (function () {
   function handleDemoPost(body) {
     const store = getDemoStore();
     store.users = store.users || [{
-      user_id: 'cesar', nombre: 'César Augusto Gutiérrez', rol: 'master', password: store.pin || 'panama2027', activo: 'true', whatsapp: '573188741217', notas: '', campaign_id: 'panama-uniajc-2027'
+      user_id: 'cesar', nombre: 'César Augusto Gutiérrez', rol: 'master', password: store.pin || 'demo', activo: 'true', whatsapp: '573188741217', notas: '', campaign_id: 'panama-uniajc-2027'
     }];
     ensureDemoCampaigns(store);
     const action = body.action;

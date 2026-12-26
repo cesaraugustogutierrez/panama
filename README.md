@@ -1,24 +1,21 @@
-# Rumbo a Panamá 2027 — Crowdfunding UNIAJC
+# Rifity — Plataforma de Gestión de Movilidades Académicas Universitarias
 
-Página de crowdfunding y panel de administración para la **Misión Académica y Empresarial Internacional: Panamá 2027 - 1** de la **Institución Universitaria Antonio José Camacho (UNIAJC)**.
+**Rifity** es una aplicación web diseñada para la gestión integral de **movilidades académicas universitarias** y campañas digitales de financiación estudiantil. Permite a instituciones, docentes coordinadores y estudiantes organizar, dar seguimiento y financiar misiones académicas nacionales e internacionales de forma transparente y centralizada.
+
+## Funcionalidades principales
+
+- **Gestión de campañas y roles:** Administración de múltiples campañas académicas con perfiles diferenciados para administradores, profesores coordinadores y estudiantes.
+- **Página pública por estudiante:** Cada participante cuenta con su propio espacio web para presentar el propósito de su movilidad, mostrar el avance hacia su meta en tiempo real y recibir apoyo.
+- **Control de boletería y aportes voluntarios:** Gestión de reservas, pagos, abonos por cuotas, planes de aporte voluntario y patrocinios.
+- **Seguimiento de requisitos de viaje:** Panel de control para que los docentes definan requisitos académicos o administrativos y los estudiantes reporten su cumplimiento con evidencias privadas.
+- **Panel administrativo y reportes:** Seguimiento consolidado por campaña y por estudiante, control de recaudo y asistencia para el registro de boletas.
 
 ## Arquitectura
-- **Frontend (GitHub Pages):** `index.html` (página pública) y `admin.html` (panel administrativo).
-- **Backend (Google Apps Script + Google Sheets):** `gas/Code.gs` vinculado al Script ID `1qLtt5AzQkEhfiox0E1o8KLJyXWrmJwQOk9LKIz_-LxGFTasQQq_lNI9W`.
 
-## Puesta en marcha (2 pasos)
+- **Frontend:** Aplicación web estática (HTML, CSS y JavaScript) publicada con dominio personalizado.
+- **Backend y almacenamiento:** Google Apps Script y Google Sheets privados, con autenticación basada en hashes (`SHA-256`), tokens temporales de sesión y resguardo de secretos en propiedades del servidor.
 
-1. **Publicar el Web App de Google Apps Script (si aún no está publicado):**
-   - Abre el proyecto con `clasp.cmd open-script` (o desde tu Google Sheet en *Extensiones → Apps Script*).
-   - Ejecuta una vez la función `inicializarHojas` para autorizar permisos (Sheets + Drive) y crear las pestañas `Boletas`, `Aportes` y `Config`.
-   - Clic en **Implementar → Nueva implementación → Aplicación web**:
-     - Ejecutar como: **Yo**
-     - Quién tiene acceso: **Cualquier persona**
-   - Copia la URL terminada en `/exec` y pégala en `js/config.js` dentro de `GAS_API_URL`.
+## Acceso
 
-2. **Activar GitHub Pages:**
-   - En GitHub → `Settings → Pages → Source: Deploy from a branch → main / (root)`.
-   - Tu página quedará disponible en `https://cesaraugustogutierrez.github.io/panama/` y el panel admin en `https://cesaraugustogutierrez.github.io/panama/admin.html`.
-
-## PIN inicial de administración
-- **PIN por defecto:** `panama2027` (puedes cambiarlo desde la pestaña *Configuración* del panel).
+- Sitio principal: [rifity.cesargutierrez.app](https://rifity.cesargutierrez.app)
+- Las credenciales de acceso se administran de forma privada desde el panel de administración y nunca se almacenan en este repositorio.
